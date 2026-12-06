@@ -585,8 +585,23 @@ T.test("P6 loot: granted once per boss death, even when the death fires twice", 
   local gold = p.counts.Money
   T.truthy(gold and gold >= 4400 and gold <= 10000, "gold of bracket 50 once: " .. tostring(gold))
   T.eq(#h.linesWith("loot granted"), 1)
-  T.contains(h.logText(), "loot granted: bracket 50 (boss level 52, members of the raided clan in the base) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
+  T.contains(h.logText(), "loot granted: bracket 50 (boss level 52, members of the raided clan in the base (the boss's place could not be read)) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
   T.eq(#h.linesWith("loot receiver"), 1)
+end)
+
+T.test("P6 loot: a member who fought the boss away from the base receives where it died; the base still counts (PK 2026-12-06)", function()
+  local w, base, home = lworld()
+  local out = w.addPlayer({ level = 50, pos = { x = 50000.0, y = 0.0, z = 0.0 } })      -- out where the raiders were hit
+  local away = w.addPlayer({ level = 50, pos = { x = 0.0, y = 90000.0, z = 0.0 } })     -- near neither
+  local stranger = w.addPlayer({ level = 50, pos = { x = 50100.0, y = 0.0, z = 0.0 }, guild = 999 })
+  local h = M.boot({ world = w })
+  local inc = bossRaid(h, w)
+  h.dead(inc, "GYM_MoonQueen", { x = 54000.0, y = 0.0, z = 0.0 }); M.runOnce()
+  T.truthy(out.counts.Money, "the member next to the boss when it died")
+  T.truthy(home.counts.Money, "the member in the base")
+  T.eq(away.counts.Money, nil, "a member near neither")
+  T.eq(stranger.counts.Money, nil, "another clan, next to the boss")
+  T.contains(h.logText(), "members of the raided clan in the base or near the boss) | 2 receiving player(s), 0 failed, 2 connected player(s) not receiving")
 end)
 
 T.test("P6 loot: only members of the raided clan standing within the radius, never another player", function()
@@ -614,7 +629,7 @@ T.test("P6 loot: lootTo = anyone in base gives to every player in the radius, cl
   h.dead(inc, "GYM_MoonQueen"); M.runOnce()
   T.truthy(near.counts.Money and stranger.counts.Money)
   T.eq(far.counts.Money, nil)
-  T.contains(h.logText(), "anyone in the base) | 2 receiving player(s)")
+  T.contains(h.logText(), "anyone in the base (the boss's place could not be read)) | 2 receiving player(s)")
 end)
 
 T.test("P6 loot: each receiving player gets his own rolls", function()
@@ -2734,7 +2749,7 @@ T.test("R3 the minimum level: level 59 against a minimum of 60 gives no boss, le
   T.truthy(isBoss(h4, fullRaid(h4, w4)), "level 60 is above it")
 end)
 
-T.test("R3 a level that falls below the minimum between the roll and the boss wave places no boss, and the clan's chance rises", function()
+T.test("R3 a level that falls between the roll and the boss wave is not taken: the earlier level stays, the boss comes (PK 2026-12-06)", function()
   local w = M.newWorld({ items = ITEMS })
   w.addBase({ level = 0, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = {} })
   local p = w.addPlayer({ level = 60, pos = { x = 1000.0, y = 1000.0, z = 0.0 } })
@@ -2744,15 +2759,14 @@ T.test("R3 a level that falls below the minimum between the roll and the boss wa
   h.wave(inc)                                                -- level 60 at the start: eligible, the roll says boss
   T.contains(h.logText(), "the roll says boss")
   rawget(p.char, "_p").CharacterParameterComponent = M.newObject("PalCharacterParameterComponent", { GetLevel = function() return 5 end })
-  M.refill(inc, M.crowd(7)); h.wave(inc)                     -- the refresh reads level 20 (the floor)
+  M.refill(inc, M.crowd(7)); h.wave(inc)                     -- the refresh reads level 20 (the floor): not taken
   M.refill(inc, M.crowd(9)); h.wave(inc)
-  T.eq(bossWrites(), 0)
-  T.falsy(isBoss(h, inc))
-  T.contains(h.logText(), "boss NOT placed: the boss level 20 is below the minimum 55 of GYM_MoonQueen")
-  T.contains(h.logText(), "the roll said boss but none was placed: the clan's chance was raised to")
-  T.eq(#h.linesWith("goes back to"), 0)
-  M.runOnce()
-  T.contains(fileText(statePath(h)), "700:7:7:7=1", "the clan's step really went up")
+  T.eq(bossWrites(), 1)
+  T.truthy(isBoss(h, inc), "the boss comes at the level read while the player stood in the base")
+  T.truthy(#h.linesWith("boss level kept at ") >= 1, "the lower reading is said and not taken")
+  T.contains(h.logText(), "the reading at wave 2 gives 20")
+  T.eq(#h.linesWith("boss NOT placed"), 0)
+  T.eq(#h.linesWith("goes back to"), 1)
 end)
 
 T.test("R4 a roll that said boss but whose write could not be made counts as an eligible raid without a boss", function()
@@ -3135,7 +3149,7 @@ T.test("F2 the reconnect: the old state and character of a player whose game cra
   local h = M.boot({ world = w })
   local inc = bossRaid(h, w)
   h.dead(inc, "GYM_MoonQueen"); M.runOnce()
-  T.contains(h.logText(), "loot granted: bracket 50 (boss level 52, members of the raided clan in the base) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
+  T.contains(h.logText(), "loot granted: bracket 50 (boss level 52, members of the raided clan in the base (the boss's place could not be read)) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
   T.eq(#h.linesWith("loot receiver"), 1)
   T.eq(oldChar.counts.Money, nil, "the old character gets nothing")
   T.truthy(newOne.counts.Money, "the new one does")
@@ -4244,7 +4258,7 @@ T.test("AB gate: the alpha gate of a raid is read at the raid's start, in the sa
   T.eq(#h2.linesWith("alpha gate:"), 0)
 end)
 
-T.test("AB placement: a level that falls below the alpha's map level between the roll and its wave places no alpha, and the clan's chance rises", function()
+T.test("AB placement: a level that falls between the roll and the alpha's wave is not taken: the alpha comes at the earlier level", function()
   local w = M.newWorld({ items = ITEMS, alphaIds = ALPHA_IDS })
   w.addBase({ level = 0, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = {} })
   local p = w.addPlayer({ level = 60, pos = { x = 1000.0, y = 1000.0, z = 0.0 }, alphas = ALL_BEATEN })
@@ -4256,10 +4270,10 @@ T.test("AB placement: a level that falls below the alpha's map level between the
   rawget(p.char, "_p").CharacterParameterComponent = M.newObject("PalCharacterParameterComponent", { GetLevel = function() return 5 end })
   M.refill(inc, M.crowd(6, "LizardMan", 20)); h.wave(inc)
   M.refill(inc, M.crowd(7, "LizardMan", 20)); h.wave(inc)
-  T.eq(#M.writes, 0)
-  T.contains(h.logText(), "boss NOT placed: the boss level 20 is below the minimum 52 of BOSS_AlphaTwo")
-  T.contains(h.logText(), "the roll said boss but none was placed")
-  T.eq(#h.linesWith("goes back to"), 0)
+  T.truthy(#h.linesWith("boss level kept at ") >= 1)
+  T.eq(#h.linesWith("boss NOT placed"), 0)
+  T.contains(h.logText(), "alpha raid: BOSS_AlphaTwo")
+  T.eq(#h.linesWith("goes back to"), 1)
 end)
 
 T.test("AB announcement: an alpha raid is a surprise: no message at all, announce on or off, in either mode; a raid without an alpha says nothing", function()
@@ -4298,7 +4312,7 @@ T.test("AB loot: the alpha's death grants the alpha table of its bracket, once, 
   h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
   T.contains(h.logText(), "the alpha died (level 52)")
   T.eq(#h.linesWith("loot granted"), 1, "once")
-  T.contains(h.logText(), "loot granted (alpha): bracket 50 (boss level 52, members of the raided clan in the base) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
+  T.contains(h.logText(), "loot granted (alpha): bracket 50 (boss level 52, members of the raided clan in the base (the boss's place could not be read)) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
   T.eq(#h.linesWith("loot receiver"), 1)
   T.contains(h.linesWith("loot receiver")[1], "loot receiver 1 of 1 (alpha): ")
   local c = ps[1].counts

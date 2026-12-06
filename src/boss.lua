@@ -364,7 +364,11 @@ return function(X)
       local base = G.targetBase(inc, G.bases())
       if not base then return fail("the raided base could not be found") end
       local level, d = B.computeLevel(base)
-      if level then
+      if level and rec.pre and rec.pre.level > level then
+        -- the players who stood in the base earlier still count: a reading taken while they fight outside never lowers the boss
+        X.log(string.format("boss level kept at %d (prepared at %s): the reading at %s gives %d: %s", rec.pre.level,
+          rec.pre.wave == 0 and "the raid's start" or ("wave " .. rec.pre.wave), when, level, B.levelText(d)))
+      elseif level then
         rec.pre = { level = level, wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }
         X.log("boss level prepared at " .. when .. ": " .. rec.pre.text)
       else
@@ -672,9 +676,10 @@ return function(X)
   end
 
   -- The boss of a tracked raid died: one grant pass. Receivers: the connected players within the radius of the raided base
+  -- or of the place the boss died (`bossPos`, nil when it could not be read: the raiders fight where they are hit, config.fightBack)
   -- and, with config.lootTo "clan in base", members of its clan. Each receiver has his own rolls. A player whose position is
   -- unknown gets nothing. The log counts receivers; it never names one.
-  function B.grantLoot(rec)
+  function B.grantLoot(rec, bossPos)
     local alpha = rec.alphaPick ~= nil   -- an alpha has its own, smaller table (loot.lua, alpha); the rest of its pay is the game's own drop
     local plan = X.prep.lootPlan
     if alpha then plan = X.prep.alphaLootPlan end   -- never the tower's table when the alpha has none
@@ -689,9 +694,10 @@ return function(X)
     pos = pos or rec.basePos
     if not pos then X.log(kind .. " died: the raided base has no known position, loot NOT granted"); return end
     local bracket = R.bracketOf(rec.bossLevel or cfg.minLevel)
-    local near, all = G.playersNear(pos, cfg.playerRadiusCm)
+    local near, all = G.playersNear(pos, cfg.playerRadiusCm, bossPos)
     local receivers = near
-    local how = "anyone in the base"
+    local where = bossPos and "in the base or near the boss" or "in the base (the boss's place could not be read)"
+    local how = "anyone " .. where
     if cfg.lootTo == "clan in base" then
       local group = rec.group
       local gwhy
@@ -700,7 +706,7 @@ return function(X)
         X.log("loot: the clan cannot be read (" .. tostring(gwhy or "the base's clan is not known") .. "): falling back to anyone in the base")
       else
         -- a member receives, a player of another clan does not, a player whose clan cannot be read counts as anyone in the base
-        receivers, how = {}, "members of the raided clan in the base"
+        receivers, how = {}, "members of the raided clan " .. where
         local unreadable, firstWhy = 0, nil
         for _, e in ipairs(near) do
           local clan, cwhy = G.playerClan(e.state, group)

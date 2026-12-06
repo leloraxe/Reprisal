@@ -9,10 +9,12 @@ Raids on your bases can now bring a boss:
 - **Raids of Pals bring an alpha**, one of the alphas found on the map. It drops what it drops on the map, plus a bonus.
 - **The boss is scaled to you.** Its level follows the players in the base, their strongest Pals and the base level,
   kept between `minLevel` and `maxLevel` (100 by default, above the game's own cap of 80), and its wave is raised to match.
+  It never drops during a raid, even when you go out to meet the raiders.
 - **Only bosses your guild has beaten.** A tower boss comes only if an online guild member has beaten its tower; an
   alpha only if one has defeated it on the map, and only once your boss level reaches its map level.
-- **Loot straight into your inventory** when the boss dies: gold, Dog Coins, Training Manuals, spheres, Pal Souls, and
-  for tower bosses a chance at work books, a Lotus, a Training Crystal and skill cards. Alphas give a smaller bonus.
+- **Loot straight into your inventory** when the boss dies, for your guild's members in the base or near the boss: gold,
+  Dog Coins, Training Manuals, spheres, Pal Souls, and for tower bosses a chance at work books, a Lotus, a Training Crystal
+  and skill cards. Alphas give a smaller bonus.
 
 ## How a boss comes
 
@@ -20,13 +22,15 @@ Raids on your bases can now bring a boss:
   0% (`chanceStart`). The chance is kept across restarts.
 - **Regional** by default (`bossChoice = "faction"`): the game picks the raiders from your base's region, and they bring
   that region's boss. **Random** (`bossChoice = "random"`): any boss your guild has beaten can come, anywhere, and the
-  whole raid becomes that boss's clan. The raid's title on your screen is drawn by your own game and keeps the name of
-  the raid the game first picked.
+  whole raid becomes that boss's clan, the raid's title on your screen included (when both raids have the same number of
+  waves).
 - A tower boss comes in the last wave. An alpha comes in wave 3 or 4, never 5.
 - Tower bosses announce themselves with a system message (`announce`). Alphas come as a surprise.
 
 ## Also in the mod
 
+- Raiders fight back when you hit them on their way in: the whole wave stops and fights (`fightBack`, on by default). In
+  the game as it ships, they ignore your shots until they reach their spot.
 - Dead raiders' bodies disappear a few seconds after death (`bodySeconds`, 5 by default; 0 keeps them). Loot bags stay.
 - The negotiator's price to call off a boss raid is raised (`bossCancelPercent`, 300% by default, up to 1000%). The game sends him before his raid, so the boss roll of that raid is made when he stands: a hit raises his price, and the raid then uses that roll. Still being tested.
 - A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old `"pals off"` is read as `"on"`. Still being tested.

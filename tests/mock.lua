@@ -569,7 +569,8 @@ function M.newWorld(opts)
   end
 
   -- a dead character as the OnDeadEnemy hook gets it
-  function w.deadInfo(id)
+  -- pos: where the dead raider lies (K2_GetActorLocation); none given, its place cannot be read
+  function w.deadInfo(id, pos)
     local sp = { CharacterID = fname(id) }
     local ip = newObject("PalIndividualCharacterParameter", { SaveParameter = sp })
     local comp = newObject("PalCharacterParameterComponent", { IndividualParameter = ip })
@@ -578,7 +579,8 @@ function M.newWorld(opts)
       SetLifeSpan = function(self, seconds)
         if math.type(seconds) ~= "float" then error("SetLifeSpan needs a float") end
         w.lifespans[#w.lifespans + 1] = { id = id, seconds = seconds, inFrame = M.inFrame == true }
-      end })
+      end,
+      K2_GetActorLocation = pos and function() return { X = pos.x, Y = pos.y, Z = pos.z } end or nil })
     return { DeadType = 1, SelfActor = actor }
   end
 
@@ -841,7 +843,7 @@ function M.boot(opts)
     M.runOnce(0)
     return res
   end
-  function h.dead(inc, id) return h.fire(M.DEAD_PATH, inc, w.deadInfo(id)) end
+  function h.dead(inc, id, pos) return h.fire(M.DEAD_PATH, inc, w.deadInfo(id, pos)) end
   function h.members(inc)
     local out = {}
     local arr = rawget(inc, "_p").InvaderMember

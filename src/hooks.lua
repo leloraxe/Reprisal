@@ -308,7 +308,7 @@ return function(X)
     -- a new raid that counts and rolls again (review of 2026-12-05); lootGiven blocks a second loot.
     local last = B.liveTotal(rec)
     if not last or rec.wave >= last then tracker:drop(key) end
-    if not G.later(B.DEFER_MS, function() B.grantLoot(rec) end) then X.log("loot NOT granted: the game-thread timer could not be set") end
+    if not G.later(B.DEFER_MS, function() B.grantLoot(rec, G.actorPos(actor)) end) then X.log("loot NOT granted: the game-thread timer could not be set") end
   end
 
   -- A raider was hit (config.fightBack): the frame names the controller and queues the work (src/fight.lua); it reads nothing else.

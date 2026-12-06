@@ -54,7 +54,8 @@ return {
   },
 
   -- Boss level: average of the players in the base and of the strongest share (palShare, below) of the Pals of those players,
-  -- plus the base level as a percentage (level 22 = +22%), rounded, then clamped to these two numbers.
+  -- plus the base level as a percentage (level 22 = +22%), rounded, then clamped to these two numbers. It is read at the raid's
+  -- start and again at each wave; a later reading never lowers it (players who leave the base to fight keep their weight).
   -- minLevel 20 is Claude's PROPOSAL, not confirmed by PK.
   minLevel = 20,
   -- The ceiling (PK: bosses may go "up to 100"). A number above 0 is honoured as it is, ABOVE the game's own level cap too (the
@@ -85,8 +86,9 @@ return {
     GYM_SnowTigerBeastman = 60,   -- Bjorn
   },
 
-  -- A "player in the base" and a "player who gets the loot" stands within this distance of the base
-  -- centre (centimetres, horizontal). A base grows with its level: keep it above your largest base radius.
+  -- A "player in the base" stands within this distance of the base centre (centimetres, horizontal). A player who gets the
+  -- loot stands within it of the base centre OR of the place the boss died (raiders fight where they are hit, fightBack).
+  -- A base grows with its level: keep it above your largest base radius.
   playerRadiusCm = 7000,
 
   -- The boss wave's other members (goons): one below (boss level - goonLevelOffset) is raised to it.
@@ -157,9 +159,9 @@ return {
   -- Loot of a boss death: the table is in loot.lua beside this file (brackets of the boss level, every line checked at start,
   -- an unknown item id drops its line only). Each receiving player gets his own rolls, once per boss death. Straight into
   -- the inventory, never on the floor.
-  -- "clan in base": connected members of the raided base's clan standing within playerRadiusCm of the base (a PROPOSAL of
-  -- Claude, not confirmed by PK; when the clan cannot be read, anyone in the base gets it, and the log says so).
-  -- "anyone in base": every connected player within playerRadiusCm of the base, clan or not.
+  -- "clan in base": connected members of the raided base's clan standing within playerRadiusCm of the base or of the place
+  -- the boss died (when the clan cannot be read, anyone there gets it, and the log says so).
+  -- "anyone in base": every connected player within playerRadiusCm of the base or of the boss, clan or not.
   lootTo = "clan in base",
 
   -- THE ANNOUNCEMENT of a TOWER boss raid (an alpha raid never has one) (PK: the raid should be named "Boss Raid" / "Tower Boss Raid"). The game draws its own raid banner on each

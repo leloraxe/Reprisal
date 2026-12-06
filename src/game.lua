@@ -400,6 +400,13 @@ return function(X)
     return w1 and w2
   end
 
+  -- Where an actor stands, as a plain vector; nil when it is gone or unreadable.
+  function G.actorPos(actor)
+    if not G.valid(actor) then return nil end
+    local ok, loc = G.call(actor, "K2_GetActorLocation")
+    return ok and G.vec(loc) or nil
+  end
+
   -- The raid's chosen row (its title on each player's banner, sent once after wave 1 has spawned). True when the write went
   -- through and reads back.
   function G.setChosenRow(inc, rowName)
@@ -613,11 +620,12 @@ return function(X)
   end
 
   -- The connected players within radius of a position, and how many players were looked at.
-  function G.playersNear(pos, radius)
+  -- Players within `radius` of `pos`, or of `pos2` when given (the place a boss died). Each player once.
+  function G.playersNear(pos, radius, pos2)
     local all, info = G.players()
     local near = {}
     for _, e in ipairs(all) do
-      if R.within(e.pos, pos, radius) then near[#near + 1] = e end
+      if R.within(e.pos, pos, radius) or (pos2 ~= nil and R.within(e.pos, pos2, radius)) then near[#near + 1] = e end
     end
     return near, all, info
   end
