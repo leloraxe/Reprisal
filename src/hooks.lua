@@ -1,5 +1,5 @@
 -- Reprisal: start-up checks, hook registration, the three hook callbacks. Loaded as `return function(X) ... end`.
--- All three hooks are Blueprint (script) functions: one callback, after the function body. A callback is wrapped in
+-- All the hooks (the fourth, config.fightBack, is a component's) are Blueprint (script) functions: one callback, after the function body. A callback is wrapped in
 -- pcall, returns nothing and never throws. Nothing is registered at load: main starts this from the first
 -- game-thread tick, and a function is registered only after StaticFindObject finds it and its flags say it is
 -- not native.
@@ -10,6 +10,8 @@ return function(X)
   local INV = "/Game/Pal/Blueprint/Incident/Invader/"
   local BASE = INV .. "BP_PalIncidentInvaderBase.BP_PalIncidentInvaderBase_C"
   local ENEMY = INV .. "BP_PalIncidentInvaderEnemy.BP_PalIncidentInvaderEnemy_C"
+  -- the damage-reaction component of an AI controller (a Blueprint component; its owner is the controller)
+  local HIT = "/Game/Pal/Blueprint/Component/DamageReaction/BP_AIADamageReaction.BP_AIADamageReaction_C"
   local FUNC_NATIVE = 0x400
   local SLOW_AFTER, SLOW_MS, GIVE_UP = 120, 60000, 600
 
@@ -306,11 +308,20 @@ return function(X)
     if not G.later(B.DEFER_MS, function() B.grantLoot(rec) end) then X.log("loot NOT granted: the game-thread timer could not be set") end
   end
 
+  -- A raider was hit (config.fightBack): the frame names the controller and queues the work (src/fight.lua); it reads nothing else.
+  local function onHit(args)
+    local comp = contextObject(args)
+    if comp then X.fight.onHit(comp) end
+  end
+
   H.DEFS = {
     { name = "init", path = BASE .. ":OnInitialized", fn = onInit },
     { name = "wave", path = BASE .. ":DummyActorSetLoaction", fn = onWave },
     { name = "dead", path = ENEMY .. ":OnDeadEnemy", fn = onDead },
   }
+  if cfg.fightBack then   -- false: the game's own behaviour, the hook is not even set
+    H.DEFS[#H.DEFS + 1] = { name = "hit", path = HIT .. ":OnEachDamage", fn = onHit }
+  end
 
   -- ---------------------------------------------------------------- registration
 
@@ -419,7 +430,7 @@ return function(X)
     return out
   end
 
-  H.onInit, H.onWave, H.onDead = onInit, onWave, onDead
+  H.onInit, H.onWave, H.onDead, H.onHit = onInit, onWave, onDead, onHit
   X.hooks = H
   return H
 end

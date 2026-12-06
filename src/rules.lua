@@ -12,6 +12,7 @@ local DEFAULTS = {
   requireBeaten = true, gateUnreadable = "no boss", lootTo = "clan in base", announce = true, bodySeconds = 5,
   bossChoice = "faction",
   alphas = true,
+  fightBack = true,
   bossCancelPercent = 300, negotiator = "on", waveChange = false, palShare = 33,
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
 }
@@ -236,6 +237,10 @@ function R.checkConfig(raw)
   cfg.alphas = raw.alphas ~= false   -- on, unless the config says false
   if raw.alphas ~= nil and type(raw.alphas) ~= "boolean" then
     notes[#notes + 1] = "config alphas must be true or false, using true"
+  end
+  cfg.fightBack = raw.fightBack ~= false   -- on, unless the config says false
+  if raw.fightBack ~= nil and type(raw.fightBack) ~= "boolean" then
+    notes[#notes + 1] = "config fightBack must be true or false, using true"
   end
   cfg.alphaExclude, cfg.alphaExcludeSet = {}, {}
   local exclude = raw.alphaExclude
