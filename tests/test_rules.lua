@@ -318,7 +318,8 @@ local SOULS = {
   [40] = { { "PalUpgradeStone2", 5, 7 }, { "PalUpgradeStone3", 3, 5 } }, [50] = { { "PalUpgradeStone2", 5, 7 }, { "PalUpgradeStone3", 3, 5 } },
   [60] = { { "PalUpgradeStone3", 5, 7 } }, [70] = { { "PalUpgradeStone3", 5, 7 }, { "PalUpgradeStone4", 3, 6 } },
   [80] = { { "PalUpgradeStone4", 4, 8 } }, [90] = { { "PalUpgradeStone4", 4, 8 } }, [100] = { { "PalUpgradeStone4", 8, 12 } } }
-local BOOK = { [20] = 0.20, [30] = 0.23, [40] = 0.25, [50] = 0.28, [60] = 0.30, [70] = 0.33, [80] = 0.35, [90] = 0.38, [100] = 0.40 }
+-- the work book chances, doubled by PK on 2026-12-06 (were 0.20 at 20 to 0.40 at 100)
+local BOOK = { [20] = 0.40, [30] = 0.46, [40] = 0.50, [50] = 0.56, [60] = 0.60, [70] = 0.66, [80] = 0.70, [90] = 0.76, [100] = 0.80 }
 local CARD = { [40] = { 1, 0.40 }, [50] = { 1, 0.40 }, [60] = { 2, 0.30 }, [70] = { 2, 0.30 }, [80] = { 3, 0.20 }, [90] = { 3, 0.20 }, [100] = { 3, 0.20 } }
 -- the Training Crystal (PK 2026-11-29, "alright yes"): 1, at 10% at 50, 20% at 60, every time from 70, as a hard tower does
 local LVUP = { [50] = 0.10, [60] = 0.20, [70] = 1.0, [80] = 1.0, [90] = 1.0, [100] = 1.0 }
@@ -499,15 +500,15 @@ T.test("A2 the work book: one roll per kill, a hit gives one book, a boss with o
     for _, r in ipairs(out) do if r.item:find("^WorkSuitability_AddTicket_") then books = books + 1; seq[#seq + 1] = r end end
     return i, books, seq[1]
   end
-  local n, books, b = run("GYM_MoonQueen", 0.19, 0)
+  local n, books, b = run("GYM_MoonQueen", 0.39, 0)
   T.eq(books, 1); T.eq(b.item, "WorkSuitability_AddTicket_Handcraft"); T.eq(b.count, 1); T.eq(n, base + 3, "hit draw and pick draw, then the Lotus hit draw")
-  n, books, b = run("GYM_MoonQueen", 0.19, 0.5)
+  n, books, b = run("GYM_MoonQueen", 0.39, 0.5)
   T.eq(b.item, "WorkSuitability_AddTicket_ProductMedicine", "the second book at equal odds")
-  n, books = run("GYM_MoonQueen", 0.20, 0.9999999)
-  T.eq(books, 0, "0.20 is not below 0.20: a miss"); T.eq(n, base + 2, "a miss draws once, never twice (then the Lotus hit draw)")
-  n, books, b = run("GYM_BlackGriffon", 0.19, 0.9999999)
+  n, books = run("GYM_MoonQueen", 0.40, 0.9999999)
+  T.eq(books, 0, "0.40 is not below 0.40: a miss"); T.eq(n, base + 2, "a miss draws once, never twice (then the Lotus hit draw)")
+  n, books, b = run("GYM_BlackGriffon", 0.39, 0.9999999)
   T.eq(books, 1); T.eq(b.item, "WorkSuitability_AddTicket_Collection"); T.eq(n, base + 2, "one book: no pick draw, the same chance (then the Lotus hit draw)")
-  n, books = run("GYM_BlackGriffon", 0.20, 0)
+  n, books = run("GYM_BlackGriffon", 0.40, 0)
   T.eq(books, 0)
   -- never two books in one kill, in any bracket, whatever the draws
   for _, bracket in ipairs(sorted(GOLD)) do

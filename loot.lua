@@ -11,6 +11,7 @@
 --   soul   = { { item, min, max }, ... }   ONE of the options, at equal odds (the Pal Soul)
 --   extra  = { { item, min, max, chance }, ... }   each line on its own chance (0..1)
 --   book   = chance                         ONE roll per kill: a hit gives one of the boss's books at equal odds
+--                                           (doubled by PK on 2026-12-06: 40% at 20 to 80% at 100)
 --   card   = { n = 1..3, chance = c }       the boss's n-th skill card on a chance, 1 each
 --   lotus  = chance                         ONE roll per kill: a hit gives one of the boss's Lotus (L) at equal odds, 1
 --
@@ -39,7 +40,7 @@ local brackets = {
     soul = {
       { item = "PalUpgradeStone", min = 3, max = 5 },
     },
-    book = 0.20,
+    book = 0.40,
     lotus = 0.05,
   },
   [30] = {
@@ -54,7 +55,7 @@ local brackets = {
       { item = "PalUpgradeStone", min = 5, max = 7 },
       { item = "PalUpgradeStone2", min = 3, max = 5 },
     },
-    book = 0.23,
+    book = 0.46,
     lotus = 0.07,
   },
   [40] = {
@@ -68,7 +69,7 @@ local brackets = {
       { item = "PalUpgradeStone2", min = 5, max = 7 },
       { item = "PalUpgradeStone3", min = 3, max = 5 },
     },
-    book = 0.25,
+    book = 0.50,
     lotus = 0.09,
     card = { n = 1, chance = 0.40 },                         -- PROPOSAL
   },
@@ -87,7 +88,7 @@ local brackets = {
     extra = {
       { item = "LvUP_01", min = 1, max = 1, chance = 0.10 },
     },
-    book = 0.28,
+    book = 0.56,
     lotus = 0.11,
     card = { n = 1, chance = 0.40 },                         -- PROPOSAL
   },
@@ -105,7 +106,7 @@ local brackets = {
     extra = {
       { item = "LvUP_01", min = 1, max = 1, chance = 0.20 },
     },
-    book = 0.30,
+    book = 0.60,
     lotus = 0.13,
     card = { n = 2, chance = 0.30 },                         -- PROPOSAL
   },
@@ -125,7 +126,7 @@ local brackets = {
       { item = "LvUP_01", min = 1, max = 1, chance = 1.00 },
       { item = "Rankup_Arbitrary", min = 1, max = 1, chance = 0.01 }, -- PROPOSAL
     },
-    book = 0.33,
+    book = 0.66,
     lotus = 0.14,
     card = { n = 2, chance = 0.30 },                         -- PROPOSAL
   },
@@ -144,7 +145,7 @@ local brackets = {
       { item = "LvUP_01", min = 1, max = 1, chance = 1.00 },
       { item = "Rankup_Arbitrary", min = 1, max = 1, chance = 0.02 }, -- PROPOSAL
     },
-    book = 0.35,
+    book = 0.70,
     lotus = 0.16,
     card = { n = 3, chance = 0.20 },                         -- PROPOSAL
   },
@@ -162,7 +163,7 @@ local brackets = {
       { item = "LvUP_01", min = 1, max = 1, chance = 1.00 },
       { item = "Rankup_Arbitrary", min = 1, max = 1, chance = 0.03 }, -- PROPOSAL
     },
-    book = 0.38,
+    book = 0.76,
     lotus = 0.18,
     card = { n = 3, chance = 0.20 },                         -- PROPOSAL
   },
@@ -180,7 +181,7 @@ local brackets = {
       { item = "LvUP_01", min = 1, max = 1, chance = 1.00 },
       { item = "Rankup_Arbitrary", min = 1, max = 1, chance = 0.03 }, -- PROPOSAL
     },
-    book = 0.40,
+    book = 0.80,
     lotus = 0.20,
     card = { n = 3, chance = 0.20 },                         -- PROPOSAL
   },
