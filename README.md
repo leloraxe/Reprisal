@@ -32,7 +32,7 @@ Raids on your bases can now bring a boss:
 
 - Raiders fight back when you hit them on their way in: the whole wave stops and fights (`fightBack`, on by default). In
   the game as it ships, they ignore your shots until they reach their spot. A raider that fought back marches on to your
-  base again once no player has been within 30 m of it for a few seconds.
+  base again once no player has been within 80 m of it for 10 seconds.
 - Dead raiders' bodies disappear a few seconds after death (`bodySeconds`, 5 by default; 0 keeps them). Loot bags stay.
 - The negotiator's price to call off a boss raid is raised (`bossCancelPercent`, 300% by default, up to 1000%). The game sends him before his raid, so the boss roll of that raid is made when he stands: a hit raises his price, and the raid then uses that roll. Still being tested.
 - A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old `"pals off"` is read as `"on"`. Still being tested.

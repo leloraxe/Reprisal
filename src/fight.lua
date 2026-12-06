@@ -13,7 +13,8 @@
 return function(X)
   local G, B, R = X.game, X.boss, X.rules
   local F = {}
-  F.CHECK_MS, F.NEAR_CM, F.AWAY_LOOKS = 3000, 3000, 2   -- Claude's numbers, not PK's: 3 s, 30 m, two looks (about 6 s)
+  -- PK, 2026-12-06: 80 m and 10 s (30 m sent back raiders shot from farther away mid-fight): a look every 2 s, five in a row
+  F.CHECK_MS, F.NEAR_CM, F.AWAY_LOOKS = 2000, 8000, 5
 
   -- incident key -> { wave, n, list = member index -> { addr, goal, away, k } }: plain values only
   local back = {}

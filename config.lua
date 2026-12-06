@@ -153,7 +153,7 @@ return {
   -- ships, a raider marching to its goal spot ignores being hit: it only fights once it arrives. true (the default): the first hit
   -- on a marching raider of a RAID (a negotiator's visit is not one) stops the whole wave: every raider of that incident still
   -- marching stops and starts to fight, once each, the way the game does it on arrival (the game's own arrival call is not made).
-  -- A raider woken this way marches to the base again once no player has stood within 30 m of it for about 6 s (PK, 2026-12-06).
+  -- A raider woken this way marches to the base again once no player has stood within 80 m of it for 10 s (PK, 2026-12-06).
   -- The mod only reacts to a hit, from a queued task; it changes nothing else. false: the game's own behaviour, no hook is set.
   fightBack = true,
 
