@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>Reprisal emblem</title>
+<desc>The mod's emblem on a transparent ground: the logo (assets/identity/icon.svg) without its slate square. A board places this file as it is before its title and never draws it again.</desc>
+<path d="M96 408 V158 L176 252 L256 112 L336 252 L416 158 V408 Z" fill="#0c1c2b" fill-opacity="0.45"/>
+<path d="M96 330 V150 L176 244 L256 104 V330 Z" fill="#ff6b5e"/>
+<path d="M256 104 L336 244 L416 150 V330 H256 Z" fill="#ffb9b0"/>
+<path d="M96 150 L176 244 L140 330 H96 Z" fill="#e2534a"/>
+<path d="M256 104 L336 244 L296 330 H256 Z" fill="#ff8f84"/>
+<rect x="96" y="344" width="160" height="56" fill="#c9433a"/><rect x="256" y="344" width="160" height="56" fill="#e2534a"/>
+<path d="M256 346 L282 372 L256 398 L230 372 Z" fill="#ffe3df"/>
+</svg>

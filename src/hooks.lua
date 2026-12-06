@@ -1,0 +1,423 @@
+-- Reprisal: start-up checks, hook registration, the three hook callbacks. Loaded as `return function(X) ... end`.
+-- All three hooks are Blueprint (script) functions: one callback, after the function body. A callback is wrapped in
+-- pcall, returns nothing and never throws. Nothing is registered at load: main starts this from the first
+-- game-thread tick, and a function is registered only after StaticFindObject finds it and its flags say it is
+-- not native.
+return function(X)
+  local R, G, B, cfg = X.rules, X.game, X.boss, X.cfg
+  local H = {}
+
+  local INV = "/Game/Pal/Blueprint/Incident/Invader/"
+  local BASE = INV .. "BP_PalIncidentInvaderBase.BP_PalIncidentInvaderBase_C"
+  local ENEMY = INV .. "BP_PalIncidentInvaderEnemy.BP_PalIncidentInvaderEnemy_C"
+  local FUNC_NATIVE = 0x400
+  local SLOW_AFTER, SLOW_MS, GIVE_UP = 120, 60000, 600
+
+  local tracker = R.newTracker(32)
+  X.tracker = tracker
+  local entries = {}
+  local started = false
+  local tries = 0
+  local noted, notedCount = {}, 0
+
+  -- One log line per key, so a raid that is ignored does not fill the log with its waves.
+  local function once(key, text)
+    if noted[key] then return end
+    if notedCount > 300 then noted, notedCount = {}, 0 end
+    noted[key] = true
+    notedCount = notedCount + 1
+    X.log(text)
+  end
+
+  -- ---------------------------------------------------------------- start-up checks
+
+  -- Read the raid table and check the boss ids and the loot items against the game's tables. Each step that
+  -- cannot be done yet is tried again on the next tick. Returns true when everything is done.
+  function H.prepare()
+    local p = X.prep
+    if not p.wavesReady then
+      local rows, how = G.waveRows()
+      if rows then
+        p.waves = R.waveTotals(rows)
+        p.wavesReady = true
+        local n = 0
+        for _ in pairs(p.waves) do n = n + 1 end
+        X.log(string.format("raid table read: %d rows, %d groups (%s)", #rows, n, how))
+        if cfg.bossChoice == "random" or cfg.waveChange then
+          p.members = R.memberTable(rows)   -- group -> wave -> kinds of member: what a raid turned to another clan is made of
+          local withMembers = 0
+          for _ in pairs(p.members) do withMembers = withMembers + 1 end
+          X.log(string.format("raid members read: %d of %d groups list their members", withMembers, n))
+        end
+      else
+        once("prep-waves", "raid table not ready yet: " .. tostring(how) .. " (retrying)")
+      end
+    end
+    if not p.bossesChecked then
+      if G.monsterExists("None") ~= nil then
+        local map, notes = R.checkBosses(cfg.bosses, G.monsterExists)
+        for _, n in ipairs(notes) do X.log(n) end
+        p.bosses, p.bossesChecked = map, true
+        local names = {}
+        for f, id in pairs(map) do names[#names + 1] = f .. "=" .. id end
+        table.sort(names)
+        X.log("bosses kept: " .. (#names > 0 and table.concat(names, " ") or "none"))
+      else
+        once("prep-bosses", "monster character table not readable yet (retrying)")
+      end
+    end
+    if not p.alphasChecked then
+      if not cfg.alphas then
+        p.alphas, p.alphasChecked = {}, true
+        X.log("alphas: switched off (config.alphas is false), a raid of Pals is only counted")
+      elseif X.alphaRaw == nil then
+        p.alphas, p.alphasChecked = {}, true
+        X.log("alphas: alphas.lua is not loaded, a raid of Pals is only counted")
+      elseif G.monsterExists("None") ~= nil then
+        local list, notes, info = R.checkAlphas(X.alphaRaw, G.monsterExists, cfg.alphaExcludeSet)
+        for _, n in ipairs(notes) do X.log(n) end
+        p.alphas, p.alphasChecked = list, true
+        X.log(string.format("alphas kept: %d of %d (%d excluded by config.alphaExclude, %d dropped for a reason above)%s", #list, info.total,
+          info.excluded, info.total - #list - info.excluded, #list == 0 and ": a raid of Pals is only counted" or ""))
+      else
+        once("prep-alphas", "alphas: the monster table is not readable yet (retrying)")
+      end
+    end
+    if not p.lootChecked then
+      if X.lootRaw == nil then
+        p.lootPlan, p.lootChecked = nil, true
+        X.log("loot: loot.lua is not loaded, a boss death grants nothing")
+      elseif G.itemExists("None") ~= nil then
+        local plan, notes = R.checkLootTable(X.lootRaw, G.itemExists)
+        for _, n in ipairs(notes) do X.log(n) end
+        local nb = 0
+        for _ in pairs(plan.brackets) do nb = nb + 1 end
+        p.lootPlan, p.lootChecked = plan, true
+        X.log(string.format("loot kept: %d line(s) in %d bracket(s), %d dropped for a reason above", plan.lines, nb, #notes))
+        if cfg.alphas then   -- the alpha's own, smaller table: the same checks, the item ids against the same table
+          local raw = X.lootRaw.alpha
+          if type(raw) ~= "table" then
+            X.log("alpha loot: loot.lua has no alpha table, an alpha's death grants nothing of Reprisal's (the game's own drop stays)")
+          else
+            local aplan, anotes = R.checkLootTable({ brackets = raw }, G.itemExists)
+            for _, n in ipairs(anotes) do X.log("alpha " .. n) end
+            local ab = 0
+            for _ in pairs(aplan.brackets) do ab = ab + 1 end
+            p.alphaLootPlan = aplan
+            X.log(string.format("alpha loot kept: %d line(s) in %d bracket(s), %d dropped for a reason above", aplan.lines, ab, #anotes))
+          end
+        end
+      else
+        once("prep-loot", "item table not readable yet (retrying)")
+      end
+    end
+    return p.wavesReady and p.bossesChecked and p.alphasChecked and p.lootChecked
+  end
+
+  -- ---------------------------------------------------------------- callbacks
+
+  local function contextObject(args)
+    if args.n < 1 or args[1] == nil then return nil end
+    local ok, o = pcall(function() return args[1]:get() end)
+    if ok and G.valid(o) then return o end
+    return nil
+  end
+
+  -- A raid is announced: OnInitialized of the incident runs about ten seconds before its first wave, with the incident as
+  -- context, the member list still empty, InvaderType already set and the chosen row NOT chosen yet (the real log reads
+  -- "chosen=None" there). Inside this frame the mod reads InvaderType and the incident's key only; the boss level, the clan and
+  -- the gate are worked out by a queued task, for every switched-on boss, because the faction is not known before the first wave.
+  local function onInit(args)
+    local inc = contextObject(args)
+    if not inc or not G.isInvaderIncident(inc) then return end
+    if G.readNum(inc, "InvaderType") ~= 1 then
+      local vkey = G.incidentKey(inc)   -- a visitor (the negotiator): its key only, the rest is queued (B.visitorSeen)
+      if vkey then B.visitorSeen(vkey, "init") end
+      return
+    end
+    local key = G.incidentKey(inc)
+    if not key then once("noaddr-init", "raid announced but it has no address to be tracked by"); return end
+    local ids = B.bossIds()
+    if X.prep.bossesChecked and #ids == 0 and not B.alphasOn() then return end   -- no boss is switched on: nothing could ever be eligible
+    local rec = tracker:early(key, { now = X.now() })
+    X.stats.inits = X.stats.inits + 1
+    X.log("a raid is announced (OnInitialized): its boss level, clan and gate are prepared now, the faction is not known yet")
+    B.prepareRaid(key, rec, ids)
+  end
+
+  -- A raid that can take no boss (a raid of Pals, a faction with no boss) still counts for its clan: one step up, once, at its
+  -- first wave fire (B.count is pure and counts a record once). The clan was read by the task queued at OnInitialized; when that
+  -- hook did not fire there is no record and no clan, and the shared "unknown clan" counter takes the step (the log says so).
+  local function countPlain(key, why)
+    if X.prep.bossesChecked and not B.anyBoss() then return end   -- no boss is switched on: there is no chance to raise
+    local rec = tracker:get(key) or tracker:early(key, { now = X.now() })
+    B.count(rec, why)
+  end
+
+  -- Wave start of a raid: the Blueprint function runs after the member count is read and before the first
+  -- member is spawned, once per wave, for a raid and for a negotiator visit.
+  -- A raid is found by its key (address + the incident's own object name). Two signs say a fire is not what it
+  -- seems: SpawnedCount above 0 (members already spawn: a second fire inside one wave, never counted) and an empty
+  -- IndividualHandleList (the first wave of a raid: the real log shows 0 there and a positive number at every
+  -- later wave, so a record found under this key is an older raid and is dropped).
+  -- Here the faction is known, so the raid's eligibility and its chance roll are decided from the plain values prepared outside
+  -- the frame (B.decide reads no game object). Nothing is worked out here that needs the game: what is missing at the raid's
+  -- last wave means no boss.
+  local function onWave(args)
+    local inc = contextObject(args)
+    if not inc or not G.isInvaderIncident(inc) then return end
+    if G.readNum(inc, "InvaderType") ~= 1 then
+      X.stats.visits = X.stats.visits + 1
+      local vkey = G.incidentKey(inc)
+      if vkey then B.visitorSeen(vkey, "wave") end
+      return
+    end
+    local key = G.incidentKey(inc)
+    if not key then once("noaddr", "wave ignored: the raid has no address to be tracked by"); return end
+    local spawned = G.readNum(inc, "SpawnedCount")
+    if spawned == nil then
+      once("nospawned", "SpawnedCount is not readable: a second fire inside one wave cannot be told from a wave start")
+    elseif spawned ~= 0 then
+      X.stats.dupFires = X.stats.dupFires + 1
+      once("spawned-" .. key, "wave fire ignored: SpawnedCount is " .. X.text.fmt(spawned) .. ", members are already spawning (not a wave start)")
+      return
+    end
+    local row = G.readStr(inc, "ChosenInvaderDataRowName")
+    local group, why = G.rowGroup(row)
+    if not group then once("nogroup-" .. key, "wave ignored: " .. tostring(why)); return end
+    local faction, notHuman = R.parseGroup(group)
+    -- the raid's kind is known from here on: the negotiator of its base is settled by it (config.negotiator), from a queued task
+    if faction or notHuman == "monster" then B.raidKnown(key, faction and "humans" or "pals", group) end
+    -- A raid of Pals (config.alphas, at least one alpha kept): it rolls like a human raid, for an alpha instead of a tower boss.
+    -- Without alphas it is only counted, as before.
+    local alphaRaid = false
+    if not faction then
+      if notHuman == "monster" and B.alphasOn() then
+        alphaRaid = true
+      else
+        once("notnpc-" .. key, "raid ignored: " .. group .. " is not a human faction group")
+        countPlain(key, "a raid of Pals")
+        return
+      end
+    end
+    -- bossChoice "faction": the raid's own faction decides the boss. "random": every human-faction raid may take any switched-on
+    -- boss (chosen at the roll, B.decide), so the boss is not known until then.
+    local random = not alphaRaid and cfg.bossChoice == "random"
+    local bossId = (not random and not alphaRaid) and X.prep.bosses[faction] or nil
+    if alphaRaid then
+      -- the boss is an alpha, drawn at the roll (B.decide): bossChoice and the tower bosses do not matter here
+    elseif random then
+      if #B.bossIds() == 0 then
+        once("noboss-" .. key, "raid ignored: no boss is switched on" .. (X.prep.bossesChecked and "" or " (boss ids not checked yet)"))
+        countPlain(key, "no boss is switched on")
+        return
+      end
+    elseif not bossId then
+      once("noboss-" .. key, "raid ignored: no boss for faction " .. faction .. (X.prep.bossesChecked and "" or " (boss ids not checked yet)"))
+      countPlain(key, "no boss for its faction")
+      return
+    end
+    local total = X.prep.waves and X.prep.waves[group] or nil
+    if not total then once("nototal-" .. group, "waves of " .. group .. " unknown (raid table not read): no boss for it") end
+    local handles = G.handleCount(inc)
+    if handles == nil then once("nohandles", "IndividualHandleList is not readable: a new raid on a reused key is told only by its object name") end
+    local rec, restart = tracker:step(key, { row = row, now = X.now(), resetAfter = cfg.raidIdleResetSeconds, total = total,
+      fresh = (handles == 0) })
+    rec.faction = faction
+    rec.wantBoss = alphaRaid and "alpha" or (random and "random" or bossId)
+    if alphaRaid then
+      rec.alphaRaid = true
+      rec.alphaRegion = R.monsterRegion(group)
+      rec.bossWave = total and math.min(total, R.ALPHA_LAST_WAVE) or nil   -- "3 to 4 waves, not 5": a 5-wave group takes it at wave 4
+    end
+    X.stats.waves = X.stats.waves + 1
+    if restart then X.log("an older record under this raid's key was dropped (" .. restart .. "): this is a new raid, the count starts again") end
+    local at = rec.bossWave or total   -- the wave that takes the boss: the last, or wave 4 of an alpha raid
+    local isLast = at ~= nil and rec.wave == at
+    local mark = ""
+    if total and rec.wave == total then mark = ", LAST WAVE" elseif isLast then mark = ", ALPHA WAVE (the group has " .. total .. ")" end
+    X.log(string.format("wave %d/%s of %s (%s)%s%s", rec.wave, total and tostring(total) or "?", group, faction or "Pals", mark,
+      (rec.wave == 1 and rec.fromInit) and ", prepared at the raid's start" or ""))
+    -- an alpha raid decides by its own wave at the latest: a roll after it could say boss with no wave left to place it
+    if not rec.decided and (not rec.bossWave or rec.wave <= rec.bossWave) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
+    if rec.decided == "hit" then B.afterHit(key, rec) end   -- the price and the waves of a boss raid (plain values, work queued)
+    B.waveGiveUp(rec)
+    at = rec.bossWave or total
+    isLast = at ~= nil and rec.wave == at
+    if alphaRaid and rec.alphaPick then bossId = rec.alphaPick.id end
+    local turned = false
+    if random and rec.chosenBoss then
+      bossId = rec.chosenBoss
+      -- from the wave of the choice on, the whole raid is the boss's clan (before the boss is written into slot 1)
+      if rec.bossRaid and total and rec.wave <= (B.liveTotal(rec) or total) and not rec.bossWritten then turned = B.turnRaid(inc, rec, group) end
+    end
+    -- a wave beyond the group's own (config.waveChange): the members of the group's last wave, unless the turned raid has them
+    if rec.bossRaid and not rec.alphaRaid and not turned and total and rec.wave > total and rec.waveTarget and rec.waveState ~= "failed" and not rec.bossWritten then
+      B.extraWave(inc, rec, group)
+    end
+    if R.takeBossTurn(rec) then
+      local ok = B.place(inc, rec, bossId, group, key)
+      if not ok then X.log("boss raid goes on without its boss") end
+    else
+      if isLast and not rec.decided then
+        X.log("no boss: the raid reached its last wave with no eligibility answer or none eligible, it stays a normal one")
+        B.count(rec, "no answer by its last wave")
+      end
+      if (not rec.decided or rec.decided == "hit") and at and rec.wave < at then
+        local ids = { bossId }
+        if alphaRaid then ids = {} end   -- no tower gate for a raid of Pals: the alpha gate is read on its own
+        if random then ids = B.bossIds() end   -- the boss is not known yet: the gate answers for every one
+        B.prepareRaid(key, rec, ids)   -- the fallback when OnInitialized did not fire, and the refresh of the level
+      end
+    end
+  end
+
+  -- A raider died. When it is the boss of a tracked raid and its loot was not given yet, the record is closed and the
+  -- loot is queued for the game thread: the grant never runs inside the death processing.
+  local function onDead(args)
+    local inc = contextObject(args)
+    if not inc or not G.isInvaderIncident(inc) then return end
+    local key = G.incidentKey(inc)
+    if not key then return end
+    local okd, di = pcall(function() return args[2]:get() end)
+    if not okd or di == nil then once("nodead-" .. key, "death ignored: the death info is not readable"); return end
+    local actor = G.readObj(di, "SelfActor")
+    if not actor then return end
+    -- every dead raider's body goes after cfg.bodySeconds, from a queued task (the death frame still reads its damage)
+    if cfg.bodySeconds > 0 then
+      local seconds = cfg.bodySeconds
+      G.later(B.DEFER_MS, function()
+        if G.removeBodyAfter(actor, seconds) then
+          once("body-" .. key, "raid bodies: each dead raider of this raid goes " .. seconds .. " s after its death")
+        else
+          once("nobody-" .. key, "raid bodies: a body could not be given its life span, it stays")
+        end
+      end)
+    end
+    local rec = tracker:get(key)
+    if not rec or not rec.bossWritten or rec.lootGiven then return end
+    local id = G.characterId(actor)
+    if not id or id:lower() ~= tostring(rec.bossId):lower() then return end
+    rec.lootGiven = true
+    X.log("the " .. (rec.alphaPick and "alpha" or "boss") .. " died (level " .. tostring(rec.bossLevel) .. ")")
+    tracker:drop(key)   -- the raid is over for this mod: the same key can never carry its count into another raid
+    if not G.later(B.DEFER_MS, function() B.grantLoot(rec) end) then X.log("loot NOT granted: the game-thread timer could not be set") end
+  end
+
+  H.DEFS = {
+    { name = "init", path = BASE .. ":OnInitialized", fn = onInit },
+    { name = "wave", path = BASE .. ":DummyActorSetLoaction", fn = onWave },
+    { name = "dead", path = ENEMY .. ":OnDeadEnemy", fn = onDead },
+  }
+
+  -- ---------------------------------------------------------------- registration
+
+  local function callbackFor(def)
+    return function(...)
+      local args = table.pack(...)
+      local ok, err = pcall(def.fn, args)
+      if not ok then pcall(X.log, "hook " .. def.name .. " callback error: " .. tostring(err)) end
+    end
+  end
+
+  local function tryRegister(e)
+    local def = e.def
+    local f = G.find(def.path)
+    if not f then
+      if not e.noted then
+        e.noted = true
+        X.log("hook " .. def.name .. " pending: the function is not loaded yet (retrying)")
+      end
+      return
+    end
+    local okf, flags = pcall(function() return f:GetFunctionFlags() end)
+    if not okf or type(flags) ~= "number" then
+      e.status = "failed"
+      X.log("hook " .. def.name .. " NOT registered: the function flags cannot be read, so a native function cannot be ruled out")
+      return
+    end
+    if (flags & FUNC_NATIVE) ~= 0 then
+      e.status = "failed"
+      X.log("hook " .. def.name .. " NOT registered: the game says this function is native, and no native function is hooked")
+      return
+    end
+    local ok, a, b = pcall(RegisterHook, def.path, callbackFor(def))
+    if ok then
+      e.status = "registered"
+      X.log(string.format("hook %s registered (script, flags 0x%X)", def.name, flags))
+    else
+      e.errors = e.errors + 1
+      if e.errors >= 3 then
+        e.status = "failed"
+        X.log("hook " .. def.name .. " FAILED for good: " .. tostring(a))
+      elseif e.errors == 1 then
+        X.log("hook " .. def.name .. " register error (will retry): " .. tostring(a))
+      end
+    end
+  end
+
+  -- Must run on the game thread; main starts it from the first timer tick, never at load.
+  function H.start()
+    if started then return end
+    started = true
+    for _, def in ipairs(H.DEFS) do entries[#entries + 1] = { def = def, status = "pending", errors = 0 } end
+    H.tick()
+  end
+
+  function H.pendingCount()
+    local n = 0
+    for _, e in ipairs(entries) do if e.status == "pending" then n = n + 1 end end
+    return n
+  end
+
+  -- Try what is still pending. Returns true when nothing is left to retry.
+  function H.tick()
+    for _, e in ipairs(entries) do
+      if e.status == "pending" then
+        local ok, err = pcall(tryRegister, e)
+        if not ok then pcall(X.log, "hook " .. e.def.name .. " register crashed: " .. tostring(err)) end
+      end
+    end
+    local ok, done = pcall(H.prepare)
+    if not ok then pcall(X.log, "start-up check crashed: " .. tostring(done)); done = false end
+    return H.pendingCount() == 0 and done == true
+  end
+
+  -- The retry chain: one-shot timers, none of them a command poll. Stops when everything is registered and
+  -- checked, or gives up after GIVE_UP tries.
+  local function chain()
+    tries = tries + 1
+    local done = H.tick()
+    if done then
+      X.log("start-up finished: hooks registered, tables checked")
+      return
+    end
+    if tries >= GIVE_UP then
+      X.log("start-up gave up after " .. tries .. " tries: see the lines above for what is missing")
+      return
+    end
+    G.later(tries < SLOW_AFTER and 5000 or SLOW_MS, chain)
+  end
+
+  function H.begin()
+    G.later(1000, function()
+      H.start()
+      local done = H.pendingCount() == 0 and X.prep.wavesReady and X.prep.bossesChecked and X.prep.alphasChecked and X.prep.lootChecked
+      if done then
+        X.log("start-up finished: hooks registered, tables checked")
+      else
+        G.later(5000, chain)
+      end
+    end)
+  end
+
+  function H.status()
+    local out = {}
+    for _, e in ipairs(entries) do out[#out + 1] = { name = e.def.name, status = e.status, path = e.def.path } end
+    return out
+  end
+
+  H.onInit, H.onWave, H.onDead = onInit, onWave, onDead
+  X.hooks = H
+  return H
+end

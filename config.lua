@@ -1,0 +1,199 @@
+-- Reprisal 0.2.0-dev: settings. Edit, then restart the server.
+-- This file is plain Lua: a mistake here (a missing comma) leaves the mod idle and says so in reprisal.log.
+-- THE WORLD SETTINGS PAGE: in a world a player hosts, six of these values can be set per world in the game's World Settings
+-- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, requireBeaten, announce and bossCancelPercent. They are kept in
+-- world-settings.ini beside this file and win over the lines below for that world; a world with none of its own follows this
+-- file. A dedicated server has no such screen: it reads this file, unless world-settings.ini holds a section for its world.
+-- Keep world-settings.ini and reprisal-state.txt when updating the mod.
+return {
+  -- Developer file interface (Scripts/cmd.txt in, Scripts/reply.txt out). false: no command file is ever
+  -- opened and no timer polls for one.
+  dev = false,
+
+  -- THE RISING CHANCE (PK: "it start at 5% chance of occurence, then jump to 10, 15, 20, 25.. and if it pops into a raid, it goes
+  -- back to 5"; 2026-12-03: "each raid increase it by 5%, if its too much we will do 4%"; 2026-12-05: "after beating a boss,
+  -- the next raid is at 0%, not 7%" and "i'd increase the jump to 7% per raid"). EVERY raid of a clan's bases counts,
+  -- a raid of Pals too: each one raises the clan's chance by chanceStep (never above 1), once. Only an ELIGIBLE raid can roll:
+  -- the faction has a switched-on boss (bossChoice "random": any switched-on boss will do), the boss level reaches that boss's
+  -- minimum (minBossLevel below) and the beaten-boss gate says yes. It is rolled once, at the chance the clan had before this raid; when a boss is placed the chance goes back to
+  -- chanceStart. There is ONE counter per CLAN (the guild that owns the raided base), not per base. A negotiator's visit is not
+  -- a raid. The counters are kept in reprisal-state.txt in the mod folder, so a server restart does not reset them. When the
+  -- clan cannot be read, one shared counter ("unknown clan") is used and the log says so.
+  chanceStart = 0.0,
+  chanceStep = 0.07,
+
+  -- THE GATE (PK's rule): a raid takes its boss only when an online member of the raided clan has beaten that tower boss.
+  -- "Clan" = the guild that owns the raided base. "Online member" = a connected player of that guild, wherever he stands.
+  -- When no online member has beaten the raiders' boss, the raid stays a NORMAL one (bossChoice "faction": never another faction's
+  -- boss; "random": the gate is asked for each boss, and only the bosses it passes can be drawn).
+  -- The answer is worked out once per raid, from a queued task, never inside a hook frame: at the raid's OnInitialized (about ten
+  -- seconds before its first wave, for every switched-on boss) or, when that hook did not fire, at its first wave. A raid with no
+  -- answer by its last wave gets no boss (a one-wave raid is only answered in time through the early hook).
+  -- true: the gate is on. false: it is switched off and every other eligible raid goes to the chance roll.
+  requireBeaten = true,
+  -- What to do when the gate cannot be read at all (a step of the record or clan lookup fails): "no boss" or "boss".
+  gateUnreadable = "no boss",
+  -- Proved on the real server (2026-11-28): the clan path and the flag path read. The game keys a beaten tower in a player's
+  -- TowerBossDefeatFlag as BOSS_BATTLE_NAME_<name>: for a player who had beaten five towers the keys were BOSS_BATTLE_NAME_GrassBoss,
+  -- BOSS_BATTLE_NAME_ForestBoss, BOSS_BATTLE_NAME_ElectricBoss, BOSS_BATTLE_NAME_DesertBoss and BOSS_BATTLE_NAME_SnowBoss. A key is
+  -- accepted with or without the BOSS_BATTLE_NAME_ prefix, in any case. The boss id itself is always accepted too.
+  -- KNOWN: Zoe, Lily, Axel, Marcus, Victor (the five lines below that name them). Saya (SakurajimaBoss, Moonflower Tower) and Bjorn
+  -- (VikingBoss, Feybreak Tower): READ in the 1.0.5 game text (DT_UI_Common_Text rows BOSS_BATTLE_NAME_<key>) and tied to their boss
+  -- ids by the game's boss table (BP_PalBossBattleManager), but never seen in a player's flag yet: nobody on the server has beaten
+  -- those towers. The game's expedition table also names DefeatDarkIslandBoss, DefeatSkyIslandBoss and DefeatWorldTreeBoss. A key in a
+  -- player's flags that the mod does not know (DarkIslandBoss is one on purpose) makes the answer "unreadable" for a boss it does not
+  -- name, never a silent "no". The developer verb `beaten <base>` lists the tower names found in the flags of the online clan members.
+  towerKeys = {
+    GYM_ElecPanda         = { "BOSS_BATTLE_NAME_GrassBoss" },       -- Zoe: known
+    GYM_LilyQueen         = { "BOSS_BATTLE_NAME_ForestBoss" },      -- Lily: known
+    GYM_ThunderDragonMan  = { "BOSS_BATTLE_NAME_ElectricBoss" },    -- Axel: known
+    GYM_Horus             = { "BOSS_BATTLE_NAME_DesertBoss" },      -- Marcus: known
+    GYM_BlackGriffon      = { "BOSS_BATTLE_NAME_SnowBoss" },        -- Victor: known
+    GYM_MoonQueen         = { "BOSS_BATTLE_NAME_SakurajimaBoss" },  -- Saya: game text, not seen in a flag yet
+    GYM_SnowTigerBeastman = { "BOSS_BATTLE_NAME_VikingBoss" },      -- Bjorn: game text, not seen in a flag yet
+  },
+
+  -- Boss level: average of the players in the base and of the 10 strongest worker Pals of the base,
+  -- plus the base level as a percentage (level 22 = +22%), rounded, then clamped to these two numbers.
+  -- minLevel 20 is Claude's PROPOSAL, not confirmed by PK.
+  minLevel = 20,
+  -- The ceiling (PK: bosses may go "up to 100"). A number above 0 is honoured as it is, ABOVE the game's own level cap too (the
+  -- cap reads 80 on a server). 0 = the game's own cap, read at run time from PalGameSetting.CharacterMaxLevel.
+  -- Seen: a boss up to level 57 as a raider (Saya, real server, 2026-11-28); a boss of level 58 to 100 is a first test.
+  maxLevel = 100,
+  -- Used only when maxLevel is 0 and the game's cap cannot be read.
+  fallbackMaxLevel = 65,
+
+  -- A MINIMUM LEVEL PER BOSS (hard gate, PK: "thats their minimum appearence, if the level reach 59, too bad, no Bjorn & Bastigor").
+  -- A boss comes only when the boss level, AFTER the clamp above, is at or above its minimum; otherwise the raid stays normal and
+  -- the clan's chance does not move. The numbers are the tower levels READ in the 1.0.5 game (BP_PalBossBattleManager, BossInfoMap,
+  -- normal difficulty; proof .local/core-20261128/results/tower-data-1.0.5/). A boss with no line here has no minimum.
+  minBossLevel = {
+    GYM_ElecPanda         = 20,   -- Zoe (her tower is 10; minLevel and the lowest loot bracket are 20, so 20 changes nothing)
+    GYM_LilyQueen         = 20,   -- Lily
+    GYM_ThunderDragonMan  = 30,   -- Axel
+    GYM_Horus             = 40,   -- Marcus
+    GYM_BlackGriffon      = 50,   -- Victor
+    GYM_MoonQueen         = 55,   -- Saya
+    GYM_SnowTigerBeastman = 60,   -- Bjorn
+  },
+
+  -- A "player in the base" and a "player who gets the loot" stands within this distance of the base
+  -- centre (centimetres, horizontal). A base grows with its level: keep it above your largest base radius.
+  playerRadiusCm = 7000,
+
+  -- The boss wave's other members (goons): one below (boss level - goonLevelOffset) is raised to it.
+  -- A goon is never lowered. A proposal, not confirmed: raiseGoons = false turns it off.
+  raiseGoons = true,
+  goonLevelOffset = 15,
+
+  -- A raid's wave count starts again when its incident shows no wave for this long (seconds).
+  raidIdleResetSeconds = 1800,
+
+  -- reprisal.log becomes reprisal.log.1 (and a new file starts) when it would grow past this many KB (16..102400).
+  logMaxKB = 512,
+
+  -- WHICH BOSS LEADS A RAID. "faction" (the default; PK, 2026-12-05: "the default is regional, thats perfect, the game
+  -- litterally did it for us"): the game picks the raiders from the base's region, and they bring their own boss.
+  -- "random" (PK, 2026-12-05: any tower boss can lead a raid, anywhere on the map): EVERY raid of a human faction can roll, the Sorajima and the Police included. The eligible bosses are
+  -- all the switched-on bosses of the table below whose minimum level (minBossLevel) the raid reaches and whose tower an online
+  -- clan member has beaten (requireBeaten); none eligible = the raid is counted, no roll. When the roll hits, one eligible boss is
+  -- drawn at random, and from that wave on the WHOLE raid becomes that boss's clan ("you can't have goons from another boss
+  -- clan"): at each wave every member takes the kind of raider the boss's faction sends in the same wave of the same grade (levels
+  -- stay as the game set them, the number of members too), the boss takes slot 1 in the last wave, and the announcement names the
+  -- boss's faction. "faction": a raid can bring only its own faction's boss (Ninja: Saya) and its goons stay its own;
+  -- a raid of a faction with no boss in the table below is only counted.
+  bossChoice = "faction",
+
+  -- Faction -> boss character id (a row of the monster character table; a missing one is dropped at load).
+  -- ALL SEVEN ARE ON (PK, 2026-11-28: let the mod operate naturally): with bossChoice "faction" the raid's faction picks the
+  -- boss; with "random" every boss here can come to any raid. The beaten-boss rule, the minimum level and the chance decide. Only GYM_MoonQueen has been SEEN as a raid member so far (levels
+  -- 30, 39 and 57 on the real server); the first raid of each of the six others is a first.
+  -- Sorajima and the two new 1.0 bosses (GYM_BlueSkyDragon, GYM_WorldTreeDragon) are left unmapped on purpose.
+  bosses = {
+    Ninja    = "GYM_MoonQueen",          -- Saya
+    Hunter   = "GYM_ElecPanda",          -- Zoe
+    Believer = "GYM_LilyQueen",          -- Lily
+    FireCult = "GYM_ThunderDragonMan",   -- Axel
+    Police   = "GYM_Horus",              -- Marcus
+    Labman   = "GYM_BlackGriffon",       -- Victor
+    Viking   = "GYM_SnowTigerBeastman",  -- Bjorn
+  },
+
+  -- ALPHA RAIDS (PK, 2026-12-05: "we need the pals raids to also be a alpha pal raid boss"). A raid of PALS can bring an alpha Pal,
+  -- "the one found on the map"; a raid of a human faction keeps its tower boss, never mixed (the game's own pick of a Pal raid or a
+  -- human raid decides which). The alphas are listed in alphas.lua (generated: tools/gen_alphas.py), each with its map level and
+  -- its spawner. The chance is the same as for a tower boss (chanceStart, chanceStep: ONE counter per clan, every raid counts, a
+  -- placed boss, alpha or tower, puts the clan back to chanceStart). An alpha is eligible when its map level is at or below the
+  -- raid's boss level (the same level rule as the towers) and, with requireBeaten on, an online member of the raided clan has
+  -- beaten it (the key of the player's NormalBossDefeatFlag is the alpha's spawner name; a spawner that holds two alphas unlocks
+  -- both); when that flag cannot be read, gateUnreadable decides, as for a tower. No alpha eligible: the raid is counted, no roll.
+  -- On a hit one eligible alpha is drawn at random and placed in member 1 of wave 4 of the raid, or of its last wave when the
+  -- group has fewer than 4 ("3 to 4 waves, not 5": a 5-wave group still sends its wave 5); the goons of that wave are raised as
+  -- for a tower boss and the Pals of the raid stay their own. The alpha drops what it drops on the map (through the game), and
+  -- Reprisal adds the ALPHA table of loot.lua, smaller than a tower boss's. An alpha raid is a SURPRISE (PK, 2026-12-05): it is never
+  -- announced, whatever announce says.
+  -- bossChoice only concerns human raids. true (default): on. false: a raid of Pals is only counted, as before.
+  alphas = true,
+  -- Alphas that never come, by CharacterID. The swimmers are left out until one is seen walking on land: Whalaska
+  -- (BOSS_IceNarwhal), Whalaska Ignis (BOSS_IceNarwhal_Fire), Neptilius (BOSS_PoseidonOrca), Jormuntide (BOSS_Umihebi).
+  -- An empty list { } excludes none; a line you take out is an alpha that can come.
+  alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
+
+  -- Loot of a boss death: the table is in loot.lua beside this file (brackets of the boss level, every line checked at start,
+  -- an unknown item id drops its line only). Each receiving player gets his own rolls, once per boss death. Straight into
+  -- the inventory, never on the floor.
+  -- "clan in base": connected members of the raided base's clan standing within playerRadiusCm of the base (a PROPOSAL of
+  -- Claude, not confirmed by PK; when the clan cannot be read, anyone in the base gets it, and the log says so).
+  -- "anyone in base": every connected player within playerRadiusCm of the base, clan or not.
+  lootTo = "clan in base",
+
+  -- THE ANNOUNCEMENT of a TOWER boss raid (an alpha raid never has one) (PK: the raid should be named "Boss Raid" / "Tower Boss Raid"). The game draws its own raid banner on each
+  -- player's game, which a server-only mod cannot change. What it can do is send one system message to the players when the boss
+  -- wave starts: "Tower Boss Raid: <boss name> leads the <faction> raid", through the game's own UPalUtility.SendSystemAnnounce
+  -- (a Blueprint-callable function with a text argument; by its name and a third-party mod's description it shows to every connected
+  -- player, not only to the raided clan). The call
+  -- runs from a queued timer, never inside a hook frame, and only when the boss was really written into the wave.
+  -- true (the default; PK, 2026-12-03: "Yes, default On"): the message is sent. false: no call is made at all. The developer
+  -- verb `announce <text>` tries the call with dev = true whatever this says. In a hosted world this is the row "Reprisal: Boss
+  -- raid message" of the World Settings screen.
+  announce = true,
+
+  -- RAID BODIES (PK, 2026-12-05: "in raids, their dead body should fade out and unload on death"). Seconds a dead raider's
+  -- body stays before the game removes it, for every raid of human factions and of Pals, boss included: 0 to 600; 0 = the
+  -- game's own behaviour (bodies stay). The drop on the ground is a separate object and stays. The removal is the engine's
+  -- (the actor's life span), sent to every player; the game has no fade of its own for it.
+  bodySeconds = 5,
+
+  -- THE NEGOTIATOR (PK, 2026-12-05). Before a raid the game sends a negotiator who sells its cancellation. "pals off" (the default; PK:
+  -- "default is disable for pal raids"): no negotiator for a raid of Pals, he is sent away as soon as the raid's group is known (its
+  -- first wave); "on": the game's own behaviour; "off": no negotiator at all, he is sent away as soon as he stands. He leaves through
+  -- the game's own end of his visit (Finish on his incident) and his body is removed, from a queued task. If he is already gone, nothing
+  -- is done. Whether the raid still comes after he leaves is seen on a server, not proved. This is a config line only (no page row).
+  negotiator = "pals off",
+
+  -- THE CANCEL PRICE OF A BOSS RAID (PK: "300% of the price, up to 1000%"): when a raid's roll says boss (a tower boss or an alpha), the
+  -- negotiator asks this percent of the game's price (PalNegotiatorComponent.InvaderCancelCost), written once: floor(price * percent /
+  -- 100). 100 = the game's price, 1000 = ten times. A whole number from 100 to 1000. In a hosted world this is the row "Reprisal: Boss
+  -- raid cancel price" of the World Settings screen (steps of 10). With negotiator = "pals off" a raid of Pals has no negotiator to ask.
+  bossCancelPercent = 300,
+
+  -- THE WAVES (EXPERIMENTAL, off by default; PK, 2026-12-05: a tower boss raid has 4 or 5 waves at random, an alpha raid 3 to 4, never
+  -- 5). true: when a raid's roll says boss, its LIVE wave count (PalInvaderInfo.WaveMax of the raid) is written: a tower boss raid draws 4
+  -- or 5 and the boss goes in the new last wave (the extra waves repeat the members of the group's last wave); an alpha raid of a group
+  -- of 5 waves is cut to 4 with the alpha in wave 4. Every write is read back and logged; one that fails puts the old behaviour back
+  -- (the boss in the group's last wave, the alpha in wave 4 with wave 5 still coming). It changes how long a raid lasts: switch it on
+  -- only after a test raid on a server with a fresh backup. false: the game's own wave counts.
+  waveChange = false,
+  -- The boss's display name in the announcement, by boss id (1 to 40 letters, digits, spaces, dots, dashes, apostrophes). A boss
+  -- with no line here is named by its character id.
+  bossNames = {
+    GYM_ElecPanda         = "Zoe",
+    GYM_LilyQueen         = "Lily",
+    GYM_ThunderDragonMan  = "Axel",
+    GYM_Horus             = "Marcus",
+    GYM_BlackGriffon      = "Victor",
+    GYM_MoonQueen         = "Saya",
+    GYM_SnowTigerBeastman = "Bjorn",
+  },
+}

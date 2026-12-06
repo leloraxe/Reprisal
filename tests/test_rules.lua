@@ -1,0 +1,1400 @@
+-- Pure rules: faction map, wave decision, level rule, goons, loot roll, config checks, text helpers.
+-- Needs REPRISAL_MOD (the mod folder). Run under lua5.4 and lua.
+local here = debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)/[^/]*$") or "."
+package.path = here .. "/?.lua;" .. package.path
+local T = require("lib")
+local mod = assert(os.getenv("REPRISAL_MOD"), "REPRISAL_MOD not set")
+local R = dofile(mod .. "/src/rules.lua")
+local X = dofile(mod .. "/src/text.lua")
+local rows = dofile(here .. "/fixtures/invader_rows.lua")
+local cfgRaw = dofile(mod .. "/config.lua")
+
+local function groupsOfDump()
+  local seen, list = {}, {}
+  for _, r in ipairs(rows) do if not seen[r[2]] then seen[r[2]] = true; list[#list + 1] = r[2] end end
+  return list
+end
+
+T.test("P1 faction map: every group name of the real dump", function()
+  local groups = groupsOfDump()
+  T.eq(#groups, 76, "the dump has 76 groups")
+  local npc, monster = 0, 0
+  local known = { Believer = true, FireCult = true, Hunter = true, Labman = true, Ninja = true, Sorajima = true, Viking = true, Police = true }
+  for _, g in ipairs(groups) do
+    local f, extra = R.parseGroup(g)
+    if g:find("^Invader_Group_Monster_") then
+      monster = monster + 1
+      T.eq(f, nil, g .. " is a monster group")
+      T.eq(extra, "monster")
+    else
+      npc = npc + 1
+      T.truthy(f and known[f], g .. " gives a known faction, got " .. tostring(f))
+    end
+  end
+  T.eq(npc, 36, "36 human faction groups")
+  T.eq(monster, 40, "40 monster groups")
+end)
+
+T.test("P1 faction map: the graded and the plain form", function()
+  local f, g = R.parseGroup("Invader_Group_NPC_Grade3_Ninja")
+  T.eq(f, "Ninja"); T.eq(g, 3)
+  f, g = R.parseGroup("Invader_Group_NPC_Police")
+  T.eq(f, "Police"); T.eq(g, nil)
+  T.eq((R.parseGroup("Invader_Group_Monster_Grade2_Basic")), nil)
+  T.eq((R.parseGroup("Invader_Group_NPC_Grade3")), nil, "a grade with no faction is no faction")
+  T.eq((R.parseGroup(nil)), nil)
+  T.eq((R.parseGroup("None")), nil)
+  local _, why = R.parseGroup("Invader_Group_Monster_Grade1_Desert")
+  T.eq(why, "monster")
+end)
+
+T.test("P1 every configured faction exists in the dump, all seven are on, Sorajima and the new bosses stay unmapped", function()
+  local factions = {}
+  for _, g in ipairs(groupsOfDump()) do local f = R.parseGroup(g); if f then factions[f] = true end end
+  for f, id in pairs(cfgRaw.bosses) do
+    T.truthy(factions[f], "faction " .. f .. " is a faction of the dump")
+    T.truthy(id:match("^GYM_"), id)
+  end
+  T.eq(cfgRaw.bosses.Sorajima, nil, "Sorajima is unmapped")
+  for _, id in pairs(cfgRaw.bosses) do
+    T.truthy(id ~= "GYM_BlueSkyDragon" and id ~= "GYM_WorldTreeDragon", "the 1.0 bosses are unmapped")
+  end
+  local n = 0
+  for _ in pairs(cfgRaw.bosses) do n = n + 1 end
+  T.eq(n, 7, "all seven bosses are on (PK, 2026-11-28)")
+  local want = { Ninja = "GYM_MoonQueen", Hunter = "GYM_ElecPanda", Believer = "GYM_LilyQueen", FireCult = "GYM_ThunderDragonMan",
+    Police = "GYM_Horus", Labman = "GYM_BlackGriffon", Viking = "GYM_SnowTigerBeastman" }
+  for f, id in pairs(want) do T.eq(cfgRaw.bosses[f], id, f .. " is mapped to its boss") end
+end)
+
+T.test("P1 the seven boss lines in config.lua are live lines, none commented out", function()
+  local f = assert(io.open(mod .. "/config.lua", "r")); local text = f:read("a"); f:close()
+  for _, pair in ipairs({ { "Ninja", "GYM_MoonQueen" }, { "Hunter", "GYM_ElecPanda" }, { "Believer", "GYM_LilyQueen" },
+      { "FireCult", "GYM_ThunderDragonMan" }, { "Police", "GYM_Horus" }, { "Labman", "GYM_BlackGriffon" }, { "Viking", "GYM_SnowTigerBeastman" } }) do
+    T.truthy(text:find("\n    " .. pair[1] .. "%s+= \"" .. pair[2] .. "\","), pair[1] .. " is a live line")
+    T.falsy(text:find("\n%s*%-%-%s+" .. pair[1] .. "%s+= \""), pair[1] .. " is not listed as a comment")
+  end
+end)
+
+T.test("P1 boss ids: a missing one is dropped with a note", function()
+  local map, notes = R.checkBosses({ Ninja = "GYM_MoonQueen", Hunter = "GYM_Nope", Viking = "bad id" }, function(id) return id == "GYM_MoonQueen" end)
+  T.eq(map.Ninja, "GYM_MoonQueen"); T.eq(map.Hunter, nil); T.eq(map.Viking, nil)
+  T.eq(#notes, 2)
+  T.contains(table.concat(notes, "|"), "GYM_Nope")
+  local m2, n2 = R.checkBosses({ Ninja = "GYM_MoonQueen" }, function() return nil end)
+  T.eq(next(m2), nil, "an unreadable table keeps nothing")
+  T.eq(#n2, 1)
+end)
+
+T.test("P3 wave counts: highest Wave of each group in the dump", function()
+  local list = {}
+  for _, r in ipairs(rows) do list[#list + 1] = { group = r[2], wave = r[3] } end
+  local totals = R.waveTotals(list)
+  T.eq(totals["Invader_Group_NPC_Grade1_Hunter"], 1)
+  T.eq(totals["Invader_Group_NPC_Grade3_Ninja"], 3)
+  T.eq(totals["Invader_Group_NPC_Police"], 3)
+  T.eq(totals["Invader_Group_Monster_Grade5_Basic"], 5)
+  local dist = {}
+  for _, n in pairs(totals) do dist[n] = (dist[n] or 0) + 1 end
+  T.eq(dist[1], 15); T.eq(dist[2], 15); T.eq(dist[3], 30); T.eq(dist[4], 8); T.eq(dist[5], 8)
+  T.eq(R.waveTotals({ { group = "g", wave = 2.0 }, { group = "g", wave = 1 }, { group = 7, wave = 3 }, { group = "h", wave = "x" } }).g, 2, "a float wave counts")
+end)
+
+-- The tracker counts the waves; whether the raid is a boss raid is decided apart (boss.lua decide). Here the decision is played
+-- by setting rec.bossRaid, as decide does when the roll says boss (over.hit = false: the roll said no).
+local function step(tr, key, over)
+  local ctx = { row = "139", now = 1000, resetAfter = 1800, total = 3 }
+  for k, v in pairs(over or {}) do ctx[k] = v end
+  if over and over.total == false then ctx.total = nil end
+  local rec, restart = tr:step(key, ctx)
+  if rec.bossRaid == nil then rec.bossRaid = not (over and over.hit == false) end
+  local action = R.takeBossTurn(rec) and "boss" or "count"
+  return rec, action, restart
+end
+
+T.test("P3 last wave: the boss only at wave 3 of 3", function()
+  local tr = R.newTracker()
+  local _, a1 = step(tr, "a"); local _, a2 = step(tr, "a"); local rec, a3 = step(tr, "a")
+  T.eq(a1, "count"); T.eq(a2, "count"); T.eq(a3, "boss"); T.eq(rec.wave, 3)
+  local _, a4 = step(tr, "a")
+  T.eq(a4, "count", "a fourth fire never gives a second boss")
+  local _, a5 = step(tr, "a", { total = 3 })
+  T.eq(a5, "count")
+end)
+
+T.test("P3 last wave: a one-wave group gets its boss at wave 1", function()
+  local tr = R.newTracker()
+  local rec, a = step(tr, "x", { total = 1 })
+  T.eq(a, "boss"); T.eq(rec.wave, 1)
+  local _, b = step(tr, "x", { total = 1 })
+  T.eq(b, "count")
+end)
+
+T.test("P3 last wave: unknown total gives no boss, the count goes on", function()
+  local tr = R.newTracker()
+  local rec, a = step(tr, "x", { total = false }); T.eq(a, "count"); T.eq(rec.wave, 1)
+  local rec2, b = step(tr, "x", { total = 2 }); T.eq(b, "boss"); T.eq(rec2.wave, 2)
+end)
+
+T.test("P3 never twice: placed is set before the caller writes", function()
+  local tr = R.newTracker()
+  step(tr, "a", { total = 2 })
+  local rec, act = step(tr, "a", { total = 2 })
+  T.eq(act, "boss"); T.truthy(rec.placed)
+end)
+
+T.test("P3 a new raid on the same key: other row, or idle too long", function()
+  local tr = R.newTracker()
+  step(tr, "a"); step(tr, "a")
+  local rec = step(tr, "a", { row = "140" })
+  T.eq(rec.wave, 1, "another chosen row is another raid")
+  step(tr, "a", { row = "140", now = 1010 })
+  local rec2 = step(tr, "a", { row = "140", now = 1010 + 1801 })
+  T.eq(rec2.wave, 1, "idle past the limit starts again")
+  local rec3 = step(tr, "a", { row = "140", now = 1010 + 1801 + 1800 })
+  T.eq(rec3.wave, 2, "exactly at the limit does not")
+end)
+
+T.test("R1 a first wave under an existing key is a new raid, whatever the row and the clock say", function()
+  local tr = R.newTracker()
+  step(tr, "a"); step(tr, "a")                              -- wave 2 of a raid, then the same key shows a first wave
+  local rec, act, why = step(tr, "a", { fresh = true, now = 1005 })
+  T.eq(rec.wave, 1, "same key, same row, 5 s later: still a new raid"); T.eq(why, "first wave"); T.eq(act, "count")
+  local r2, a2, w2 = step(tr, "a", { fresh = false, now = 1010 })
+  T.eq(r2.wave, 2); T.eq(w2, nil, "a later wave (fresh = false) restarts nothing")
+  local r3, _, w3 = step(tr, "a", { now = 1015 })
+  T.eq(r3.wave, 3); T.eq(w3, nil, "an unknown first-wave sign (nil) restarts nothing")
+  -- the full raid, then a first wave on the same key inside 1800 s: the new raid gets its own boss
+  local tr2 = R.newTracker()
+  local acts = {}
+  for i = 1, 3 do local _, a = step(tr2, "k", { now = 1000 + i }); acts[#acts + 1] = a end
+  T.eq(acts[3], "boss")
+  acts = {}
+  for i = 1, 3 do local _, a = step(tr2, "k", { now = 1100 + i, fresh = (i == 1) }); acts[#acts + 1] = a end
+  T.eq(table.concat(acts, ","), "count,count,boss", "raid 2 wave 3 of 3 holds its boss")
+  local _, _, why4 = step(tr2, "z", { fresh = true })
+  T.eq(why4, nil, "a first wave with no record before it restarts nothing")
+end)
+
+T.test("R1 the restart reasons: other row, idle", function()
+  local tr = R.newTracker()
+  step(tr, "a")
+  local _, _, w1 = step(tr, "a", { row = "140" })
+  T.eq(w1, "other row")
+  local _, _, w2 = step(tr, "a", { row = "140", now = 1000 + 1801 })
+  T.eq(w2, "idle")
+end)
+
+T.test("P3 the tracker prunes its oldest record", function()
+  local tr = R.newTracker(3)
+  for i = 1, 5 do step(tr, "k" .. i, { now = 1000 + i }) end
+  T.eq(tr:count(), 3)
+  T.eq(tr:get("k1"), nil); T.truthy(tr:get("k5"))
+end)
+
+T.test("P3 the tracker never prunes the record it has just made, even when every record carries the same second", function()
+  local tr = R.newTracker(3)
+  for i = 1, 200 do
+    local rec = step(tr, "k" .. i, { now = 1000 })
+    T.truthy(tr:get("k" .. i) == rec, "raid " .. i .. " kept its own record")
+  end
+  T.eq(tr:count(), 3)
+  local tr2 = R.newTracker(3)
+  for i = 1, 200 do
+    local rec = tr2:early("e" .. i, { now = 1000 })
+    T.truthy(tr2:get("e" .. i) == rec, "announced raid " .. i .. " kept its own record")
+  end
+  T.eq(tr2:count(), 3)
+end)
+
+T.test("P4 level rule: PK's example, average 43 in a level-22 base gives 52", function()
+  local pals = {}
+  for i = 1, 10 do pals[i] = 43 end
+  local lv, d = R.bossLevel({ players = { 43 }, pals = pals, baseLevel = 22, minLevel = 20, maxLevel = 65 })
+  T.eq(lv, 52)
+  T.eq(d.players, 1); T.eq(d.pals, 10)
+  T.eq(math.type(lv), "integer")
+end)
+
+T.test("P4 level rule: one pooled average, only the 10 strongest Pals", function()
+  local pals = {}
+  for i = 1, 12 do pals[i] = 40 + i end   -- 41..52: the top 10 are 43..52
+  local lv, d = R.bossLevel({ players = { 50, 30 }, pals = pals, baseLevel = 0, minLevel = 1, maxLevel = 99 })
+  T.eq(d.pals, 10)
+  local sum = 50 + 30
+  for l = 43, 52 do sum = sum + l end
+  T.eq(lv, math.floor(sum / 12 + 0.5))
+end)
+
+T.test("P4 level rule: edge cases", function()
+  T.eq((R.bossLevel({ players = { 40 }, pals = {}, baseLevel = 10, minLevel = 20, maxLevel = 65 })), 44, "no Pal: the player alone")
+  T.eq((R.bossLevel({ players = {}, pals = { 40, 50 }, baseLevel = 0, minLevel = 20, maxLevel = 65 })), 45, "no player: the Pals alone")
+  local lv, why = R.bossLevel({ players = {}, pals = {}, baseLevel = 22, minLevel = 20, maxLevel = 65 })
+  T.eq(lv, nil); T.contains(why, "no player level")
+  T.eq((R.bossLevel({ players = { 5 }, pals = { 5 }, baseLevel = 1, minLevel = 20, maxLevel = 65 })), 20, "clamped up to the minimum")
+  local lv2, d2 = R.bossLevel({ players = { 60 }, pals = { 60 }, baseLevel = 35, minLevel = 20, maxLevel = 65 })
+  T.eq(lv2, 65); T.eq(d2.clamped, "max")
+  T.eq((R.bossLevel({ players = { 10 }, pals = {}, baseLevel = 5, minLevel = 1, maxLevel = 65 })), 11, "10.5 rounds to 11")
+  T.eq((R.bossLevel({ players = { 10 }, pals = {}, baseLevel = nil, minLevel = 1, maxLevel = 65 })), 10, "no base level: no percentage")
+  T.eq((R.bossLevel({ players = { 0, "x", -3, 40 }, pals = { false }, baseLevel = 0, minLevel = 1, maxLevel = 65 })), 40, "unreadable levels are ignored")
+end)
+
+T.test("P4 ceiling: the game's cap, the config value, the fallback", function()
+  local cfg = { maxLevel = 0, fallbackMaxLevel = 65 }
+  local c, from = R.ceiling(cfg, 70); T.eq(c, 70); T.contains(from, "game cap")
+  c, from = R.ceiling(cfg, nil); T.eq(c, 65); T.contains(from, "fallback")
+  c = R.ceiling({ maxLevel = 50, fallbackMaxLevel = 65 }, 70); T.eq(c, 50)
+  c = R.ceiling({ maxLevel = 50, fallbackMaxLevel = 65 }, nil); T.eq(c, 50)
+end)
+
+T.test("R2 ceiling: maxLevel is honoured as it is, above the game's cap too", function()
+  local c, from = R.ceiling({ maxLevel = 100, fallbackMaxLevel = 65 }, 80)
+  T.eq(c, 100, "100 over a cap of 80"); T.eq(from, "config.maxLevel")
+  T.eq((R.ceiling({ maxLevel = 80, fallbackMaxLevel = 65 }, 70)), 80, "80 over a cap of 70")
+  T.eq((R.ceiling({ maxLevel = 100, fallbackMaxLevel = 65 }, nil)), 100)
+  T.eq((R.ceiling({ maxLevel = 0, fallbackMaxLevel = 65 }, 80)), 80, "0 still means the game's cap")
+  local lv = R.bossLevel({ players = { 90 }, pals = { 90 }, baseLevel = 22, minLevel = 20, maxLevel = 100 })
+  T.eq(lv, 100, "the level may reach brackets 90 and 100")
+end)
+
+T.test("P5 goons: raised to the target, never lowered, slot 1 left alone", function()
+  local plan = R.goonRaises({ [1] = 10, [2] = 20, [3] = 45, [4] = 37, [5] = nil }, 5, 37)
+  T.eq(#plan, 1); T.eq(plan[1].slot, 2); T.eq(plan[1].to, 37); T.eq(plan[1].from, 20)
+  T.eq(#R.goonRaises({ 1, 50, 60 }, 3, 40), 0, "all above: nothing")
+  T.eq(#R.goonRaises({ 1 }, 1, 40), 0, "a one-member wave has no goon")
+end)
+
+-- ================================================================ A2 the loot table (loot.lua)
+
+local lootRaw = dofile(mod .. "/loot.lua")
+local function allExist() return true end
+
+-- The brief's table, typed again here (SPEC-2.md, A2), so that loot.lua is checked against the brief and not against itself.
+local GOLD = { [20] = { 500, 1800 }, [30] = { 1200, 3600 }, [40] = { 2400, 6000 }, [50] = { 4400, 10000 }, [60] = { 7600, 16000 },
+  [70] = { 12000, 24000 }, [80] = { 18000, 36000 }, [90] = { 28000, 56000 }, [100] = { 42000, 84000 } }
+local DOGS = { [20] = { 30, 50 }, [30] = { 50, 90 }, [40] = { 80, 140 }, [50] = { 120, 200 }, [60] = { 160, 280 },
+  [70] = { 250, 400 }, [80] = { 350, 550 }, [90] = { 450, 700 }, [100] = { 600, 900 } }
+local SPHERES = {
+  [20] = { { "PalSphere", 5, 10 }, { "PalSphere_Mega", 3, 7 } }, [30] = { { "PalSphere_Mega", 4, 8 }, { "PalSphere_Giga", 3, 6 } },
+  [40] = { { "PalSphere_Tera", 4, 8 } }, [50] = { { "PalSphere_Tera", 5, 10 }, { "PalSphere_Master", 4, 8 } },
+  [60] = { { "PalSphere_Master", 5, 10 }, { "PalSphere_Legend", 4, 8 } }, [70] = { { "PalSphere_Legend", 5, 10 }, { "PalSphere_Ultimate", 4, 8 } },
+  [80] = { { "PalSphere_Ultimate", 5, 10 }, { "PalSphere_Exotic", 4, 8 } }, [90] = { { "PalSphere_Ancient_1", 10, 20 } },
+  [100] = { { "PalSphere_Ancient_2", 5, 10 } } }
+local SOULS = {
+  [20] = { { "PalUpgradeStone", 3, 5 } }, [30] = { { "PalUpgradeStone", 5, 7 }, { "PalUpgradeStone2", 3, 5 } },
+  [40] = { { "PalUpgradeStone2", 5, 7 }, { "PalUpgradeStone3", 3, 5 } }, [50] = { { "PalUpgradeStone2", 5, 7 }, { "PalUpgradeStone3", 3, 5 } },
+  [60] = { { "PalUpgradeStone3", 5, 7 } }, [70] = { { "PalUpgradeStone3", 5, 7 }, { "PalUpgradeStone4", 3, 6 } },
+  [80] = { { "PalUpgradeStone4", 4, 8 } }, [90] = { { "PalUpgradeStone4", 4, 8 } }, [100] = { { "PalUpgradeStone4", 8, 12 } } }
+local BOOK = { [20] = 0.20, [30] = 0.23, [40] = 0.25, [50] = 0.28, [60] = 0.30, [70] = 0.33, [80] = 0.35, [90] = 0.38, [100] = 0.40 }
+local CARD = { [40] = { 1, 0.40 }, [50] = { 1, 0.40 }, [60] = { 2, 0.30 }, [70] = { 2, 0.30 }, [80] = { 3, 0.20 }, [90] = { 3, 0.20 }, [100] = { 3, 0.20 } }
+-- the Training Crystal (PK 2026-11-29, "alright yes"): 1, at 10% at 50, 20% at 60, every time from 70, as a hard tower does
+local LVUP = { [50] = 0.10, [60] = 0.20, [70] = 1.0, [80] = 1.0, [90] = 1.0, [100] = 1.0 }
+local RANK = { [70] = 0.01, [80] = 0.02, [90] = 0.03, [100] = 0.03 }
+local BOSSES = {
+  GYM_ElecPanda = { { "LineThunder", "ThreeThunder", "LightningStrike" }, { "Transport", "GenerateElectricity" } },
+  GYM_LilyQueen = { { "GrassTornado", "RootAttack", "SolarBeam" }, { "Seeding", "ProductMedicine" } },
+  GYM_ThunderDragonMan = { { "SpreadPulse", "Thunderbolt", "DragonBreath" }, { "GenerateElectricity", "Transport" } },
+  GYM_Horus = { { "FlareArrow", "Inferno", "FireBall" }, { "EmitFlame", "Transport" } },
+  GYM_BlackGriffon = { { "ShadowBall", "GhostFlame", "DarkLaser" }, { "Collection" } },
+  GYM_MoonQueen = { { "AirBlade", "PowerBall", "BlastCanon" }, { "Handcraft", "ProductMedicine" } },
+  GYM_SnowTigerBeastman = { { "IcicleThrow", "FrostBreath", "BlizzardLance" }, { "Mining", "Deforest" } },
+}
+-- Each boss's own Lotus (L): the one its hard tower gives in the game (BP_PalBossBattleManager 1.0.5, SuccessItemList); Saya and
+-- Bjorn give any of the five. One roll per kill, 5% at bracket 20 rising to 20% at 100 (PK: "at 5% ... raise ... towards higher level").
+local FIVE_LOTUS = { "Lotus_hp_02", "Lotus_stamina_02", "Lotus_attack_02", "Lotus_workspeed_02", "Lotus_weight_02" }
+local LOTUS = {
+  GYM_ElecPanda = { "Lotus_workspeed_02" }, GYM_LilyQueen = { "Lotus_hp_02" }, GYM_ThunderDragonMan = { "Lotus_stamina_02" },
+  GYM_Horus = { "Lotus_weight_02" }, GYM_BlackGriffon = { "Lotus_attack_02" }, GYM_MoonQueen = FIVE_LOTUS, GYM_SnowTigerBeastman = FIVE_LOTUS,
+}
+local LOTUS_CHANCE = { [20] = 0.05, [30] = 0.07, [40] = 0.09, [50] = 0.11, [60] = 0.13, [70] = 0.14, [80] = 0.16, [90] = 0.18, [100] = 0.20 }
+local function xpItem(b) return b <= 40 and "ExpBoost_03" or "ExpBoost_04" end
+local function sorted(t) local l = {}; for k in pairs(t) do l[#l + 1] = k end; table.sort(l); return l end
+
+-- the sure lines of a bracket, in table order: gold, Dog Coins, the XP item, the spheres
+local function sureLines(b)
+  local l = { { "Money", GOLD[b][1], GOLD[b][2] }, { "DogCoin", DOGS[b][1], DOGS[b][2] }, { xpItem(b), 20, 40 } }   -- 20-40 manuals (PK 2026-11-29)
+  for _, sp in ipairs(SPHERES[b]) do l[#l + 1] = sp end
+  return l
+end
+
+local function roll(plan, boss, b, v) return R.rollBracket(plan, boss, b, function() return v end) end
+local function asText(rolled) local t = {}; for _, r in ipairs(rolled) do t[#t + 1] = r.item .. " x" .. r.count end; return table.concat(t, ", ") end
+
+for _, b in ipairs(sorted(GOLD)) do
+  T.test("A2 bracket " .. b .. ": every loot line against the brief", function()
+    local plan, notes = R.checkLootTable(lootRaw, allExist)
+    T.eq(#notes, 0, "loot.lua is clean: " .. table.concat(notes, "; "))
+    local br = plan.brackets[b]
+    T.truthy(br, "bracket " .. b .. " exists")
+    -- the table itself
+    local sure = sureLines(b)
+    T.eq(#br.always, #sure, "sure lines")
+    for i, l in ipairs(sure) do
+      T.eq(br.always[i].item, l[1], "sure line " .. i); T.eq(br.always[i].min, l[2], l[1] .. " min"); T.eq(br.always[i].max, l[3], l[1] .. " max")
+      T.eq(br.always[i].chance, 1.0, l[1] .. " is always given")
+    end
+    T.eq(#br.soul, #SOULS[b], "Pal Soul options")
+    for i, l in ipairs(SOULS[b]) do T.eq(br.soul[i].item, l[1]); T.eq(br.soul[i].min, l[2]); T.eq(br.soul[i].max, l[3]) end
+    local extras = {}
+    if LVUP[b] then extras[#extras + 1] = { "LvUP_01", 1, 1, LVUP[b] } end
+    if RANK[b] then extras[#extras + 1] = { "Rankup_Arbitrary", 1, 1, RANK[b] } end
+    T.eq(#br.extra, #extras, "extra lines")
+    for i, l in ipairs(extras) do T.eq(br.extra[i].item, l[1]); T.eq(br.extra[i].min, l[2]); T.eq(br.extra[i].max, l[3]); T.eq(br.extra[i].chance, l[4], l[1] .. " chance") end
+    T.eq(br.book, BOOK[b], "work book chance")
+    T.eq(br.lotus, LOTUS_CHANCE[b], "Lotus chance")
+    if CARD[b] then T.eq(br.card.n, CARD[b][1], "card number"); T.eq(br.card.chance, CARD[b][2], "card chance") else T.eq(br.card, nil, "no card") end
+    -- the lines as rolled, for every boss: the lowest roll hits every chance, the highest misses every chance
+    for _, boss in ipairs(sorted(BOSSES)) do
+      local cards, books = BOSSES[boss][1], BOSSES[boss][2]
+      local want = {}
+      for _, l in ipairs(sure) do want[#want + 1] = l[1] .. " x" .. l[2] end
+      want[#want + 1] = SOULS[b][1][1] .. " x" .. SOULS[b][1][2]
+      for _, l in ipairs(extras) do want[#want + 1] = l[1] .. " x" .. l[2] end
+      want[#want + 1] = "WorkSuitability_AddTicket_" .. books[1] .. " x1"
+      if CARD[b] then want[#want + 1] = "SkillCard_" .. cards[CARD[b][1]] .. " x1" end
+      want[#want + 1] = LOTUS[boss][1] .. " x1"
+      T.eq(asText(roll(plan, boss, b, 0)), table.concat(want, ", "), boss .. " lowest roll")
+      local top = {}
+      for _, l in ipairs(sure) do top[#top + 1] = l[1] .. " x" .. l[3] end
+      local lastSoul = SOULS[b][#SOULS[b]]
+      top[#top + 1] = lastSoul[1] .. " x" .. lastSoul[3]
+      if LVUP[b] == 1.0 then top[#top + 1] = "LvUP_01 x1" end   -- a sure Training Crystal from 70: the highest draw cannot miss it
+      T.eq(asText(roll(plan, boss, b, 0.9999999)), table.concat(top, ", "), boss .. " highest roll")
+    end
+  end)
+end
+
+T.test("A2 the table holds exactly the 9 brackets, 20 to 100, and the 7 bosses, each with 3 cards and 1 or 2 books", function()
+  local plan, notes = R.checkLootTable(lootRaw, allExist)
+  T.eq(#notes, 0)
+  local n = 0
+  for b in pairs(plan.brackets) do n = n + 1; T.truthy(GOLD[b], "bracket " .. tostring(b) .. " is one of the brief's") end
+  T.eq(n, 9)
+  local nb = 0
+  for id, e in pairs(plan.bosses) do
+    nb = nb + 1
+    T.truthy(BOSSES[id], id .. " is one of the brief's")
+    for i = 1, 3 do T.eq(e.cards[i], "SkillCard_" .. BOSSES[id][1][i], id .. " card " .. i) end
+    T.eq(#e.books, #BOSSES[id][2], id .. " books")
+    for i, name in ipairs(BOSSES[id][2]) do T.eq(e.books[i], "WorkSuitability_AddTicket_" .. name, id .. " book " .. i) end
+    T.eq(#e.lotus, #LOTUS[id], id .. " Lotus kinds")
+    for i, item in ipairs(LOTUS[id]) do T.eq(e.lotus[i], item, id .. " Lotus " .. i) end
+  end
+  T.eq(nb, 7)
+  T.eq(#plan.bosses.GYM_BlackGriffon.books, 1, "Victor has one book")
+end)
+
+T.test("L1 the Lotus: one roll per kill on the bracket's chance, after the card; a hit picks one kind; a bad id drops that kind only", function()
+  local raw = { brackets = { [20] = { always = { { item = "Money", min = 1, max = 1 } }, lotus = 0.05 }, [100] = { always = { { item = "Money", min = 1, max = 1 } }, lotus = 0.20 },
+      [50] = { always = { { item = "Money", min = 1, max = 1 } } } },
+    bosses = { GYM_X = { cards = { "A", "B", "C" }, books = { "W" }, lotus = { "Lotus_a", "Nope", "Lotus_b" } }, GYM_Y = { cards = { "A", "B", "C" }, books = { "W" }, lotus = { "Lotus_c" } } } }
+  local plan, notes = R.checkLootTable(raw, function(id) return id ~= "Nope" end)
+  T.eq(#plan.bosses.GYM_X.lotus, 2, "the unknown kind is dropped, the two others kept")
+  T.contains(table.concat(notes, "; "), "loot boss GYM_X lotus 2 dropped: item Nope is not a row of the item table")
+  local function draws(list) local i = 0; return function() i = i + 1; return list[i] or 0.99 end, function() return i end end
+  local rng, n = draws({ 0.04, 0.0 })
+  T.eq(asText(R.rollBracket(plan, "GYM_X", 20, rng)), "Money x1, Lotus_a x1", "0.04 hits 5%, the pick 0 gives the first kind")
+  T.eq(n(), 2, "a hit with two kinds: one hit draw and one pick draw")
+  rng, n = draws({ 0.04, 0.99 })
+  T.eq(asText(R.rollBracket(plan, "GYM_X", 20, rng)), "Money x1, Lotus_b x1", "the pick 0.99 gives the last kind")
+  rng, n = draws({ 0.06 })
+  T.eq(asText(R.rollBracket(plan, "GYM_X", 20, rng)), "Money x1", "0.06 misses 5%")
+  T.eq(n(), 1, "a miss draws once")
+  T.eq(asText(R.rollBracket(plan, "GYM_X", 100, function() return 0.19 end)), "Money x1, Lotus_a x1", "0.19 hits 20% at bracket 100 (and its pick 0.19 gives the first kind)")
+  rng, n = draws({ 0.01 })
+  T.eq(asText(R.rollBracket(plan, "GYM_Y", 20, rng)), "Money x1, Lotus_c x1", "one kind: no pick draw")
+  T.eq(n(), 1)
+  T.eq(asText(R.rollBracket(plan, "GYM_X", 50, function() return 0 end)), "Money x1", "a bracket with no Lotus chance gives none")
+  T.eq(asText(R.rollBracket(plan, "GYM_Other", 20, function() return 0 end)), "Money x1", "a boss the table does not know has no Lotus")
+end)
+
+T.test("A2 bracket of a level: the tens, 20 at the bottom, 100 at the top", function()
+  for _, c in ipairs({ { 1, 20 }, { 19, 20 }, { 20, 20 }, { 29, 20 }, { 30, 30 }, { 39, 30 }, { 52, 50 }, { 79, 70 }, { 80, 80 }, { 99, 90 }, { 100, 100 }, { 105, 100 }, { 400, 100 } }) do
+    T.eq(R.bracketOf(c[1]), c[2], "level " .. c[1])
+  end
+end)
+
+T.test("A2 the one-of line: one option, at equal odds, then its own count", function()
+  local plan = R.checkLootTable(lootRaw, allExist)
+  -- bracket 30: 5-7 PalUpgradeStone or 3-5 PalUpgradeStone2; the pick draw comes first, the count draw next
+  local function soul(draws)
+    local i = 0
+    local out = R.rollBracket(plan, "GYM_MoonQueen", 30, function() i = i + 1; return draws[i] or 0.9999999 end)
+    for _, r in ipairs(out) do if r.item:find("^PalUpgradeStone") then return r end end
+  end
+  -- the sure lines with a range draw first, then the pick, then the count
+  local sure = 0
+  for _, l in ipairs(plan.brackets[30].always) do if l.max > l.min then sure = sure + 1 end end
+  local function draws(pick, count)
+    local d = {}
+    for i = 1, sure do d[i] = 0 end
+    d[sure + 1], d[sure + 2] = pick, count
+    return d
+  end
+  local a, b = soul(draws(0.0, 0.0)), soul(draws(0.49, 0.9999999))
+  T.eq(a.item, "PalUpgradeStone"); T.eq(a.count, 5)
+  T.eq(b.item, "PalUpgradeStone"); T.eq(b.count, 7)
+  local c, d = soul(draws(0.5, 0.0)), soul(draws(0.9999999, 0.9999999))
+  T.eq(c.item, "PalUpgradeStone2"); T.eq(c.count, 3)
+  T.eq(d.item, "PalUpgradeStone2"); T.eq(d.count, 5)
+  -- a one-option line draws only its count
+  local n20 = 0
+  R.rollBracket(plan, "GYM_MoonQueen", 20, function() n20 = n20 + 1; return 0.9999999 end)
+  local varying = 0
+  local br = plan.brackets[20]
+  for _, l in ipairs(br.always) do if l.max > l.min then varying = varying + 1 end end
+  T.eq(n20, varying + 1 + 1 + 1, "bracket 20: the varying sure lines, the Soul count, the book hit, the Lotus hit")
+end)
+
+T.test("A2 the work book: one roll per kill, a hit gives one book, a boss with one book gives that one", function()
+  local plan = R.checkLootTable(lootRaw, allExist)
+  -- bracket 20 has no extra line and no card: after the sure lines and the Soul come the book's draws, then the Lotus hit draw
+  -- (made to miss here: every draw after the book's is 0.9999999)
+  local base = 0
+  for _, l in ipairs(plan.brackets[20].always) do if l.max > l.min then base = base + 1 end end
+  base = base + 1   -- the Soul's count (one option: no pick)
+  local function run(boss, hitDraw, pickDraw)
+    local i, books = 0, 0
+    local seq = {}
+    local out = R.rollBracket(plan, boss, 20, function()
+      i = i + 1
+      if i == base + 1 then return hitDraw end
+      if i == base + 2 then return pickDraw end
+      if i > base + 2 then return 0.9999999 end
+      return 0
+    end)
+    for _, r in ipairs(out) do if r.item:find("^WorkSuitability_AddTicket_") then books = books + 1; seq[#seq + 1] = r end end
+    return i, books, seq[1]
+  end
+  local n, books, b = run("GYM_MoonQueen", 0.19, 0)
+  T.eq(books, 1); T.eq(b.item, "WorkSuitability_AddTicket_Handcraft"); T.eq(b.count, 1); T.eq(n, base + 3, "hit draw and pick draw, then the Lotus hit draw")
+  n, books, b = run("GYM_MoonQueen", 0.19, 0.5)
+  T.eq(b.item, "WorkSuitability_AddTicket_ProductMedicine", "the second book at equal odds")
+  n, books = run("GYM_MoonQueen", 0.20, 0.9999999)
+  T.eq(books, 0, "0.20 is not below 0.20: a miss"); T.eq(n, base + 2, "a miss draws once, never twice (then the Lotus hit draw)")
+  n, books, b = run("GYM_BlackGriffon", 0.19, 0.9999999)
+  T.eq(books, 1); T.eq(b.item, "WorkSuitability_AddTicket_Collection"); T.eq(n, base + 2, "one book: no pick draw, the same chance (then the Lotus hit draw)")
+  n, books = run("GYM_BlackGriffon", 0.20, 0)
+  T.eq(books, 0)
+  -- never two books in one kill, in any bracket, whatever the draws
+  for _, bracket in ipairs(sorted(GOLD)) do
+    local out = roll(plan, "GYM_MoonQueen", bracket, 0)
+    local c = 0
+    for _, r in ipairs(out) do if r.item:find("^WorkSuitability_AddTicket_") then c = c + 1 end end
+    T.eq(c, 1, "bracket " .. bracket .. ": one book at most")
+  end
+  -- an unknown boss has no book and no card
+  local none = roll(plan, "GYM_Nobody", 50, 0)
+  for _, r in ipairs(none) do T.falsy(r.item:find("^WorkSuitability") or r.item:find("^SkillCard"), "no flavour for an unknown boss") end
+end)
+
+T.test("A2 an unknown item id drops its line only, never the table", function()
+  local gone = { Money = true }
+  local plan, notes = R.checkLootTable(lootRaw, function(id) return not gone[id] end)
+  T.eq(#notes, 9, "one note per bracket")
+  T.contains(notes[1], "item Money is not a row of the item table")
+  for b, br in pairs(plan.brackets) do
+    T.eq(#br.always, #sureLines(b) - 1, "bracket " .. b .. " keeps its other sure lines")
+    T.eq(#br.soul, #SOULS[b]); T.eq(br.book, BOOK[b])
+    for _, l in ipairs(br.always) do T.truthy(l.item ~= "Money") end
+  end
+  -- one option of a one-of line
+  local p2, n2 = R.checkLootTable(lootRaw, function(id) return id ~= "PalUpgradeStone2" end)
+  T.eq(#p2.brackets[30].soul, 1); T.eq(p2.brackets[30].soul[1].item, "PalUpgradeStone")
+  T.eq(#p2.brackets[40].soul, 1); T.eq(p2.brackets[40].soul[1].item, "PalUpgradeStone3")
+  T.eq(#n2, 3, "brackets 30, 40, 50")
+  -- a skill card: that card only
+  local p3, n3 = R.checkLootTable(lootRaw, function(id) return id ~= "SkillCard_PowerBall" end)
+  T.eq(p3.bosses.GYM_MoonQueen.cards[2], false); T.eq(p3.bosses.GYM_MoonQueen.cards[1], "SkillCard_AirBlade"); T.eq(p3.bosses.GYM_MoonQueen.cards[3], "SkillCard_BlastCanon")
+  T.eq(#n3, 1)
+  local lost = roll(p3, "GYM_MoonQueen", 60, 0)
+  for _, r in ipairs(lost) do T.falsy(r.item:find("^SkillCard"), "bracket 60 asks card 2: nothing") end
+  T.truthy(asText(roll(p3, "GYM_MoonQueen", 80, 0)):find("SkillCard_BlastCanon", 1, true), "card 3 still drops")
+  -- a book: the other book gives on the same chance, without a pick draw
+  local p4 = R.checkLootTable(lootRaw, function(id) return id ~= "WorkSuitability_AddTicket_Handcraft" end)
+  T.eq(#p4.bosses.GYM_MoonQueen.books, 1)
+  T.truthy(asText(roll(p4, "GYM_MoonQueen", 20, 0)):find("WorkSuitability_AddTicket_ProductMedicine", 1, true))
+  -- every id of the table unreadable: nothing kept, one note per line, no crash
+  local p5, n5 = R.checkLootTable(lootRaw, function() return nil end)
+  T.eq(p5.lines, 0); T.truthy(#n5 > 9); T.contains(n5[1], "cannot be read")
+  T.eq(#R.rollBracket(p5, "GYM_MoonQueen", 40, function() return 0 end), 0)
+  -- bad numbers and ids drop their line
+  local p6, n6 = R.checkLootTable({ brackets = { [20] = { always = { { item = "Money", min = 0, max = 1 }, { item = "Money", min = 5, max = 2 }, { item = "bad id!" }, "x", { item = "Money", min = 3, max = 3 } },
+    extra = { { item = "Money", chance = 2 } }, book = 2, card = { n = 9, chance = 0.5 } }, [25] = {}, [120] = {} } }, allExist)
+  T.eq(#p6.brackets[20].always, 1); T.eq(p6.brackets[20].always[1].min, 3)
+  T.eq(#p6.brackets[20].extra, 0); T.eq(p6.brackets[20].book, nil); T.eq(p6.brackets[20].card, nil)
+  T.eq(p6.brackets[25], nil); T.eq(p6.brackets[120], nil)
+  T.truthy(#n6 >= 8, "a note for each")
+  local p7, n7 = R.checkLootTable("nonsense", allExist)
+  T.eq(p7.lines, 0); T.eq(#n7, 1)
+end)
+
+T.test("A2 the roll order is fixed: sure lines, one-of, extra lines, book, card, Lotus", function()
+  local plan = R.checkLootTable(lootRaw, allExist)
+  local out = roll(plan, "GYM_Horus", 70, 0)
+  local order = {}
+  for _, r in ipairs(out) do order[#order + 1] = r.item end
+  T.eq(table.concat(order, ","), "Money,DogCoin,ExpBoost_04,PalSphere_Legend,PalSphere_Ultimate,PalUpgradeStone3,LvUP_01,Rankup_Arbitrary,WorkSuitability_AddTicket_EmitFlame,SkillCard_Inferno,Lotus_weight_02")
+  T.eq(R.lootText(roll(plan, "GYM_Horus", 20, 0)), "Money x500, DogCoin x30, ExpBoost_03 x20, PalSphere x5, PalSphere_Mega x3, PalUpgradeStone x3, WorkSuitability_AddTicket_EmitFlame x1, Lotus_weight_02 x1")
+end)
+
+-- ================================================================ A1 the gate (pure parts)
+
+T.test("A1 tower key spellings: case and an enum prefix do not matter", function()
+  T.eq(R.normKey("GrassBoss"), "grassboss"); T.eq(R.normKey("EPalBossType::GrassBoss"), "grassboss"); T.eq(R.normKey("  gRassBoss "), "grassboss")
+  T.eq(R.normKey(nil), ""); T.eq(R.normKey(42), "")
+  local cfg = R.checkConfig(cfgRaw)
+  local want = R.wantedKeys(cfg, "GYM_MoonQueen")
+  T.truthy(want.sakurajimaboss, "the config's name"); T.truthy(want.gym_moonqueen, "the boss's own id"); T.falsy(want.grassboss)
+  local all = R.allTowerKeys(cfg)
+  T.truthy(all.grassboss and all.worldtreeboss and all.vikingboss and all.gym_horus, "every tower the mod knows")
+end)
+
+T.test("A1 gate: a flag read against a boss gives yes, no, or unreadable", function()
+  local cfg = R.checkConfig(cfgRaw)
+  local want, all = R.wantedKeys(cfg, "GYM_MoonQueen"), R.allTowerKeys(cfg)
+  local function flags(...) local l = {}; for _, kv in ipairs({ ... }) do l[#l + 1] = { key = kv[1], value = kv[2] } end; return l end
+  T.eq(R.beatenFrom(flags({ "GrassBoss", true }, { "SakurajimaBoss", true }), want, all), true, "the boss's tower is true")
+  T.eq(R.beatenFrom(flags({ "EPalBossType::SakurajimaBoss", true }), want, all), true, "an enum-prefixed key")
+  T.eq(R.beatenFrom(flags({ "GYM_MoonQueen", true }), want, all), true, "the boss id as key")
+  T.eq(R.beatenFrom(flags({ "GrassBoss", true }, { "ForestBoss", true }), want, all), false, "other towers only: not beaten")
+  T.eq(R.beatenFrom(flags({ "SakurajimaBoss", false }), want, all), false, "the key present but false")
+  T.eq(R.beatenFrom(flags(), want, all), false, "an empty flag: nothing beaten")
+  local v, why = R.beatenFrom(flags({ "1", true }, { "2", true }), want, all)
+  T.eq(v, nil); T.contains(why, "unknown key")
+  T.eq(R.beatenFrom(nil, want, all), nil)
+  T.eq(R.beatenFrom(flags({ "SakurajimaBoss", false }, { "SakurajimaBoss", true }), want, all), true, "any true entry counts")
+end)
+
+T.test("R2 gate: a key the mod does not know beside known ones is never a silent no", function()
+  local cfg = R.checkConfig(cfgRaw)
+  local all = R.allTowerKeys(cfg)
+  local function flags(...) local l = {}; for _, kv in ipairs({ ... }) do l[#l + 1] = { key = kv[1], value = kv[2] } end; return l end
+  local axel = R.wantedKeys(cfg, "GYM_ThunderDragonMan")
+  local v, why = R.beatenFrom(flags({ "GrassBoss", true }, { "DarkIslandBoss", true }), axel, all)
+  T.eq(v, nil, "a known key and an unknown one, none wanted: unreadable, not false"); T.contains(why, "unknown key")
+  T.eq((R.beatenFrom(flags({ "DarkIslandBoss", false }, { "GrassBoss", false }), axel, all)), nil, "an unknown key with a false value too")
+  T.eq((R.beatenFrom(flags({ "DarkIslandBoss", true }, { "ElectricBoss", true }), axel, all)), true, "a wanted key that is true still wins")
+  T.eq((R.beatenFrom(flags({ "GrassBoss", true }, { "ForestBoss", false }), axel, all)), false, "only known keys: a real no")
+end)
+
+T.test("R2 gate: the expedition table's spelling (VolcanoBoss, SkyIslandBoss) is a known tower, no longer a name for Axel", function()
+  local cfg = R.checkConfig(cfgRaw)
+  local all = R.allTowerKeys(cfg)
+  local function flags(...) local l = {}; for _, kv in ipairs({ ... }) do l[#l + 1] = { key = kv[1], value = kv[2] } end; return l end
+  local axel = R.wantedKeys(cfg, "GYM_ThunderDragonMan")
+  T.truthy(axel.electricboss, "Axel's own tower, read on the real server")
+  T.falsy(axel.volcanoboss, "round 4: the real key is ElectricBoss, the expedition table's spelling is no longer a name for Axel")
+  T.truthy(all.volcanoboss, "but VolcanoBoss stays a known tower: a flag that holds it is not 'unknown'")
+  T.eq((R.beatenFrom(flags({ "GrassBoss", true }, { "VolcanoBoss", true }), axel, all)), false, "a known tower of another name: a real no, not unreadable")
+  local zoe = R.wantedKeys(cfg, "GYM_ElecPanda")
+  T.eq((R.beatenFrom(flags({ "VolcanoBoss", true }), zoe, all)), false, "VolcanoBoss is a known tower: Zoe's answer is a real no")
+  T.truthy(all.skyislandboss, "the expedition table's Sky Island tower is known")
+  T.falsy(all.darkislandboss, "DarkIslandBoss stays unknown until it is mapped to a boss")
+end)
+
+-- ---------------------------------------------------------------- round 4, F1: the real keys of the game
+
+-- what the real server's TowerBossDefeatFlag held for a player who had beaten five towers (2026-11-28)
+local REAL_KEYS = { "BOSS_BATTLE_NAME_GrassBoss", "BOSS_BATTLE_NAME_ForestBoss", "BOSS_BATTLE_NAME_ElectricBoss", "BOSS_BATTLE_NAME_DesertBoss", "BOSS_BATTLE_NAME_SnowBoss" }
+local FIVE = {   -- the five known towers: boss id, the bare tower name
+  { "GYM_ElecPanda", "GrassBoss" }, { "GYM_LilyQueen", "ForestBoss" }, { "GYM_ThunderDragonMan", "ElectricBoss" },
+  { "GYM_Horus", "DesertBoss" }, { "GYM_BlackGriffon", "SnowBoss" },
+}
+local function flagList(...) local l = {}; for _, kv in ipairs({ ... }) do l[#l + 1] = { key = kv[1], value = kv[2] } end; return l end
+
+T.test("F1 tower keys: the five known keys, with and without the BOSS_BATTLE_NAME_ prefix, in any case", function()
+  local cfg = R.checkConfig(cfgRaw)
+  local all = R.allTowerKeys(cfg)
+  T.eq(R.normKey("BOSS_BATTLE_NAME_GrassBoss"), "grassboss"); T.eq(R.normKey("GrassBoss"), "grassboss")
+  T.eq(R.normKey("boss_battle_name_GRASSBOSS"), "grassboss"); T.eq(R.normKey("  BOSS_BATTLE_NAME_GrassBoss "), "grassboss")
+  T.eq(R.normKey("EPalBossType::BOSS_BATTLE_NAME_GrassBoss"), "grassboss")
+  for _, e in ipairs(FIVE) do
+    local want = R.wantedKeys(cfg, e[1])
+    T.eq((R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_" .. e[2], true }), want, all)), true, e[1] .. " with the prefix")
+    T.eq((R.beatenFrom(flagList({ e[2], true }), want, all)), true, e[1] .. " without the prefix")
+    T.eq((R.beatenFrom(flagList({ "boss_battle_name_" .. e[2]:lower(), true }), want, all)), true, e[1] .. " in lower case")
+    T.eq((R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_" .. e[2], false }), want, all)), false, e[1] .. " present but false")
+  end
+end)
+
+T.test("F1 tower keys: the real flag of the real server answers yes for the five and a real no for the two guesses", function()
+  local cfg = R.checkConfig(cfgRaw)
+  local all = R.allTowerKeys(cfg)
+  local real = {}
+  for _, k in ipairs(REAL_KEYS) do real[#real + 1] = { k, true } end
+  for _, e in ipairs(FIVE) do
+    T.eq((R.beatenFrom(flagList(table.unpack(real)), R.wantedKeys(cfg, e[1]), all)), true, e[1])
+  end
+  T.eq((R.beatenFrom(flagList(table.unpack(real)), R.wantedKeys(cfg, "GYM_MoonQueen"), all)), false, "Saya: a known flag with no Sakurajima tower is a real no")
+  T.eq((R.beatenFrom(flagList(table.unpack(real)), R.wantedKeys(cfg, "GYM_SnowTigerBeastman"), all)), false, "Bjorn likewise")
+  -- the key of one tower does not open another's
+  T.eq((R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_GrassBoss", true }), R.wantedKeys(cfg, "GYM_LilyQueen"), all)), false)
+end)
+
+T.test("F1 tower keys: the shipped config names the five known keys with the prefix and marks Saya and Bjorn as read in the game text", function()
+  local cfg = R.checkConfig(cfgRaw)
+  for _, e in ipairs(FIVE) do
+    T.eq(cfg.towerKeys[e[1]][1], "BOSS_BATTLE_NAME_" .. e[2], e[1])
+    T.eq(#cfg.towerKeys[e[1]], 1)
+  end
+  T.eq(cfg.towerKeys.GYM_MoonQueen[1], "BOSS_BATTLE_NAME_SakurajimaBoss", "Saya, a guess")
+  T.eq(cfg.towerKeys.GYM_SnowTigerBeastman[1], "BOSS_BATTLE_NAME_VikingBoss", "Bjorn, a guess")
+  local f = assert(io.open(mod .. "/config.lua", "r")); local text = f:read("a"); f:close()
+  T.truthy(text:find('GYM_MoonQueen         = { "BOSS_BATTLE_NAME_SakurajimaBoss" },  -- Saya: game text, not seen in a flag yet', 1, true), "Saya's line says where her key comes from")
+  T.truthy(text:find('GYM_SnowTigerBeastman = { "BOSS_BATTLE_NAME_VikingBoss" },      -- Bjorn: game text, not seen in a flag yet', 1, true), "Bjorn's line says where his key comes from")
+  for _, e in ipairs(FIVE) do T.truthy(text:find('{ "BOSS_BATTLE_NAME_' .. e[2] .. '" },', 1, true) and not text:find('BOSS_BATTLE_NAME_' .. e[2] .. '" },[^\n]*GUESS'), e[2] .. " is not a guess") end
+end)
+
+T.test("F1 tower keys: an unknown key in a player's flags still reads unreadable, never a silent no", function()
+  local cfg = R.checkConfig(cfgRaw)
+  local all = R.allTowerKeys(cfg)
+  local saya = R.wantedKeys(cfg, "GYM_MoonQueen")
+  for _, key in ipairs({ "BOSS_BATTLE_NAME_DarkIslandBoss", "DarkIslandBoss", "BOSS_BATTLE_NAME_SomethingNew", "1" }) do
+    local v, why = R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_GrassBoss", true }, { key, true }), saya, all)
+    T.eq(v, nil, key .. " beside a known key"); T.contains(why or "", "unknown key")
+    T.eq((R.beatenFrom(flagList({ key, false }), saya, all)), nil, key .. " alone, false")
+  end
+  -- a wanted key that is true still wins over an unknown one, prefixed or not
+  T.eq((R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_DarkIslandBoss", true }, { "BOSS_BATTLE_NAME_SakurajimaBoss", true }), saya, all)), true)
+  -- the prefix alone, or nothing, is not a tower
+  T.eq((R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_", true }), saya, all)), nil)
+end)
+
+T.test("A1 review: entries of the flag that could not be read make a 'not beaten' unreadable, unless the wanted key was read true", function()
+  local cfg = R.checkConfig(cfgRaw)
+  local all = R.allTowerKeys(cfg)
+  local saya = R.wantedKeys(cfg, "GYM_MoonQueen")
+  local grass = flagList({ "BOSS_BATTLE_NAME_GrassBoss", true })
+  local v, why, kind = R.beatenFrom(grass, saya, all, 1)
+  T.eq(v, nil, "one unreadable entry: it may be Saya's"); T.contains(why or "", "unreadable entry"); T.eq(kind, "unreadable")
+  T.eq((R.beatenFrom(grass, saya, all, 0)), false, "none left out: a real no")
+  T.eq((R.beatenFrom(grass, saya, all)), false, "no count given: as before")
+  T.eq((R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_SakurajimaBoss", true }), saya, all, 3)), true, "the wanted key read true wins")
+  T.eq((R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_SakurajimaBoss", false }), saya, all, 1)), nil, "the wanted key read false and an entry left out")
+  local _, _, k2 = R.beatenFrom(flagList({ "BOSS_BATTLE_NAME_DarkIslandBoss", false }), saya, all, 1)
+  T.eq(k2, "unknown", "an unknown key is named first")
+  T.eq((select(3, R.beatenFrom(nil, saya, all))), "flags")
+end)
+
+-- ---------------------------------------------------------------- round 4, F3: the announcement (pure parts)
+
+T.test("F3 announce text: exactly 'Tower Boss Raid: <boss name> leads the <faction> raid', the name from the config's table", function()
+  local cfg = R.checkConfig(cfgRaw)
+  T.eq((R.announceText(cfg, "GYM_MoonQueen", "Ninja")), "Tower Boss Raid: Saya leads the Ninja raid")
+  local expect = { GYM_ElecPanda = "Zoe", GYM_LilyQueen = "Lily", GYM_ThunderDragonMan = "Axel", GYM_Horus = "Marcus", GYM_BlackGriffon = "Victor",
+    GYM_MoonQueen = "Saya", GYM_SnowTigerBeastman = "Bjorn" }
+  for id, name in pairs(expect) do
+    T.eq(cfg.bossNames[id], name, id)
+    T.eq((R.announceText(cfg, id, "FireCult")), "Tower Boss Raid: " .. name .. " leads the FireCult raid")
+  end
+  T.eq((R.announceText({ bossNames = {} }, "GYM_Other", "Ninja")), "Tower Boss Raid: GYM_Other leads the Ninja raid", "no line in the table: the id")
+  local t, why = R.announceText(cfg, "GYM_MoonQueen", "Ni nja"); T.eq(t, nil); T.contains(why, "faction")
+  t, why = R.announceText(cfg, "GYM_MoonQueen", nil); T.eq(t, nil)
+  t, why = R.announceText(cfg, "bad id!", "Ninja"); T.eq(t, nil); T.contains(why, "boss id")
+end)
+
+T.test("F3 config: announce is on by default and only the value false switches it off; the names are checked", function()
+  T.eq(R.checkConfig(cfgRaw).announce, true, "the shipped config has it on")
+  T.eq(R.checkConfig(nil).announce, true, "a config with no such line: on")
+  T.eq(R.checkConfig({ announce = "no" }).announce, true); T.eq(R.checkConfig({ announce = 0 }).announce, true)
+  T.eq(R.checkConfig({ announce = true }).announce, true)
+  T.eq(R.checkConfig({ announce = false }).announce, false)
+  local c, n = R.checkConfig({ bossNames = { GYM_A = "Saya", GYM_B = "", GYM_C = "x\ny", GYM_D = string.rep("a", 41), ["bad id"] = "Z", GYM_E = 5, GYM_F = "<b>hi</b>", GYM_G = "Mr. O'Neil-2" } })
+  T.eq(c.bossNames.GYM_A, "Saya"); T.eq(c.bossNames.GYM_G, "Mr. O'Neil-2")
+  for _, k in ipairs({ "GYM_B", "GYM_C", "GYM_D", "bad id", "GYM_E", "GYM_F" }) do T.eq(c.bossNames[k], nil, k) end
+  T.eq(#n, 6, "a note for each name dropped")
+  T.eq(#select(2, R.checkConfig({ bossNames = 5 })), 1, "a bossNames that is not a table is ignored with a note")
+  T.truthy(R.validAnnounceText("Hello world 1.")); T.falsy(R.validAnnounceText("")); T.falsy(R.validAnnounceText("a\nb")); T.falsy(R.validAnnounceText(string.rep("a", 201)))
+  T.falsy(R.validAnnounceText("caf\195\169")); T.falsy(R.validAnnounceText(nil))
+end)
+
+T.test("A1 gate: the answer from the online members of the clan", function()
+  local function d(list, known) local a, c = R.gateDecide(list, known ~= false); return a, c end
+  T.eq(d({ { clan = "member", beaten = true } }), "yes")
+  T.eq(d({ { clan = "member", beaten = false }, { clan = "member", beaten = true } }), "yes", "one is enough")
+  T.eq(d({ { clan = "member", beaten = true }, { clan = nil } }), "yes", "a yes stands even when another player cannot be read")
+  T.eq(d({ { clan = "member", beaten = false } }), "no")
+  T.eq(d({ { clan = "other", beaten = true }, { clan = "member", beaten = false } }), "no", "a player of another clan never counts")
+  T.eq(d({ { clan = "other" } }), "no", "no member online")
+  T.eq(d({}), "no", "nobody connected")
+  T.eq(d({ { clan = "member", beaten = false }, { clan = "member" } }), "unreadable", "a member whose record cannot be read")
+  T.eq(d({ { clan = "member", beaten = false }, { clan = nil } }), "unreadable", "a player whose clan cannot be read")
+  T.eq(d({ { clan = "member", beaten = true } }, false), "yes", "yes needs no clan id of the base: a member was matched")
+  T.eq(d({ { clan = "other" } }, false), "unreadable", "the base's own clan is not known")
+  local a, c = d({ { clan = "member", beaten = true }, { clan = "member", beaten = false }, { clan = "member" }, { clan = "other" }, { clan = nil } })
+  T.eq(c.online, 3); T.eq(c.yes, 1); T.eq(c.no, 1); T.eq(c.unknown, 2)
+end)
+
+T.test("config check: bad values fall back with a note, good ones stay", function()
+  local cfg, notes = R.checkConfig({ bossChance = 2, chanceStart = 0.1, minLevel = "x", maxLevel = 50, playerRadiusCm = 5000, raiseGoons = false, goonLevelOffset = 10, dev = true, raidIdleResetSeconds = 5 })
+  T.eq(cfg.bossChance, nil, "bossChance is gone"); T.contains(notes[1], "bossChance is gone"); T.eq(cfg.chanceStart, 0.1)
+  T.eq(cfg.minLevel, 20); T.eq(cfg.maxLevel, 50); T.eq(cfg.playerRadiusCm, 5000)
+  T.eq(cfg.raiseGoons, false); T.eq(cfg.goonLevelOffset, 10); T.eq(cfg.dev, true); T.eq(cfg.raidIdleResetSeconds, 1800)
+  T.eq(#notes, 3)
+  local d = R.checkConfig(nil)
+  T.eq(d.dev, false, "dev is off unless the config says true"); T.eq(d.raiseGoons, true)
+  T.eq(R.checkConfig({ dev = "yes" }).dev, false)
+  T.eq(math.type(R.checkConfig({ minLevel = 25.0 }).minLevel), "integer")
+  local real = R.checkConfig(cfgRaw)
+  T.eq(real.dev, false, "the shipped config has dev off"); T.eq(real.chanceStart, 0.0); T.eq(real.chanceStep, 0.07); T.eq(real.minLevel, 20)
+  T.eq(real.goonLevelOffset, 15); T.eq(real.raiseGoons, true)
+  T.eq(real.requireBeaten, true, "the gate is on in the shipped config"); T.eq(real.gateUnreadable, "no boss"); T.eq(real.lootTo, "clan in base")
+  T.eq(real.maxLevel, 100, "the shipped ceiling is 100, above the game's cap of 80")
+  T.eq(real.loot, nil, "the flat loot list is gone: the table is loot.lua")
+  T.eq(real.logMaxKB, 512, "the log cap of the shipped config")
+  local c2, n2 = R.checkConfig({ logMaxKB = 4 })
+  T.eq(c2.logMaxKB, 512); T.eq(#n2, 1)
+  T.eq(R.checkConfig({ logMaxKB = 64 }).logMaxKB, 64)
+  -- the gate and the loot receivers
+  local g, gn = R.checkConfig({ requireBeaten = false, gateUnreadable = "boss", lootTo = "anyone in base" })
+  T.eq(g.requireBeaten, false); T.eq(g.gateUnreadable, "boss"); T.eq(g.lootTo, "anyone in base"); T.eq(#gn, 0)
+  local bad, bn = R.checkConfig({ gateUnreadable = "maybe", lootTo = "everyone", towerKeys = { GYM_A = "GrassBoss", GYM_B = { "x", "y" }, ["bad id"] = { "Z" }, GYM_C = { "bad key!" }, GYM_D = {} } })
+  T.eq(bad.gateUnreadable, "no boss"); T.eq(bad.lootTo, "clan in base"); T.eq(#bn, 5)
+  T.eq(bad.towerKeys.GYM_A[1], "GrassBoss"); T.eq(#bad.towerKeys.GYM_B, 2); T.eq(bad.towerKeys["bad id"], nil); T.eq(bad.towerKeys.GYM_C, nil); T.eq(bad.towerKeys.GYM_D, nil)
+  T.eq(R.checkConfig({ requireBeaten = "no" }).requireBeaten, true, "only the value false switches the gate off")
+  T.eq(#select(2, R.checkConfig({ towerKeys = 5 })), 1, "towerKeys that is not a table is ignored with a note")
+end)
+
+T.test("P6 within: horizontal distance, a missing position is never near", function()
+  local ok, d = R.within({ x = 0, y = 0, z = 500 }, { x = 3000, y = 4000, z = 0 }, 5000)
+  T.truthy(ok); T.eq(d, 5000.0)
+  T.falsy((R.within({ x = 0, y = 0 }, { x = 3000, y = 4001 }, 5000)))
+  T.falsy((R.within(nil, { x = 0, y = 0 }, 5000)))
+  T.falsy((R.within({ x = 0 }, { x = 0, y = 0 }, 5000)))
+end)
+
+T.test("P7 text helpers: log line, reply, command parsing", function()
+  T.eq(X.logLine("12:00:00", "a\nb"), "12:00:00 a b")
+  T.eq(X.reply("t1", true, ""), "t1 OK done")
+  T.eq(X.reply("t1", false, "no"), "t1 ERR no")
+  local c = X.parseCommand("abc status")
+  T.eq(c.id, "abc"); T.eq(c.verb, "status"); T.eq(#c.args, 0)
+  c = X.parseCommand("abc2 Roster 3")
+  T.eq(c.verb, "roster"); T.eq(c.args[1], "3")
+  local bad, err, id = X.parseCommand("abc")
+  T.eq(bad, nil); T.eq(id, "abc"); T.contains(err, "missing verb")
+  T.eq((X.parseCommand("   ")), nil)
+  T.eq((X.parseCommand("bad!id status")), nil)
+  T.eq(X.parseInt("12", 1, 64), 12); T.eq((X.parseInt("0", 1, 64)), nil); T.eq((X.parseInt("1.5", 1, 64)), nil)
+  T.eq(#X.oneLine(string.rep("x", 5000), 100), 100)
+end)
+
+T.test("F7 a tracker record holds plain values only", function()
+  local tr = R.newTracker()
+  local rec = step(tr, "a", { total = 1 })
+  rec.baseGid = { A = 1, B = 2, C = 3, D = 4 }
+  rec.basePos = { x = 1.0, y = 2.0, z = 3.0 }
+  local function plain(v, path)
+    local t = type(v)
+    if t == "table" then
+      T.eq(getmetatable(v), nil, path .. " has no metatable")
+      for k, x in pairs(v) do plain(x, path .. "." .. tostring(k)) end
+    else
+      T.truthy(t == "number" or t == "string" or t == "boolean", path .. " is a " .. t)
+    end
+  end
+  plain(rec, "rec")
+end)
+
+-- ================================================================ round 3
+
+T.test("R3 the shipped config: the seven tower levels, read in the 1.0.5 game", function()
+  local real = R.checkConfig(cfgRaw)
+  local want = { GYM_ElecPanda = 20, GYM_LilyQueen = 20, GYM_ThunderDragonMan = 30, GYM_Horus = 40, GYM_BlackGriffon = 50, GYM_MoonQueen = 55, GYM_SnowTigerBeastman = 60 }
+  for id, lv in pairs(want) do T.eq(real.minBossLevel[id], lv, id) end
+  local n = 0
+  for _ in pairs(real.minBossLevel) do n = n + 1 end
+  T.eq(n, 7)
+  local f = assert(io.open(mod .. "/config.lua", "r")); local text = f:read("a"); f:close()
+  T.contains(text, "tower levels READ in the 1.0.5 game"); T.falsy(text:find("FROM CLAUDE'S MEMORY", 1, true), "the old memory note is gone")
+end)
+
+T.test("R3 config check: minBossLevel entries are checked, a boss above the ceiling is said", function()
+  local c, n = R.checkConfig({ minBossLevel = { GYM_A = 30, ["bad id"] = 5, GYM_B = 0, GYM_C = 12.5, GYM_D = "x", GYM_E = 60.0 } })
+  T.eq(c.minBossLevel.GYM_A, 30); T.eq(c.minBossLevel.GYM_E, 60); T.eq(math.type(c.minBossLevel.GYM_E), "integer")
+  T.eq(c.minBossLevel["bad id"], nil); T.eq(c.minBossLevel.GYM_B, nil); T.eq(c.minBossLevel.GYM_C, nil); T.eq(c.minBossLevel.GYM_D, nil)
+  T.eq(#n, 4, "four entries ignored with a note")
+  local c2, n2 = R.checkConfig({ maxLevel = 50, minBossLevel = { GYM_E = 60, GYM_A = 30 } })
+  T.eq(#n2, 1); T.contains(n2[1], "GYM_E"); T.contains(n2[1], "can never come")
+  T.eq(c2.minBossLevel.GYM_E, 60, "kept: it only never comes")
+  T.eq(#select(2, R.checkConfig({ minBossLevel = 5 })), 1, "a minBossLevel that is not a table is ignored with a note")
+  T.eq(next(R.checkConfig({}).minBossLevel), nil, "no table: no minimum")
+end)
+
+T.test("R4 config check: chanceStart and chanceStep, defaults 0% and 7%, bad values fall back", function()
+  local d = R.checkConfig({})
+  T.eq(d.chanceStart, 0.0); T.eq(d.chanceStep, 0.07)
+  local c, n = R.checkConfig({ chanceStart = 2, chanceStep = "x" })
+  T.eq(c.chanceStart, 0.0); T.eq(c.chanceStep, 0.07); T.eq(#n, 2)
+  local c2 = R.checkConfig({ chanceStart = 0.1, chanceStep = 0 })
+  T.eq(c2.chanceStart, 0.1); T.eq(c2.chanceStep, 0)
+end)
+
+T.test("R4 the chance steps: 5, 10, 15, 20, 25 ... capped at 1", function()
+  local cfg = { chanceStart = 0.05, chanceStep = 0.05 }
+  local got = {}
+  for step = 0, 4 do got[#got + 1] = string.format("%.2f", R.chanceAt(cfg, step)) end
+  T.eq(table.concat(got, " "), "0.05 0.10 0.15 0.20 0.25")
+  T.eq(R.chanceAt(cfg, 19), 1, "step 19 reaches 1 (floating point included)")
+  T.eq(R.chanceAt(cfg, 500), 1, "never above 1")
+  T.eq(R.maxStep(cfg), 19)
+  T.eq(R.maxStep({ chanceStart = 0.05, chanceStep = 0 }), 0, "a step that adds nothing has no cap to reach")
+  T.eq(R.maxStep({ chanceStart = 1, chanceStep = 0.05 }), 0)
+  T.eq(R.maxStep({ chanceStart = 0.3, chanceStep = 0.3 }), 3)
+  T.eq(R.chanceAt({ chanceStart = 0, chanceStep = 0 }, 3), 0)
+end)
+
+T.test("R4 the clan key is made of the four guild numbers, nothing else gives one", function()
+  T.eq(R.clanKey({ A = 1, B = -2, C = 3, D = 4 }), "1:-2:3:4")
+  T.eq(R.clanKey({ A = 1.0, B = 2.0, C = 3.0, D = 4.0 }), "1:2:3:4")
+  T.eq(R.clanKey({ A = 1, B = 2, C = 3 }), nil)
+  T.eq(R.clanKey({ A = 1, B = 2, C = 3, D = 0.5 }), nil)
+  T.eq(R.clanKey({ A = 1, B = 2, C = 3, D = math.huge }), nil)
+  T.eq(R.clanKey(nil), nil); T.eq(R.clanKey("x"), nil)
+end)
+
+T.test("R4 the state file text: written whole, read back the same; any broken line breaks the whole file", function()
+  local cfg = { chanceStart = 0.05, chanceStep = 0.05 }
+  local text = R.stateText({ ["1:2:3:4"] = 2, unknown = 1, ["5:6:7:8"] = 0 })
+  T.eq(text, "reprisal-state v1\n1:2:3:4=2\nunknown=1\nend\n", "sorted, a clan at the first step is not kept")
+  local m = R.parseState(text, cfg)
+  T.eq(m["1:2:3:4"], 2); T.eq(m.unknown, 1); T.eq(m["5:6:7:8"], nil)
+  T.eq(R.parseState(R.stateText({}), cfg) ~= nil, true, "an empty state is a good file")
+  T.eq(R.parseState(text:gsub("\n", "\r\n"), cfg)["1:2:3:4"], 2, "a file with Windows line ends reads too")
+  local function broken(t, why)
+    local m2, w = R.parseState(t, cfg)
+    T.eq(m2, nil, why); T.truthy(w, why .. ": says why")
+  end
+  broken("", "empty"); broken("garbage", "garbage"); broken(nil, "nil")
+  broken("reprisal-state v1\n1:2:3:4=2\n", "no tail line: a half-written file")
+  broken("reprisal-state v2\n1:2:3:4=2\nend\n", "other version")
+  broken("reprisal-state v1\n1:2:3:4=two\nend\n", "a step that is not a number")
+  broken("reprisal-state v1\n1:2:3=2\nend\n", "three numbers")
+  broken("reprisal-state v1\n1:2:3:4=2\n1:2:3:4=3\nend\n", "the same clan twice")
+  broken("reprisal-state v1\nrm -rf=1\nend\n", "any other text")
+  broken("reprisal-state v1\n1:2:3:4=99999999\nend\n", "a step of seven digits")
+  T.eq(R.parseState("reprisal-state v1\n1:2:3:4=500\nend\n", cfg)["1:2:3:4"], 19, "a step above the cap is lowered to it")
+  local many = { "reprisal-state v1" }
+  for i = 1, R.MAX_CLANS + 1 do many[#many + 1] = i .. ":0:0:0=1" end
+  many[#many + 1] = "end"
+  broken(table.concat(many, "\n"), "more clans than the cap")
+end)
+
+T.test("R5 the tracker: a record made at OnInitialized has no wave and no row, and is adopted by the first wave", function()
+  local tr = R.newTracker()
+  local early = tr:early("k", { now = 1000 })
+  T.eq(early.wave, 0); T.eq(early.row, nil); T.eq(early.fromInit, true); T.eq(tr:count(), 1)
+  early.pre = { level = 52 }
+  local rec, restart = tr:step("k", { row = "139", now = 1010, resetAfter = 1800, total = 3, fresh = true })
+  T.eq(rec, early, "the same record"); T.eq(restart, nil, "adopted, not restarted, whatever the first-wave sign says")
+  T.eq(rec.wave, 1); T.eq(rec.row, "139"); T.eq(rec.pre.level, 52, "what was prepared is kept")
+  T.eq(tr:count(), 1)
+  -- an announced raid whose first wave never came, then silence longer than the limit: the next wave starts a new record
+  local tr2 = R.newTracker()
+  local e2 = tr2:early("k", { now = 1000 })
+  e2.pre = { level = 52 }
+  local r2, why = tr2:step("k", { row = "139", now = 1000 + 1801, resetAfter = 1800, total = 3, fresh = true })
+  T.eq(why, "idle"); T.eq(r2.pre, nil)
+  -- a second OnInitialized under one key replaces the record
+  local tr3 = R.newTracker()
+  local a = tr3:early("k", { now = 1 }); a.pre = { level = 1 }
+  local b, had = tr3:early("k", { now = 2 })
+  T.truthy(had); T.eq(b.pre, nil); T.eq(tr3:count(), 1)
+end)
+
+T.test("R4 takeBossTurn: only a raid whose roll said boss, only at its last wave, once", function()
+  local tr = R.newTracker()
+  local function wave(key, total, hit)
+    local rec = tr:step(key, { row = "1", now = 1000, resetAfter = 1800, total = total })
+    if hit ~= nil and rec.bossRaid == nil then rec.bossRaid = hit end
+    return rec, R.takeBossTurn(rec)
+  end
+  local _, a = wave("a", 2, true); T.eq(a, false)
+  local ra, b = wave("a", 2, true); T.eq(b, true); T.eq(ra.placed, true)
+  local _, c = wave("a", 2); T.eq(c, false, "a third fire never gives a second boss")
+  local _, d = wave("b", 1, false); T.eq(d, false, "a roll that said no")
+  local _, e = wave("c", 1); T.eq(e, false, "no roll at all")
+  local _, f = wave("d", nil, true); T.eq(f, false, "an unknown total")
+end)
+
+-- ================================================================ the settings of a world (World Settings page)
+
+local WID = "0123456789abcdef0123456789ABCDEF"
+local BASE = { chanceStart = 0.05, chanceStep = 0.05, maxLevel = 100, minLevel = 20, requireBeaten = true, announce = false, bossCancelPercent = 300 }
+
+T.test("W1 a world key is 32 hexadecimal characters, upper case; nothing else is one", function()
+  T.eq(R.worldKey(WID), "0123456789ABCDEF0123456789ABCDEF")
+  for _, bad in ipairs({ "", "0123", WID .. "0", WID:sub(1, 31) .. "g", "../../etc/passwd", WID:sub(1, 31) .. "\n", 12, true }) do
+    T.eq(R.worldKey(bad), nil, tostring(bad))
+  end
+  T.eq(R.worldKey(nil), nil)
+end)
+
+T.test("W1 the page's defaults come from config.lua, as the page can hold them", function()
+  local d = R.worldDefaults(BASE)
+  T.eq(d.chanceStartPercent, 5); T.eq(d.chanceStepPercent, 5); T.eq(d.maxBossLevel, 100); T.eq(d.requireBeaten, true); T.eq(d.announce, false); T.eq(d.bossCancelPercent, 300)
+  T.eq(math.type(d.chanceStartPercent), "integer"); T.eq(math.type(d.maxBossLevel), "integer")
+  local e = R.worldDefaults({ chanceStart = 0.045, chanceStep = 0.5, maxLevel = 0, requireBeaten = false, announce = true })
+  T.eq(e.chanceStartPercent, 5, "4.5% is shown as the nearest whole percent")
+  T.eq(e.chanceStepPercent, 25, "a step above the slider's end sits at its end")
+  T.eq(e.maxBossLevel, 80, "0 in config.lua is the game's own cap")
+  T.eq(e.requireBeaten, false); T.eq(e.announce, true)
+  T.eq(e.bossCancelPercent, 300, "a config without the line shows the default")
+  T.eq(R.worldDefaults({ bossCancelPercent = 255 }).bossCancelPercent, 260, "a price between two steps of 10 takes the nearest")
+  T.eq(R.worldDefaults({ bossCancelPercent = 100 }).bossCancelPercent, 100); T.eq(R.worldDefaults({ bossCancelPercent = 1000 }).bossCancelPercent, 1000)
+  T.eq(R.worldDefaults({ chanceStart = 1, chanceStep = 0, maxLevel = 57 }).maxBossLevel, 55, "a level between two steps takes the nearest")
+end)
+
+T.test("W1 a world's values are made valid one by one: range, step, kind; what is missing takes the default", function()
+  local d = R.worldDefaults(BASE)
+  local v = R.worldClean({ chanceStartPercent = 250, chanceStepPercent = -3, maxBossLevel = 23, requireBeaten = 0, announce = 1 }, d)
+  T.eq(v.chanceStartPercent, 100); T.eq(v.chanceStepPercent, 0); T.eq(v.maxBossLevel, 25); T.eq(v.requireBeaten, false); T.eq(v.announce, true)
+  T.eq(R.worldClean({ maxBossLevel = 22 }, d).maxBossLevel, 20)
+  T.eq(R.worldClean({ bossCancelPercent = 50 }, d).bossCancelPercent, 100, "never under the game's own price")
+  T.eq(R.worldClean({ bossCancelPercent = 5000 }, d).bossCancelPercent, 1000)
+  T.eq(R.worldClean({ bossCancelPercent = 347 }, d).bossCancelPercent, 350, "steps of 10")
+  T.eq(R.worldClean({ bossCancelPercent = "x" }, d).bossCancelPercent, 300, "not a number: the default")
+  T.eq(R.worldClean({ maxBossLevel = 98 }, d).maxBossLevel, 100)
+  T.eq(R.worldClean({ maxBossLevel = 7 }, d).maxBossLevel, 20, "never under the slider's start")
+  T.eq(R.worldClean({ chanceStartPercent = 12.4 }, d).chanceStartPercent, 12)
+  local w = R.worldClean({ chanceStartPercent = "9", chanceStepPercent = 0 / 0, maxBossLevel = math.huge, requireBeaten = "yes" }, d)
+  T.eq(w.chanceStartPercent, 5, "a text is not a number"); T.eq(w.chanceStepPercent, 5, "not a number"); T.eq(w.maxBossLevel, 100); T.eq(w.requireBeaten, true)
+  T.eq(w.announce, false, "missing: the default")
+  local n = R.worldClean(nil, d)
+  for k, x in pairs(d) do T.eq(n[k], x, k) end
+  T.eq(R.worldClean({ requireBeaten = false, announce = true }, d).requireBeaten, false, "false is a value, not a missing one")
+end)
+
+T.test("W1 the file: worlds in key order, six keys each, read back the same; what is not a world or a key is passed over", function()
+  local d = R.worldDefaults(BASE)
+  local worlds = {
+    [R.worldKey(WID)] = R.worldClean({ chanceStartPercent = 20, chanceStepPercent = 0, maxBossLevel = 60, requireBeaten = false, announce = true }, d),
+    ["000000000000000000000000000000AA"] = R.worldClean({}, d),
+  }
+  local text = R.worldsText(worlds)
+  T.eq(text, R.WORLDS_HEAD .. "\n\n[000000000000000000000000000000AA]\nchanceStartPercent=5\nchanceStepPercent=5\nmaxBossLevel=100\nrequireBeaten=1\nannounce=0\nbossCancelPercent=300\n\n"
+    .. "[0123456789ABCDEF0123456789ABCDEF]\nchanceStartPercent=20\nchanceStepPercent=0\nmaxBossLevel=60\nrequireBeaten=0\nannounce=1\nbossCancelPercent=300\n")
+  local back, n = R.parseWorlds(text)
+  T.eq(n, 2)
+  for id, vals in pairs(worlds) do
+    local c = R.worldClean(back[id], d)
+    for k, x in pairs(vals) do T.eq(c[k], x, id .. "." .. k) end
+  end
+  local messy = "junk first\n[not a world]\nchanceStartPercent=99\n[" .. WID:lower() .. "]\r\nchanceStartPercent = 7\r\nunknownKey=3\nmaxBossLevel=4.5\nannounce=yes\n; a note\nrequireBeaten=0\n"
+    .. "[another heading that is no world]\nchanceStartPercent=88\nrequireBeaten=1\n"
+  local m, k = R.parseWorlds(messy)
+  T.eq(k, 1, "one world, whatever the case of its heading")
+  local got = m[R.worldKey(WID)]
+  T.eq(got.chanceStartPercent, 7, "the lines under a later heading that is no world do not fall into this one"); T.eq(got.requireBeaten, 0)
+  T.eq(got.unknownKey, nil); T.eq(got.maxBossLevel, nil, "4.5 is not a whole number: passed over"); T.eq(got.announce, nil)
+  T.eq(select(2, R.parseWorlds("")), 0); T.eq(select(2, R.parseWorlds("\0\1\2")), 0)
+  T.eq(R.parseWorlds(nil), nil)
+  local many = {}
+  for i = 1, R.MAX_WORLDS + 1 do many[#many + 1] = string.format("[%032X]", i) end
+  local none, why = R.parseWorlds(table.concat(many, "\n"))
+  T.eq(none, nil); T.contains(why, "more than " .. R.MAX_WORLDS .. " worlds")
+end)
+
+T.test("W1 a world's values as the raid code reads them, and as a line of the log", function()
+  local d = R.worldDefaults(BASE)
+  local v = R.worldClean({ chanceStartPercent = 20, chanceStepPercent = 4, maxBossLevel = 60, requireBeaten = false, announce = true }, d)
+  local o = R.worldOverlay(BASE, v)
+  T.eq(o.chanceStart, 0.2); T.eq(o.chanceStep, 0.04); T.eq(o.maxLevel, 60); T.eq(o.requireBeaten, false); T.eq(o.announce, true)
+  T.eq(R.worldOverlay({ minLevel = 30 }, R.worldClean({ maxBossLevel = 20 }, d)).maxLevel, 30, "the ceiling never goes under config.lua's floor")
+  T.eq(R.worldLine(v), "boss chance 20% at the first raid, 4% gained per raid, highest boss level 60, beaten bosses only Off, boss raid message On, boss raid cancel price 300%")
+  T.eq(R.worldOverlay(BASE, R.worldClean({ bossCancelPercent = 640 }, d)).bossCancelPercent, 640)
+  T.eq(R.worldShow(R.WORLD_FIELDS[6], 640), "640%")
+  T.eq(R.worldShow(R.WORLD_FIELDS[2], 0), "Off"); T.eq(R.worldShow(R.WORLD_FIELDS[1], 0), "0%", "only the gain per raid reads Off at 0")
+  T.eq(#R.WORLD_FIELDS, 6)
+  T.eq(R.WORLD_FIELDS[6].key, "bossCancelPercent"); T.eq(R.WORLD_FIELDS[6].min, 100); T.eq(R.WORLD_FIELDS[6].max, 1000); T.eq(R.WORLD_FIELDS[6].step, 10)
+end)
+
+-- ================================================================ RB random boss: the pure rules
+
+T.test("RB config bossChoice: faction (regional) by default and in the shipped file, random kept, any other value is refused with a note", function()
+  T.eq(R.checkConfig(nil).bossChoice, "faction", "the default")
+  T.eq(R.checkConfig(cfgRaw).bossChoice, "faction", "the shipped config")
+  local f, fn = R.checkConfig({ bossChoice = "faction" })
+  T.eq(f.bossChoice, "faction"); T.eq(#fn, 0)
+  local r, rn = R.checkConfig({ bossChoice = "random" })
+  T.eq(r.bossChoice, "random"); T.eq(#rn, 0)
+  for _, bad in ipairs({ "regional", "Random", "", 3, true, {} }) do
+    local c, n = R.checkConfig({ bossChoice = bad })
+    T.eq(c.bossChoice, "faction", "a bad value falls back to the default: " .. tostring(bad))
+    T.eq(#n, 1, "one note for " .. tostring(bad))
+    T.contains(n[1], 'config bossChoice must be "faction" or "random", using "faction"')
+  end
+end)
+
+local function kinds4(a, b) return { { id = a, otomo = "no", number = 2, level = 40 }, { id = b, otomo = "Pal1", number = 1, level = 40 } } end
+
+T.test("RB member table: kinds read from the rows, empty kinds and bad numbers dropped, the first row of a group and wave wins", function()
+  local t = R.memberTable({
+    { group = "G1", wave = 1, kinds = { { id = "A", otomo = "no", number = 2, level = 10 }, { id = "no", otomo = "no", number = 0, level = 0 },
+      { id = "B", otomo = "Pal", number = 1, level = 12 }, { id = "C", otomo = "no", number = 0, level = 5 }, { id = "?", otomo = "no", number = 3, level = 5 } } },
+    { group = "G1", wave = 1, kinds = { { id = "Z", otomo = "no", number = 9, level = 99 } } },      -- the same wave of another biome
+    { group = "G1", wave = 2, kinds = { { id = "no", otomo = "no", number = 0, level = 0 } } },     -- a row listing nobody
+    { group = "G2", wave = 3.0, kinds = { { id = "D", otomo = "None", number = 4.0, level = 7 } } },
+    { group = "G3", wave = 1 }, { group = 5, wave = 1, kinds = {} }, { group = "G4", wave = 0, kinds = { { id = "E", otomo = "no", number = 1 } } },
+  })
+  T.eq(#t.G1[1], 2, "kind A and kind B only"); T.eq(t.G1[1][1].id, "A"); T.eq(t.G1[1][1].number, 2); T.eq(t.G1[1][2].otomo, "Pal")
+  T.eq(t.G1[2], nil, "a wave listing nobody has no entry")
+  T.eq(t.G2[3][1].otomo, "no", "None reads as no otomo"); T.eq(math.type(t.G2[3][1].number), "integer")
+  T.eq(t.G3, nil); T.eq(t.G4, nil)
+  T.eq(next(R.memberTable(nil)), nil)
+  -- the real table: the Ninja raid of rank 3, wave 1: five Male_Ninja01 of level 40; the Police have an otomo on each kind
+  local real = {}
+  for _, r in ipairs(rows) do
+    local ks = {}
+    for _, k in ipairs(r[4]) do ks[#ks + 1] = { id = k[1], otomo = k[2], number = k[3], level = k[4] } end
+    real[#real + 1] = { group = r[2], wave = r[3], kinds = ks }
+  end
+  local rt = R.memberTable(real)
+  T.eq(rt.Invader_Group_NPC_Grade3_Ninja[1][1].id, "Male_Ninja01"); T.eq(rt.Invader_Group_NPC_Grade3_Ninja[1][1].number, 5)
+  T.eq(rt.Invader_Group_NPC_Police[1][1].otomo, "GuardianDog")
+  T.eq(rt.Invader_Group_NPC_Police[3][4].otomo, "no", "a rocket launcher with no otomo, in kind D")
+  T.eq(#rt.Invader_Group_NPC_Police[3], 5, "five kinds")
+end)
+
+T.test("RB target group: the Police have one, the others one per grade", function()
+  T.eq(R.targetGroup("Police", 3), "Invader_Group_NPC_Police")
+  T.eq(R.targetGroup("Police", nil), "Invader_Group_NPC_Police")
+  T.eq(R.targetGroup("Labman", 3), "Invader_Group_NPC_Grade3_Labman")
+  T.eq(R.targetGroup("Ninja", 5), "Invader_Group_NPC_Grade5_Ninja")
+  T.eq(R.targetGroup("Ninja", nil), nil, "a grade is needed")
+  T.eq(R.targetGroup("Bad Name", 2), nil)
+end)
+
+T.test("RB member table: the same wave, the target's last wave when it has fewer, the nearest lower wave when one has no row", function()
+  local t = { G = { [1] = kinds4("a", "b"), [2] = kinds4("c", "d") }, H = { [1] = kinds4("e", "f"), [3] = kinds4("g", "h") } }
+  local k, used = R.waveOf(t, "G", 1); T.eq(used, 1); T.eq(k[1].id, "a")
+  k, used = R.waveOf(t, "G", 2); T.eq(used, 2); T.eq(k[1].id, "c")
+  k, used = R.waveOf(t, "G", 3); T.eq(used, 2, "wave 3 of the raid, 2 waves in the target: the last"); T.eq(k[1].id, "c")
+  k, used = R.waveOf(t, "G", 9); T.eq(used, 2)
+  k, used = R.waveOf(t, "H", 2); T.eq(used, 1, "no row for wave 2: the nearest lower one"); T.eq(k[1].id, "e")
+  T.eq(R.waveOf(t, "Nope", 1), nil); T.eq(R.waveOf(nil, "G", 1), nil)
+end)
+
+T.test("RB member table: the kinds spread by Number in order, then cycled or cut to the slots the incident already has", function()
+  local flat = R.expandKinds(kinds4("a", "b"))
+  T.eq(#flat, 3); T.eq(flat[1].id, "a"); T.eq(flat[2].id, "a"); T.eq(flat[3].id, "b"); T.eq(flat[3].otomo, "Pal1")
+  local five = R.fillSlots(flat, 5)
+  T.eq(#five, 5, "never more nor fewer than the incident's slots")
+  local ids = {}
+  for i, f in ipairs(five) do ids[i] = f.id end
+  T.eq(table.concat(ids, ","), "a,a,b,a,a", "cycled from the start")
+  T.eq(#R.fillSlots(flat, 2), 2, "cut when the list is longer"); T.eq(R.fillSlots(flat, 2)[2].id, "a")
+  T.eq(#R.fillSlots({}, 4), 0); T.eq(#R.fillSlots(flat, 0), 0)
+  local plan = R.turnPlan({ G = { [1] = kinds4("a", "b") } }, "G", 1, 7)
+  T.eq(#plan.slots, 7); T.eq(plan.kinds, 3); T.eq(plan.wave, 1); T.eq(plan.slots[7].id, "a")
+  local no, why = R.turnPlan({ G = {} }, "G", 1, 7)
+  T.eq(no, nil); T.contains(why, "G has no member rows")
+  T.contains(select(2, R.turnPlan(nil, "G", 1, 7)), "were not read")
+end)
+
+T.test("RB member table: for a raid with no grade the grade of the target whose LevelMin_A is closest to member 1, the lower on a tie", function()
+  local t = {}
+  for g, lv in ipairs({ 20, 30, 40, 50, 60 }) do t["Invader_Group_NPC_Grade" .. g .. "_Hunter"] = { [1] = { { id = "x" .. g, otomo = "no", number = 1, level = lv } } } end
+  T.eq(R.pickGrade(t, "Hunter", 80, 1), 5)
+  T.eq(R.pickGrade(t, "Hunter", 1, 1), 1)
+  T.eq(R.pickGrade(t, "Hunter", 44, 1), 3, "44 is nearer to 40 than to 50")
+  T.eq(R.pickGrade(t, "Hunter", 45, 1), 3, "a tie goes to the lower grade")
+  T.eq(R.pickGrade(t, "Hunter", 46, 1), 4)
+  local no, why = R.pickGrade(t, "Ninja", 45, 1)
+  T.eq(no, nil); T.contains(why, "no grade of Ninja")
+  T.eq(R.pickGrade(t, "Hunter", nil, 1), nil)
+  -- the real table, at the wave asked for
+  local real = {}
+  for _, r in ipairs(rows) do
+    local ks = {}
+    for _, k in ipairs(r[4]) do ks[#ks + 1] = { id = k[1], otomo = k[2], number = k[3], level = k[4] } end
+    real[#real + 1] = { group = r[2], wave = r[3], kinds = ks }
+  end
+  local rt = R.memberTable(real)
+  T.eq(R.pickGrade(rt, "Labman", 80, 1), 5); T.eq(R.pickGrade(rt, "Labman", 45, 2), 4); T.eq(R.pickGrade(rt, "Hunter", 12, 1), 1)
+end)
+
+T.test("RB draw: one of n things by a draw in [0, 1)", function()
+  T.eq(R.pickIndex(0.0, 3), 1); T.eq(R.pickIndex(0.3333, 3), 1); T.eq(R.pickIndex(0.34, 3), 2); T.eq(R.pickIndex(0.67, 3), 3)
+  T.eq(R.pickIndex(0.999999, 3), 3); T.eq(R.pickIndex(1.0, 3), 3, "never past n"); T.eq(R.pickIndex(-1, 3), 1); T.eq(R.pickIndex(nil, 3), 1)
+  T.eq(R.pickIndex(0.7, 1), 1)
+end)
+
+
+-- ================================================================ AB alpha bosses of a raid of Pals
+
+local lootRaw = dofile(mod .. "/loot.lua")
+local alphaRaw = dofile(mod .. "/alphas.lua")
+local function everything() return true end
+
+T.test("AB data: alphas.lua holds the 91 placed alphas, each id with its spawner once, levels whole, ranges at their lower end", function()
+  T.eq(#alphaRaw, 91)
+  local seen, byId, spawners = {}, {}, {}
+  for i, a in ipairs(alphaRaw) do
+    T.truthy(R.validId(a.id) and a.id:lower():find("^boss_"), "id " .. i)   -- one id is spelled Boss_Anubis by the game
+    T.truthy(R.validId(a.spawner), "spawner " .. i)
+    T.truthy(R.validDisplayName(a.name), "name " .. i .. " " .. tostring(a.name))
+    T.eq(math.type(a.level), "integer", "level " .. i)
+    T.truthy(a.level >= 1 and a.level <= 100, "level range " .. a.level)
+    T.falsy(seen[a.id .. "|" .. a.spawner], "id and spawner once: " .. a.id)
+    seen[a.id .. "|" .. a.spawner] = true
+    byId[a.id] = a
+    spawners[a.spawner] = (spawners[a.spawner] or 0) + 1
+  end
+  T.eq(byId.BOSS_IceNarwhal.name, "Whalaska")
+  T.eq(byId.BOSS_PoseidonOrca.name, "Neptilius")
+  T.eq(byId.BOSS_Umihebi.name, "Jormuntide")
+  T.eq(byId.BOSS_IceNarwhal_Fire.name, "Whalaska Ignis")
+  local twos = 0
+  for _, n in pairs(spawners) do if n == 2 then twos = twos + 1 end end
+  T.eq(twos, 2, "two spawners hold two alphas")
+  T.eq(spawners["81_2_dessert_FBOSS_2"], 2, "Paladius and Necromus share a spawner")
+  T.eq(byId.BOSS_DarkScorpion.level, 44)
+end)
+
+T.test("AB data: the ids are checked against the monster table: an unknown id is dropped with one note, never the table", function()
+  local small = {
+    { id = "BOSS_A", name = "Aa", level = 30, spawner = "sp_a" },
+    { id = "BOSS_B", name = "Bb", level = 40, spawner = "sp_b" },
+    { id = "BOSS_C", name = "Cc", level = 50, spawner = "sp_c" },
+  }
+  local list, notes, info = R.checkAlphas(small, function(id) return id ~= "BOSS_B" end, {})
+  T.eq(#list, 2)
+  T.eq(list[1].id, "BOSS_A"); T.eq(list[2].id, "BOSS_C")
+  T.eq(list[1].key, "sp_a")
+  T.eq(#notes, 1)
+  T.contains(notes[1], "1 alpha(s) dropped: not a row of the monster character table (BOSS_B)")
+  T.eq(info.total, 3); T.eq(info.unknown, 1)
+  -- every id of the shipped table against a table that knows none: one line, not 91
+  local l2, n2 = R.checkAlphas(alphaRaw, function() return false end, {})
+  T.eq(#l2, 0); T.eq(#n2, 1)
+  T.contains(n2[1], "91 alpha(s) dropped"); T.contains(n2[1], "and 83 more")
+  -- a table that cannot be read keeps nothing
+  local l3, n3 = R.checkAlphas(small, function() return nil end, {})
+  T.eq(#l3, 0)
+  T.contains(n3[1], "3 alpha(s) dropped: the monster character table cannot be read")
+  -- not a list, a bad entry, a repeat, a name that cannot be announced
+  local l4, n4 = R.checkAlphas("x", everything, {})
+  T.eq(#l4, 0); T.contains(n4[1], "alphas.lua does not return a list")
+  local l5, n5, i5 = R.checkAlphas({ { id = "bad id", name = "X", level = 30, spawner = "s" }, { id = "BOSS_A", name = "A<b>", level = 30, spawner = "sp_a" },
+    { id = "BOSS_A", name = "A", level = 30, spawner = "SP_A" }, { id = "BOSS_D", name = "D", level = 0, spawner = "sp_d" } }, everything, {})
+  T.eq(#l5, 1); T.eq(l5[1].name, "BOSS_A", "an unusable name falls back to the id")
+  T.eq(i5.bad, 3)
+  T.contains(table.concat(n5, "\n"), "alpha entry 1 dropped")
+  T.contains(table.concat(n5, "\n"), "listed twice")
+  T.contains(table.concat(n5, "\n"), "alpha entry 4 dropped")
+  -- a level written as a float is a whole number all the same; a fraction is not
+  local l6 = R.checkAlphas({ { id = "BOSS_A", name = "A", level = 44.0, spawner = "s" }, { id = "BOSS_B", name = "B", level = 44.5, spawner = "t" } }, everything, {})
+  T.eq(#l6, 1)
+end)
+
+T.test("AB data: an excluded id never comes, case does not matter, an excluded id that is not in the table is said", function()
+  local small = { { id = "BOSS_IceNarwhal", name = "Whalaska", level = 55, spawner = "sea" }, { id = "BOSS_Land", name = "Land", level = 30, spawner = "dry" } }
+  local list, notes, info = R.checkAlphas(small, everything, { boss_icenarwhal = true, boss_gone = true })
+  T.eq(#list, 1); T.eq(list[1].id, "BOSS_Land")
+  T.eq(info.excluded, 1)
+  T.eq(#notes, 1); T.contains(notes[1], "config alphaExclude boss_gone is not an alpha of alphas.lua")
+  local cfg = R.checkConfig(cfgRaw)
+  local l2, _, i2 = R.checkAlphas(alphaRaw, everything, cfg.alphaExcludeSet)
+  T.eq(i2.excluded, 4, "the shipped config leaves out the four swimmers")
+  T.eq(#l2, 87)
+  for _, a in ipairs(l2) do
+    T.truthy(a.id ~= "BOSS_IceNarwhal" and a.id ~= "BOSS_IceNarwhal_Fire" and a.id ~= "BOSS_PoseidonOrca" and a.id ~= "BOSS_Umihebi", a.id)
+  end
+end)
+
+T.test("AB config: alphas is on by default, false switches it off, the swimmers are excluded by default, bad values are said", function()
+  local cfg, notes = R.checkConfig({})
+  T.eq(cfg.alphas, true)
+  T.eq(table.concat(cfg.alphaExclude, ","), "BOSS_IceNarwhal,BOSS_IceNarwhal_Fire,BOSS_PoseidonOrca,BOSS_Umihebi")
+  T.eq(#notes, 0)
+  local shipped = R.checkConfig(cfgRaw)
+  T.eq(shipped.alphas, true)
+  T.eq(table.concat(shipped.alphaExclude, ","), "BOSS_IceNarwhal,BOSS_IceNarwhal_Fire,BOSS_PoseidonOrca,BOSS_Umihebi")
+  T.eq(R.checkConfig({ alphas = false }).alphas, false)
+  local c2, n2 = R.checkConfig({ alphas = "yes" })
+  T.eq(c2.alphas, true); T.contains(n2[1], "config alphas must be true or false, using true")
+  -- an own list replaces the default; an empty one excludes none
+  local c3 = R.checkConfig({ alphaExclude = { "BOSS_Suzaku", "boss_suzaku", "BOSS_Anubis" } })
+  T.eq(table.concat(c3.alphaExclude, ","), "BOSS_Suzaku,BOSS_Anubis", "a repeat in another case is one entry")
+  T.truthy(c3.alphaExcludeSet.boss_suzaku and c3.alphaExcludeSet.boss_anubis)
+  T.falsy(c3.alphaExcludeSet.boss_icenarwhal)
+  T.eq(#R.checkConfig({ alphaExclude = {} }).alphaExclude, 0)
+  local c4, n4 = R.checkConfig({ alphaExclude = "BOSS_Suzaku" })
+  T.eq(#c4.alphaExclude, 4, "not a list: the default"); T.contains(n4[1], "config alphaExclude must be a list of boss ids")
+  local c5, n5 = R.checkConfig({ alphaExclude = { "BOSS_Suzaku", "bad id", 7 } })
+  T.eq(#c5.alphaExclude, 1)
+  T.eq(#n5, 2); T.contains(n5[1], "config alphaExclude entry 2 ignored")
+end)
+
+local function alist()
+  local list = R.checkAlphas({
+    { id = "BOSS_One", name = "One", level = 30, spawner = "sp_one" },
+    { id = "BOSS_Two", name = "Two", level = 52, spawner = "SP_Shared" },
+    { id = "BOSS_Three", name = "Three", level = 60, spawner = "sp_three" },
+    { id = "BOSS_Five", name = "Five", level = 45, spawner = "sp_shared" },
+  }, everything, {})
+  return list
+end
+local function ids(list) local t = {}; for _, a in ipairs(list or {}) do t[#t + 1] = a.id end; return table.concat(t, ",") end
+local function gate(keys, unreadable)
+  local set = {}
+  for _, k in ipairs(keys) do set[R.normKey(k)] = true end
+  return { keys = set, unreadable = unreadable or false }
+end
+
+T.test("AB eligibility: an alpha qualifies when its map level is at or below the boss level", function()
+  local list = alist()
+  local state, got, c = R.alphaEligible(list, 52, false, nil, "no boss")
+  T.eq(state, "yes"); T.eq(ids(got), "BOSS_One,BOSS_Two,BOSS_Five", "52 reaches 52, never 60")
+  T.eq(c.above, 1)
+  T.eq((R.alphaEligible(list, 29, false, nil, "no boss")), "no", "29 reaches none")
+  T.eq(ids(select(2, R.alphaEligible(list, 30, false, nil, "no boss"))), "BOSS_One", "a level equal to the boss level qualifies")
+  T.eq(ids(select(2, R.alphaEligible(list, 100, false, nil, "no boss"))), "BOSS_One,BOSS_Two,BOSS_Three,BOSS_Five")
+  T.eq((R.alphaEligible(list, nil, false, nil, "no boss")), "pending", "no level yet")
+end)
+
+T.test("AB eligibility: the gate is the alpha's spawner among the keys set true, any case, a shared spawner unlocks both", function()
+  local list = alist()
+  local state, got, c = R.alphaEligible(list, 100, true, gate({ "SP_ONE" }), "no boss")
+  T.eq(state, "yes"); T.eq(ids(got), "BOSS_One")
+  T.eq(c.notBeaten, 3)
+  T.eq(ids(select(2, R.alphaEligible(list, 100, true, gate({ "Sp_Shared" }), "no boss"))), "BOSS_Two,BOSS_Five", "one key, both alphas of the spawner")
+  T.eq((R.alphaEligible(list, 40, true, gate({ "sp_shared", "sp_three" }), "no boss")), "no", "the level still applies: only One reaches 40, and its spawner is not beaten")
+end)
+
+T.test("AB eligibility: no gate answer waits, a gate with no key is a no, a level nobody reaches is a no whatever the gate", function()
+  local list = alist()
+  local s, g2, c2 = R.alphaEligible(list, 100, true, gate({}), "no boss")
+  T.eq(s, "no"); T.eq(g2, nil); T.eq(c2.notBeaten, 4)
+  T.eq((R.alphaEligible(list, 100, true, nil, "no boss")), "pending", "the gate is not read yet")
+  T.eq((R.alphaEligible(list, 10, true, nil, "no boss")), "no", "no alpha reaches the level: the gate does not matter")
+  T.eq(ids(select(2, R.alphaEligible(list, 100, true, gate({ "BOSS_BATTLE_NAME_sp_one" }), "no boss"))), "BOSS_One", "the game's prefix is dropped as for towers")
+end)
+
+T.test("AB eligibility: a gate that cannot be read follows gateUnreadable, and a key that was read stands either way", function()
+  local list = alist()
+  local s, got, c = R.alphaEligible(list, 100, true, gate({}, true), "no boss")
+  T.eq(s, "no"); T.eq(c.unreadable, 4); T.eq(c.notBeaten, 0)
+  local s2, g2, _, guessed = R.alphaEligible(list, 100, true, gate({}, true), "boss")
+  T.eq(s2, "yes"); T.eq(#g2, 4); T.eq(guessed, true)
+  local s3, g3 = R.alphaEligible(list, 100, true, gate({ "sp_one" }, true), "no boss")
+  T.eq(s3, "yes"); T.eq(ids(g3), "BOSS_One", "a yes stands while another member cannot be read")
+  local s4, g4 = R.alphaEligible(list, 100, false, gate({}, true), "no boss")
+  T.eq(s4, "yes"); T.eq(#g4, 4, "the gate off: nothing is read")
+end)
+
+T.test("AB placement: an alpha raid takes its alpha at wave 4 or at its last wave when the group is shorter, never at wave 5", function()
+  T.eq(R.ALPHA_LAST_WAVE, 4)
+  local function turns(total)
+    local rec = { bossRaid = true, placed = false, total = total, bossWave = math.min(total, R.ALPHA_LAST_WAVE), wave = 0 }
+    local at
+    for wave = 1, total do rec.wave = wave; if R.takeBossTurn(rec) then at = at and (at .. "+" .. wave) or wave end end
+    return tostring(at)
+  end
+  T.eq(turns(1), "1"); T.eq(turns(2), "2"); T.eq(turns(3), "3"); T.eq(turns(4), "4"); T.eq(turns(5), "4", "a 5-wave group: wave 4, once")
+  -- a tower raid has no bossWave: its last wave, as before
+  local tower = { bossRaid = true, placed = false, total = 5, wave = 4 }
+  T.falsy(R.takeBossTurn(tower)); tower.wave = 5; T.truthy(R.takeBossTurn(tower)); T.falsy(R.takeBossTurn(tower), "once")
+end)
+
+T.test("AB announcement: there is no text for an alpha raid, it is a surprise", function()
+  T.eq(R.alphaAnnounceText, nil)
+end)
+
+T.test("AB loot: the alpha table is smaller than the tower table of each bracket and holds no extra, book, lotus or card", function()
+  local tiers = { "PalSphere", "PalSphere_Mega", "PalSphere_Giga", "PalSphere_Tera", "PalSphere_Master", "PalSphere_Legend", "PalSphere_Ultimate", "PalSphere_Exotic", "PalSphere_Ancient_1", "PalSphere_Ancient_2" }
+  local rank = {}
+  for i, t in ipairs(tiers) do rank[t] = i end
+  local function byItem(list) local m = {}; for _, l in ipairs(list or {}) do m[l.item] = l end; return m end
+  T.truthy(type(lootRaw.alpha) == "table")
+  local n = 0
+  for b = 20, 100, 10 do
+    n = n + 1
+    local tw, al = lootRaw.brackets[b], lootRaw.alpha[b]
+    T.truthy(al, "alpha bracket " .. b)
+    T.falsy(al.extra, "no extra " .. b); T.falsy(al.book, "no book " .. b); T.falsy(al.lotus, "no lotus " .. b); T.falsy(al.card, "no card " .. b)
+    local t, a = byItem(tw.always), byItem(al.always)
+    for _, item in ipairs({ "Money", "DogCoin" }) do
+      T.truthy(a[item].min < t[item].min and a[item].max < t[item].max, item .. " " .. b)
+      T.eq(a[item].min, t[item].min // 2, item .. " min at half " .. b); T.eq(a[item].max, t[item].max // 2, item .. " max at half " .. b)
+    end
+    local manual = tw.always[3].item
+    T.truthy(manual:find("^ExpBoost_"), "the tower's third line is the Training Manual")
+    T.eq(a[manual].min, t[manual].min // 2); T.eq(a[manual].max, t[manual].max // 2)
+    -- spheres: each tower sphere line goes one tier down (the lowest tier has none below and goes); the count stays
+    local want = {}
+    for _, l in ipairs(tw.always) do
+      if rank[l.item] and rank[l.item] > 1 then want[tiers[rank[l.item] - 1]] = l end
+    end
+    local got = {}
+    for _, l in ipairs(al.always) do if rank[l.item] then got[l.item] = l end end
+    for item, l in pairs(want) do T.truthy(got[item] and got[item].min == l.min and got[item].max == l.max, "sphere " .. item .. " in " .. b) end
+    for item in pairs(got) do T.truthy(want[item], "no sphere above the tower's tier: " .. item .. " in " .. b) end
+    -- souls: the same options, about half, never below 1
+    T.eq(#al.soul, #tw.soul)
+    for i, l in ipairs(al.soul) do
+      T.eq(l.item, tw.soul[i].item)
+      T.truthy(l.min >= 1 and l.max >= l.min and l.max < tw.soul[i].max, "soul " .. l.item .. " " .. b)
+      T.truthy(l.max <= (tw.soul[i].max + 1) // 2)
+    end
+  end
+  T.eq(n, 9)
+  -- the whole alpha table passes the table's own check with every item known
+  local plan, notes = R.checkLootTable({ brackets = lootRaw.alpha }, everything)
+  T.eq(#notes, 0); T.truthy(plan.lines > 0)
+  T.eq(next(plan.bosses), nil, "no boss entry: no book, no card, no lotus can be rolled")
+  for b = 20, 100, 10 do
+    for _, draw in ipairs({ 0.0, 0.5, 0.999 }) do
+      local rolled = R.rollBracket(plan, "BOSS_Anything", b, function() return draw end)
+      for _, r in ipairs(rolled) do
+        T.falsy(r.item:find("LvUP") or r.item:find("Rankup") or r.item:find("Lotus") or r.item:find("SkillCard") or r.item:find("WorkSuitability"), r.item)
+      end
+    end
+  end
+end)
+
+-- ================================================================ NG the negotiator and the cancel price, WV the waves
+
+T.test("NG config: bossCancelPercent is a whole number from 100 to 1000, default 300; negotiator is pals off, on or off; waveChange is off", function()
+  local c, notes = R.checkConfig({})
+  T.eq(c.bossCancelPercent, 300); T.eq(c.negotiator, "pals off"); T.eq(c.waveChange, false); T.eq(#notes, 0)
+  T.eq(R.checkConfig({ bossCancelPercent = 100 }).bossCancelPercent, 100); T.eq(R.checkConfig({ bossCancelPercent = 1000 }).bossCancelPercent, 1000)
+  T.eq(R.checkConfig({ bossCancelPercent = 450.9 }).bossCancelPercent, 450, "rounded down to a whole number")
+  local low, n1 = R.checkConfig({ bossCancelPercent = 99 }); T.eq(low.bossCancelPercent, 300); T.contains(n1[1], "bossCancelPercent must be a number from 100 to 1000")
+  T.eq(R.checkConfig({ bossCancelPercent = 1001 }).bossCancelPercent, 300); T.eq(R.checkConfig({ bossCancelPercent = "300" }).bossCancelPercent, 300)
+  T.eq(R.checkConfig({ bossCancelPercent = 0 / 0 }).bossCancelPercent, 300)
+  for _, v in ipairs({ "pals off", "on", "off" }) do T.eq(R.checkConfig({ negotiator = v }).negotiator, v) end
+  local bad, n2 = R.checkConfig({ negotiator = "never" })
+  T.eq(bad.negotiator, "pals off"); T.contains(n2[1], "negotiator must be")
+  T.eq(R.checkConfig({ negotiator = true }).negotiator, "pals off")
+  T.eq(R.checkConfig({ waveChange = true }).waveChange, true); T.eq(R.checkConfig({ waveChange = false }).waveChange, false)
+  local w, n3 = R.checkConfig({ waveChange = "yes" }); T.eq(w.waveChange, false); T.contains(n3[1], "waveChange must be true or false")
+end)
+
+T.test("NG price: floor(old * percent / 100), whole numbers, never below the game's price", function()
+  T.eq(R.cancelPrice(5000, 300), 15000); T.eq(R.cancelPrice(40000, 1000), 400000); T.eq(R.cancelPrice(5000, 100), 5000)
+  T.eq(R.cancelPrice(501, 150), 751, "rounded down"); T.eq(R.cancelPrice(1, 150), 1)
+  T.eq(math.type(R.cancelPrice(5000, 300)), "integer")
+  T.eq(R.cancelPrice(5000, 99), nil); T.eq(R.cancelPrice(5000.5, 300), nil); T.eq(R.cancelPrice(-1, 300), nil); T.eq(R.cancelPrice(nil, 300), nil)
+end)
+
+T.test("NG leave: pals off sends him away for a raid of Pals only, off always, on never", function()
+  T.eq(R.negotiatorLeaves("pals off", "pals"), true); T.eq(R.negotiatorLeaves("pals off", "humans"), false)
+  T.eq(R.negotiatorLeaves("pals off", nil), false, "the kind is not known yet: wait")
+  T.eq(R.negotiatorLeaves("off", "humans"), true); T.eq(R.negotiatorLeaves("off", nil), true)
+  T.eq(R.negotiatorLeaves("on", "pals"), false); T.eq(R.negotiatorLeaves("on", nil), false)
+end)
+
+T.test("WV plan: a tower raid draws 4 or 5, an alpha raid of 5 waves is cut to 4 and nothing else is touched", function()
+  T.eq(R.wavePlan(false, 3, 0.0), 4); T.eq(R.wavePlan(false, 3, 0.49), 4); T.eq(R.wavePlan(false, 3, 0.5), 5); T.eq(R.wavePlan(false, 3, 0.99), 5)
+  T.eq(R.wavePlan(false, 5, 0.0), 4, "a 5-wave tower group can be cut to 4")
+  T.eq(R.wavePlan(true, 5, nil), 4); T.eq(R.wavePlan(true, 4, nil), nil); T.eq(R.wavePlan(true, 3, nil), nil); T.eq(R.wavePlan(true, 1, nil), nil)
+  T.eq(R.wavePlan(false, nil, 0.1), nil); T.eq(R.wavePlan(false, 0, 0.1), nil)
+  -- the boss goes in the new last wave: takeBossTurn uses rec.bossWave
+  local rec = { bossRaid = true, placed = false, total = 3, bossWave = 5, wave = 3 }
+  T.falsy(R.takeBossTurn(rec), "not at the group's own last wave"); rec.wave = 5; T.truthy(R.takeBossTurn(rec))
+end)
+
+T.finish("test_rules")

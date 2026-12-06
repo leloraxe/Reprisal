@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Reprisal mark</title>
+  <desc>The small mark before each Reprisal row of the World Settings screen: the crown of the logo in its simplest form, two tones and its band, drawn to be read at the size of a line of text. Rendered to reprisal-mark.png, which the mod loads.</desc>
+  <polygon points="5,42 5,13 19,27 32,7 32,42" fill="#ff6b5e"/>
+  <polygon points="32,7 45,27 59,13 59,42 32,42" fill="#ffb9b0"/>
+  <rect x="5" y="47" width="27" height="10" fill="#c9433a"/><rect x="32" y="47" width="27" height="10" fill="#e2534a"/>
+</svg>

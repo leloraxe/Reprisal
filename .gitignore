@@ -1,0 +1,13 @@
+# Local investigation, server logs, deployment details and machine-specific notes.
+**/.local/
+STATUS.txt
+**/*.log
+**/*.log.*
+**/*.sav
+world-settings.ini*
+reprisal-state.txt
+Scripts/cmd.txt
+Scripts/reply.txt
+.env
+.env.*
+**/__pycache__/

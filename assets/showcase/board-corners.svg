@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" color="#ff6b5e">
+  <title>Board corners</title>
+  <desc>The corner frame of every 1280 x 720 board of this mod, on a transparent ground. A board places this file as it is, over its own picture, and never draws the corners again. Another mod changes the colour on the first line, nothing else.</desc>
+  <g fill="none" stroke="currentColor" stroke-width="3" stroke-opacity="0.85">
+    <polyline points="64,34 34,34 34,64"/>
+    <polyline points="1216,34 1246,34 1246,64"/>
+    <polyline points="64,686 34,686 34,656"/>
+    <polyline points="1216,686 1246,686 1246,656"/>
+  </g>
+</svg>
