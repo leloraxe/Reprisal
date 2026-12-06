@@ -1,8 +1,7 @@
 -- Reprisal: the developer file interface. Loaded as `return function(X) ... end`, started by main ONLY when
 -- config.dev is true: with dev off this file is not even loaded, no command file is opened and no timer polls.
 -- Protocol (the probe's): Scripts/cmd.txt in, one line `<id> <verb> [args]`; Scripts/reply.txt out, one line
--- `<id> OK|ERR <text>` per command. Verbs: status, bases, roster <base>, level <base>, beaten <base>, raid <base>, force [name|off],
--- announce <text>.
+-- `<id> OK|ERR <text>` per command. Verbs: status, bases, roster <base>, level <base>, beaten <base>, raid <base>, announce <text>.
 return function(X)
   local R, G, B, T, cfg = X.rules, X.game, X.boss, X.text, X.cfg
   local D = {}
@@ -98,26 +97,6 @@ return function(X)
     return ok, text
   end
 
-  -- The game's own "force this raid" switch (UPalDebugSetting.ForceOccurInvaderName). `force` reads it, `force <name>` writes a
-  -- group name or a row name as given, `force off` clears it. Whether a shipping build obeys it is what a raid after it shows.
-  handlers.force = function(args)
-    local o, how = G.debugSetting()
-    if not o then return false, "PalDebugSetting " .. how end
-    if #args > 1 then return false, "usage: force [<group or row name> | off]" end
-    if #args == 1 then
-      local name = args[1] == "off" and "None" or args[1]
-      if not name:match("^[%w_]+$") then return false, "bad name: letters, digits and _ only" end
-      if not G.setForceInvader(o, name) then return false, "ForceOccurInvaderName not written or not read back as " .. name end
-    end
-    local parts = {}
-    for _, f in ipairs(G.DEBUG_FIELDS) do parts[#parts + 1] = f .. "=" .. G.readStr(o, f) end
-    local known = {}
-    for g in pairs(X.prep.firstRows or {}) do known[#known + 1] = g end
-    table.sort(known)
-    return true, string.format("%s by %s | %s | groups: %s", #args == 1 and "written" or "read", how, table.concat(parts, " "),
-      #known > 0 and table.concat(known, ",") or "not listed (bossChoice faction and waveChange off)")
-  end
-
   -- Try the game's own announcement function with a text of the developer's choosing (config.announce does not matter here: this
   -- is the way to try it before it is switched on). The call is queued like the real one, never run inside this poll.
   handlers.announce = function(args)
@@ -164,7 +143,7 @@ return function(X)
     -- the text of `announce` is free (a developer may type anything): the log keeps its size, not its words
     X.log("dev: command " .. cmd.verb .. (#cmd.args > 0 and (" " .. (cmd.verb == "announce" and ("<text of " .. #cmd.args .. " word(s)>") or table.concat(cmd.args, " "))) or ""))
     local fn = handlers[cmd.verb]
-    if not fn then reply(cmd.id, false, "unknown verb '" .. cmd.verb .. "' (status bases roster level beaten raid force announce)"); return end
+    if not fn then reply(cmd.id, false, "unknown verb '" .. cmd.verb .. "' (status bases roster level beaten raid announce)"); return end
     local ok, rok, text = pcall(fn, cmd.args)
     if not ok then rok, text = false, "internal error: " .. tostring(rok) end
     reply(cmd.id, rok == true, text)

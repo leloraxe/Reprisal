@@ -1032,35 +1032,6 @@ return function(X)
     return true
   end
 
-  -- ---------------------------------------------------------------- developer: the game's own raid switches
-  -- UPalDebugSetting holds ForceOccurInvaderName and the invasion overrides (names in the 1.0.5 exe strings; the getter
-  -- UPalUtility.GetPalDebugSetting() in the Palworld Modding Kit header PalUtility.h). A shipping build may not create it: the
-  -- old probe's FindAllOf("PalDebugSetting") found none on the server (2026-11-28). Developer use only (dev.lua).
-  G.DEBUG_FIELDS = { "ForceOccurInvaderName", "bInvadeSetting_Override", "InvadeProbability_Override", "bBiome_Override", "Biome_Override",
-    "bSkipInvaderDeclaration" }
-
-  function G.debugSetting()
-    local util = G.find(G.PATHS.utility)
-    if util then
-      local ok, o = G.call(util, "GetPalDebugSetting")
-      if ok and G.valid(o) then return o, "UPalUtility.GetPalDebugSetting" end
-    end
-    local okL, list = pcall(FindAllOf, "PalDebugSetting")
-    if okL and list then
-      for _, o in ipairs(list) do
-        if G.valid(o) then return o, "FindAllOf PalDebugSetting" .. (G.isCDO(o) and " (its class default)" or "") end
-      end
-    end
-    local cdo = G.find("/Script/Pal.Default__PalDebugSetting")
-    if cdo then return cdo, "Default__PalDebugSetting" end
-    return nil, "none: GetPalDebugSetting gave nothing, FindAllOf found none, no class default"
-  end
-
-  function G.setForceInvader(o, name)
-    if not pcall(function() o.ForceOccurInvaderName = FName(name) end) then return false end
-    return G.readStr(o, "ForceOccurInvaderName") == name
-  end
-
   -- ---------------------------------------------------------------- developer raid request
 
   local function gidTable(g) return { A = g.A, B = g.B, C = g.C, D = g.D } end
