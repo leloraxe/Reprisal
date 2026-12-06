@@ -3707,6 +3707,27 @@ T.test("RB title: the turned raid takes the boss clan's wave-1 row at wave 1, an
   T.eq(#h.linesWith("wave 3/3 of Invader_Group_NPC_Grade3_Ninja"), 1, "the record keeps the group the game drew")
 end)
 
+T.test("RB title: an empty handle list after our title write is still the same raid (seen live 2026-12-06)", function()
+  local w = world()
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. RANDOM) })
+  M.script({ 0.0 })   -- Victor, the Labman
+  local inc = announced(h, w, NINJA, M.crowd(3, "Male_Ninja01", 39))
+  h.wave(inc)
+  T.eq(M.str(inc.ChosenInvaderDataRowName), "112", "the title is written at wave 1")
+  local seen = {}
+  for i, n in ipairs({ 12, 9 }) do
+    M.refill(inc, M.crowd(n, "Male_Ninja01", 39), { handles = 0 })   -- the game's list is empty, as live after the write
+    h.wave(inc)
+    seen[i + 1] = h.members(inc)
+  end
+  T.eq(#h.linesWith("older record under this raid's key was dropped"), 0, "no new raid")
+  T.eq(#h.linesWith("its row is our title row: the same raid goes on"), 2, "said at waves 2 and 3")
+  T.eq(#h.linesWith("boss chosen at random"), 1, "one draw per raid")
+  T.eq(#h.linesWith("raid turned to Labman"), 3, "waves 2 and 3 still turn")
+  T.eq(#h.linesWith("wave 3/3 of Invader_Group_NPC_Grade3_Ninja"), 1, "wave 3 is counted as wave 3")
+  T.eq(seen[3][1], "GYM_BlackGriffon/52/no", "the boss comes in the last wave")
+end)
+
 T.test("RB title: kept when the boss clan's group has another number of waves, or the boss's clan comes after wave 1", function()
   local function labWorld(o)
     local w = M.newWorld({ items = ITEMS, rowWaves = o and o.rowWaves })

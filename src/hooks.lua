@@ -187,7 +187,10 @@ return function(X)
     end
     local row = G.readStr(inc, "ChosenInvaderDataRowName")
     local prior = tracker:get(key)
-    if prior and prior.titleRow and row == prior.titleRow and prior.row then row = prior.row end   -- our own title (B.retitle): the raid is still the one the game drew
+    -- our own title (B.retitle): the raid is still the one the game drew. Seen live 2026-12-06: after that write the game's handle
+    -- list was empty at wave 2, which reads as a new raid; a new raid gets a row the game chose, never ours, so it is not one.
+    local ours = prior ~= nil and prior.titleRow ~= nil and row == prior.titleRow and prior.row ~= nil
+    if ours then row = prior.row end
     local group, why = G.rowGroup(row)
     if not group then once("nogroup-" .. key, "wave ignored: " .. tostring(why)); return end
     local faction, notHuman = R.parseGroup(group)
@@ -224,8 +227,9 @@ return function(X)
     if not total then once("nototal-" .. group, "waves of " .. group .. " unknown (raid table not read): no boss for it") end
     local handles = G.handleCount(inc)
     if handles == nil then once("nohandles", "IndividualHandleList is not readable: a new raid on a reused key is told only by its object name") end
+    if ours and handles == 0 then X.log("wave: the raid's handle list is empty but its row is our title row: the same raid goes on") end
     local rec, restart = tracker:step(key, { row = row, now = X.now(), resetAfter = cfg.raidIdleResetSeconds, total = total,
-      fresh = (handles == 0) })
+      fresh = (handles == 0) and not ours })
     rec.faction = faction
     rec.wantBoss = alphaRaid and "alpha" or (random and "random" or bossId)
     if alphaRaid then

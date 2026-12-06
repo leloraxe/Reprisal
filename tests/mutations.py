@@ -560,7 +560,9 @@ MUTATIONS = [
     ('sixth row missing from the file text', [(R, 'announce = values.announce,\n    bossCancelPercent = values.bossCancelPercent,', 'announce = values.announce,')], "W1 a world's values as the raid code reads them"),
     # RB title: the turned raid's banner
     ('the title is never written', [(B, '      B.retitle(inc, rec, group, tgroup)\n', '')], 'RB title: the turned raid takes'),
-    ('our own title read as a new row', [(H, 'if prior and prior.titleRow and row == prior.titleRow and prior.row then row = prior.row end', '')], 'RB title: the turned raid takes'),
+    ('our own title read as a new row', [(H, '    if ours then row = prior.row end', '')], 'RB title: the turned raid takes'),
+    ('an empty handle list after our title starts a new raid', [(H, 'fresh = (handles == 0) and not ours })', 'fresh = (handles == 0) })')], 'RB title: an empty handle list'),
+    ('our title row not recognised', [(H, 'and row == prior.titleRow and prior.row ~= nil', 'and row == prior.row and prior.row ~= nil')], 'RB title: an empty handle list'),
     ('the title is written at every wave', [(B, '    if done > 0 and not rec.titleTried then', '    if done > 0 then')], 'RB title: the turned raid takes'),
     ('the title ignores the wave counts', [(B, '    if not mine or mine ~= theirs then', '    if not mine then')], 'RB title: kept when'),
     ('the title is written after the banner', [(B, '    if rec.wave ~= 1 then return kept(', '    if false then return kept(')], 'RB title: kept when'),
