@@ -10,6 +10,8 @@ return function(X)
   -- WithDelay(0, ...) call) and runs on the game thread after the hook returned.
   B.DEFER_MS = 0
   B.RETRY_MS = 3000
+  B.WAVE_RETRY_MS, B.WAVE_TRIES = 2000, 30   -- the wave count waits for the game's first wave: every 2 s, 60 s at most
+  B.WAVE_CHECK_MS = 5000                      -- then it is read again, in case the game sets its own count once more
   B.FORCE_SECONDS = 900   -- a forced raid (dev `raid <base> <clan>`) waits this long for its raid, then is dropped
   B.FOLLOW_MS = 15000
 
@@ -951,24 +953,57 @@ return function(X)
         or ("the boss goes in the group's last wave, " .. tostring(rec.total))))
   end
 
-  function B.writeWaves(key, rec)
+  -- Seen live 2026-12-06: at the wave-1 seam the raid's PalInvaderInfo still read WaveMax=0 and bIsFirstWaveStarted=false, and
+  -- the game set its own count after a write made then. So the write waits until the game has started the first wave, and the
+  -- count is read again B.WAVE_CHECK_MS later: a count the game set back is a failed write (B.waveFailed).
+  local function waveInfo(key, rec)
     local gid = rec.pre and rec.pre.gid
     if not gid then
       local inc = G.incidentByKey(key)
       local base = inc and G.targetBase(inc, G.bases())
       gid = base and base.gid
     end
-    if not gid then return B.waveFailed(rec, "the raided base could not be found") end
+    if not gid then return nil, "the raided base could not be found" end
     local info, how = G.invaderInfo(gid)
-    if not info then return B.waveFailed(rec, "no PalInvaderInfo for the base: " .. tostring(how)) end
+    if not info then return nil, "no PalInvaderInfo for the base: " .. tostring(how) end
+    return info, how
+  end
+
+  function B.writeWaves(key, rec, tries)
+    tries = tries or 0
+    if rec.waveState ~= "pending" then return end   -- given up meanwhile (B.waveGiveUp)
+    local info, how = waveInfo(key, rec)
+    if not info then return B.waveFailed(rec, how) end
+    local okS, started = G.read(info, "bIsFirstWaveStarted")
+    if not (okS and started == true and (G.readNum(info, "WaveMax") or 0) > 0) then
+      if tries >= B.WAVE_TRIES then
+        return B.waveFailed(rec, string.format("the game had not started the raid's first wave after %d s (%s)", B.WAVE_TRIES * B.WAVE_RETRY_MS // 1000, G.invaderInfoText(info)))
+      end
+      if tries == 0 then X.log("waves: the raid's wave info is not set yet (" .. G.invaderInfoText(info) .. "): the write waits for the game's first wave") end
+      G.later(B.WAVE_RETRY_MS, function() B.writeWaves(key, rec, tries + 1) end)
+      return
+    end
     X.log("waves: the raid's PalInvaderInfo found by " .. how .. ": " .. G.invaderInfoText(info))
     local want = rec.waveTarget
     local ok, back, err = G.writeNumber(info, "WaveMax", want)
     if ok and back == want then
       rec.waveState = "ok"
       X.log(string.format("waves: WaveMax written, %d (reads back %s) | %s", want, X.text.fmt(back), G.invaderInfoText(info)))
+      G.later(B.WAVE_CHECK_MS, function() B.checkWaves(key, rec) end)
     else
       B.waveFailed(rec, string.format("WaveMax %s, reads %s, wanted %d", ok and "written" or ("write failed: " .. tostring(err)), X.text.fmt(back), want))
+    end
+  end
+
+  function B.checkWaves(key, rec)
+    if rec.waveState ~= "ok" then return end
+    local info, how = waveInfo(key, rec)
+    if not info then X.log("waves: the count could not be read again (" .. tostring(how) .. ")"); return end
+    local now = G.readNum(info, "WaveMax")
+    if now == rec.waveTarget then
+      X.log(string.format("waves: WaveMax still %d after %d s", now, B.WAVE_CHECK_MS // 1000))
+    else
+      B.waveFailed(rec, string.format("the game set WaveMax back to %s after the write", X.text.fmt(now)))
     end
   end
 

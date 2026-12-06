@@ -1016,6 +1016,40 @@ T.test("P8 dev force: raid <base> <clan> turns the next raid there, a raid of Pa
   T.eq(#h.linesWith("dev force: this raid"), 1, "taken once")
 end)
 
+T.test("P8 dev force: the wave count waits for the game's first wave, and a count the game sets back moves the boss to the real last wave (seen live 2026-12-06)", function()
+  local function play(setBack)
+    local h, w = devBoot()
+    local info = w.addInvaderInfo({ asManager = true, waveMax = 0, current = 0, started = false })   -- as live at the wave-1 seam
+    h.send("raid 1 Ninja")
+    local inc = announced(h, w, "154", M.crowd(9, "LizardMan", 40))
+    h.wave(inc)
+    M.runOnce()
+    T.contains(h.logText(), "waves: the raid's wave info is not set yet (WaveMax=0 CurrentWave=0 InvadeGrade=3 bIsFirstWaveStarted=false): the write waits for the game's first wave")
+    T.eq(#w.infoWrites, 0, "nothing written before the game starts the wave")
+    local p = rawget(info, "_p")
+    p.bIsFirstWaveStarted, p.WaveMax, p.CurrentWave = true, 4, 1   -- the game sets its own count
+    M.runOnce()
+    T.eq(p.WaveMax, 3, "then the write")
+    if setBack then p.WaveMax = 4 end
+    M.runOnce()
+    local seen = { h.members(inc) }
+    for i = 2, 4 do
+      M.refill(inc, M.crowd(9, "LizardMan", 40)); h.wave(inc); seen[i] = h.members(inc)
+    end
+    return h, seen
+  end
+  local h, seen = play(false)
+  T.contains(h.logText(), "waves: WaveMax written, 3 (reads back 3)")
+  T.contains(h.logText(), "waves: WaveMax still 3 after 5 s")
+  T.truthy(seen[3][1]:match("^GYM_MoonQueen/"), "Saya in wave 3: " .. tostring(seen[3][1]))
+  local h2, seen2 = play(true)
+  T.contains(h2.logText(), "waves: NOT changed (the game set WaveMax back to 4 after the write)")
+  T.falsy(seen2[3][1]:match("^GYM_"), "no boss in wave 3 when the game keeps 4")
+  T.truthy(seen2[4][1]:match("^GYM_MoonQueen/"), "Saya leads the real last wave, 4: " .. tostring(seen2[4][1]))
+  T.eq(#h2.linesWith("raid turned to Ninja"), 4, "wave 4 is the Ninja's too")
+  T.eq(#h2.linesWith("older record under this raid's key was dropped"), 0)
+end)
+
 T.test("P8 dev on: the roster verb names the failing step", function()
   local w = M.newWorld()
   w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, noDirector = true })
