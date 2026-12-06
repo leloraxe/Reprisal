@@ -147,7 +147,7 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
   local allowed = {
     bossWritten = "true", bossId = "bossId", bossLevel = "level", baseGid = "gid", basePos = "pos",
     lastNote = "note", clanUsed = "clan", decided = { ['"hit"'] = true, ['"miss"'] = true }, bossRaid = "true", settled = "true", raisedTo = "X.chance.advance(clan)",
-    stepAt = "X.chance.step(clan)", counted = "true", synced = "true",
+    stepAt = "X.chance.step(clan)", counted = "true", synced = "true", preClaimed = "true", preRoll = "p",   -- preRoll: the plain pre-roll table of B.claimPreRoll
     group = "copyGid(group)", clan = "R.clanKey(rec.group)", clanWhy = { ["nil"] = true, gwhy = true },
     chosenBoss = "pick.id", bossFaction = "pick.faction", alphaPick = "pick",
     alphaGate = "{ keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }",   -- plain values: spawner names set true, a boolean
@@ -162,7 +162,7 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     local ok = want == value or (type(want) == "table" and want[value] == true)
     T.truthy(ok, "rec." .. field .. " = " .. value)
   end
-  T.eq(seen, 30, "the record fields boss.lua writes")
+  T.eq(seen, 32, "the record fields boss.lua writes (two more: the pre-roll claim of the negotiator)")
   T.contains(b, "rec.gates[id] = { answer = g.answer, online = g.counts.online }")
   T.contains(b, "local function copyGid(g) return g and { A = g.A, B = g.B, C = g.C, D = g.D } or nil end")
   T.contains(b, "local function copyPos(p) return p and { x = p.x, y = p.y, z = p.z } or nil end")
@@ -185,7 +185,7 @@ T.test("R4 R3 work that must stay out of a hook frame is queued: the loot grant,
   local place = block(b, "function B.place", "function B.followUp")
   T.eq(count(place, "G%.bases%("), 0); T.eq(count(place, "B%.computeLevel%("), 0)
   T.eq(count(b, "B%.computeLevel%("), 2, "its definition and one call: the queued preparation")
-  T.eq(count(b, "G%.bases%("), 7, "the queued preparation, the loot grant, and the queued negotiator and wave tasks (visitorDiag, watchVisitor, raidKnown, raidHit, writeWaves)")
+  T.eq(count(b, "G%.bases%("), 5, "the queued preparation, the loot grant, and the queued negotiator and wave tasks (visitorDiag, watchVisitor, writeWaves)")
   -- a raid is keyed by address and object name
   T.contains(code["src/game.lua"], 'return addr .. "|" .. name, true')
   T.contains(code["src/hooks.lua"], "local key = G.incidentKey(inc)")
@@ -289,12 +289,15 @@ end)
 
 T.test("R4 the chance: one roll in decide, only for an eligible raid, the counters move through state.lua only", function()
   local b, h = code["src/boss.lua"], code["src/hooks.lua"]
-  T.eq(count(b, "X%.rng%("), 4, "four draws in boss.lua: the chance roll in decide, the pick among the eligible bosses in chooseBoss and among the eligible alphas in chooseAlpha, and the 4-or-5 waves of a tower raid in planWaves (config.waveChange)")
+  T.eq(count(b, "X%.rng%("), 5, "five draws in boss.lua: the chance roll in decide and the same roll made when the negotiator stands (B.preRoll), the pick among the eligible bosses in chooseBoss and among the eligible alphas in chooseAlpha, and the 4-or-5 waves of a tower raid in planWaves (config.waveChange)")
   T.contains(block(b, "function B.chooseBoss", "function B.count"), "X.rng()")
   T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "X.rng()")
   T.eq(count(h, "X%.rng"), 0, "hooks.lua rolls nothing itself")
   local dec = block(b, "function B.decide", "function B.settle")
   T.contains(dec, "X.rng()")
+  local pr = block(b, "function B.preRoll", "function B.raisePrice")
+  T.falsy(pr:find("X.chance.advance", 1, true) or pr:find("B.count(", 1, true), "the pre-roll made at the negotiator counts nothing: the raid counts itself")
+  T.falsy(b:find("B.raidKnown", 1, true) or b:find("B.raidHit", 1, true) or b:find("pals off", 1, true), "the old kind-and-price path is gone")
   local a, c = dec:find('if state ~= "yes" then', 1, true), dec:find("X.rng()", 1, true)
   T.truthy(a and c and a < c, "the eligibility test comes before the roll")
   T.contains(dec, "if rec.decided then return rec.decided end")
@@ -532,10 +535,12 @@ T.test("W0 the worlds' file: read and written by world.lua alone, asked for once
   for _, var in ipairs({ "id", "key", "want", "path", "tmp" }) do
     T.falsy(wl:find("X%.log%([^\n]*%.%.%s*" .. var .. "%f[^%w_]"), "a log line of world.lua carries " .. var)
   end
-  T.eq(count(b, "X%.world%.sync%(%)"), 1)
+  T.eq(count(b, "X%.world%.sync%(%)"), 2, "the raid's preparation and the negotiator's pre-roll (the world's own chance and price percent)")
   local prep = block(b, "function B.prepareRaid", "function B.computeLevel")
   local a, c = prep:find("G.later(attempt == 1 and B.DEFER_MS or B.RETRY_MS, function()", 1, true), prep:find("X.world.sync()", 1, true)
   T.truthy(a and c and a < c, "the world is asked from the queued task")
+  local pr = block(b, "function B.preRoll", "function B.raisePrice")
+  T.contains(pr, "X.world.sync()", "the pre-roll reads the world's own chance and price percent first")
   T.falsy(code["src/hooks.lua"]:find("X%.world"), "hooks.lua asks nothing about the world")
   T.eq(count(code["src/game.lua"], "GetSelectedWorldSaveDirectoryName"), 1)
   T.contains(code["src/state.lua"], "R.maxStep(cfg))", "the step's cap is read when a raid counts, not once at start")

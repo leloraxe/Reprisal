@@ -1388,36 +1388,39 @@ T.test("AB loot: the alpha table is smaller than the tower table of each bracket
   end
 end)
 
--- ================================================================ NG the negotiator and the cancel price, WV the waves
+-- ================================================================ NP (was NG) the negotiator and the cancel price, WV the waves
 
-T.test("NG config: bossCancelPercent is a whole number from 100 to 1000, default 300; negotiator is pals off, on or off; waveChange is off", function()
+T.test("NP config: bossCancelPercent is a whole number from 100 to 1000, default 300; negotiator is on (default) or off, an old \"pals off\" falls back to on with a note; waveChange is off", function()
   local c, notes = R.checkConfig({})
-  T.eq(c.bossCancelPercent, 300); T.eq(c.negotiator, "pals off"); T.eq(c.waveChange, false); T.eq(#notes, 0)
+  T.eq(c.bossCancelPercent, 300); T.eq(c.negotiator, "on"); T.eq(c.waveChange, false); T.eq(#notes, 0)
   T.eq(R.checkConfig({ bossCancelPercent = 100 }).bossCancelPercent, 100); T.eq(R.checkConfig({ bossCancelPercent = 1000 }).bossCancelPercent, 1000)
   T.eq(R.checkConfig({ bossCancelPercent = 450.9 }).bossCancelPercent, 450, "rounded down to a whole number")
   local low, n1 = R.checkConfig({ bossCancelPercent = 99 }); T.eq(low.bossCancelPercent, 300); T.contains(n1[1], "bossCancelPercent must be a number from 100 to 1000")
   T.eq(R.checkConfig({ bossCancelPercent = 1001 }).bossCancelPercent, 300); T.eq(R.checkConfig({ bossCancelPercent = "300" }).bossCancelPercent, 300)
   T.eq(R.checkConfig({ bossCancelPercent = 0 / 0 }).bossCancelPercent, 300)
-  for _, v in ipairs({ "pals off", "on", "off" }) do T.eq(R.checkConfig({ negotiator = v }).negotiator, v) end
+  for _, v in ipairs({ "on", "off" }) do
+    local ok, okNotes = R.checkConfig({ negotiator = v }); T.eq(ok.negotiator, v); T.eq(#okNotes, 0)
+  end
+  local old, nOld = R.checkConfig({ negotiator = "pals off" })
+  T.eq(old.negotiator, "on"); T.eq(#nOld, 1); T.contains(nOld[1], 'negotiator "pals off" is gone'); T.contains(nOld[1], 'using "on"')
   local bad, n2 = R.checkConfig({ negotiator = "never" })
-  T.eq(bad.negotiator, "pals off"); T.contains(n2[1], "negotiator must be")
-  T.eq(R.checkConfig({ negotiator = true }).negotiator, "pals off")
+  T.eq(bad.negotiator, "on"); T.contains(n2[1], 'negotiator must be "on" or "off", using "on"')
+  T.eq(R.checkConfig({ negotiator = true }).negotiator, "on")
   T.eq(R.checkConfig({ waveChange = true }).waveChange, true); T.eq(R.checkConfig({ waveChange = false }).waveChange, false)
   local w, n3 = R.checkConfig({ waveChange = "yes" }); T.eq(w.waveChange, false); T.contains(n3[1], "waveChange must be true or false")
 end)
 
-T.test("NG price: floor(old * percent / 100), whole numbers, never below the game's price", function()
+T.test("NP price: floor(old * percent / 100), whole numbers, never below the game's price", function()
   T.eq(R.cancelPrice(5000, 300), 15000); T.eq(R.cancelPrice(40000, 1000), 400000); T.eq(R.cancelPrice(5000, 100), 5000)
   T.eq(R.cancelPrice(501, 150), 751, "rounded down"); T.eq(R.cancelPrice(1, 150), 1)
   T.eq(math.type(R.cancelPrice(5000, 300)), "integer")
   T.eq(R.cancelPrice(5000, 99), nil); T.eq(R.cancelPrice(5000.5, 300), nil); T.eq(R.cancelPrice(-1, 300), nil); T.eq(R.cancelPrice(nil, 300), nil)
 end)
 
-T.test("NG leave: pals off sends him away for a raid of Pals only, off always, on never", function()
-  T.eq(R.negotiatorLeaves("pals off", "pals"), true); T.eq(R.negotiatorLeaves("pals off", "humans"), false)
-  T.eq(R.negotiatorLeaves("pals off", nil), false, "the kind is not known yet: wait")
-  T.eq(R.negotiatorLeaves("off", "humans"), true); T.eq(R.negotiatorLeaves("off", nil), true)
-  T.eq(R.negotiatorLeaves("on", "pals"), false); T.eq(R.negotiatorLeaves("on", nil), false)
+T.test("NP leave: off sends him away as soon as he stands, on never; the raid's kind plays no part", function()
+  T.eq(R.negotiatorLeaves("off"), true); T.eq(R.negotiatorLeaves("on"), false)
+  T.eq(R.negotiatorLeaves("pals off"), false, "the removed value never sends him away")
+  T.eq(R.negotiatorLeaves("off", "humans"), true); T.eq(R.negotiatorLeaves("on", "pals"), false)
 end)
 
 T.test("WV plan: a tower raid draws 4 or 5, an alpha raid of 5 waves is cut to 4 and nothing else is touched", function()

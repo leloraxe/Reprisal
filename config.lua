@@ -172,17 +172,20 @@ return {
   -- (the actor's life span), sent to every player; the game has no fade of its own for it.
   bodySeconds = 5,
 
-  -- THE NEGOTIATOR (PK, 2026-12-05). Before a raid the game sends a negotiator who sells its cancellation. "pals off" (the default; PK:
-  -- "default is disable for pal raids"): no negotiator for a raid of Pals, he is sent away as soon as the raid's group is known (its
-  -- first wave); "on": the game's own behaviour; "off": no negotiator at all, he is sent away as soon as he stands. He leaves through
-  -- the game's own end of his visit (Finish on his incident) and his body is removed, from a queued task. If he is already gone, nothing
-  -- is done. Whether the raid still comes after he leaves is seen on a server, not proved. This is a config line only (no page row).
-  negotiator = "pals off",
+  -- THE NEGOTIATOR (PK, 2026-12-05). Before a raid the game sends a negotiator who sells its cancellation. "on" (the default; PK:
+  -- "by default, on for the nego"): the game's own negotiator, and Reprisal rolls the boss chance of the raid that follows when he
+  -- stands (see the price below). "off": no negotiator at all, he is sent away as soon as he stands, through the game's own end of
+  -- his visit (Finish on his incident), and his body is removed, from a queued task. The game sends him before his raid and the
+  -- raid's kind (humans or Pals) is not known while he stands, so there is no setting for Pals only: "pals off", the old value, is
+  -- read as "on" with a note. Whether the raid still comes after he leaves is seen on a server, not proved. Config line only (no page row).
+  negotiator = "on",
 
-  -- THE CANCEL PRICE OF A BOSS RAID (PK: "300% of the price, up to 1000%"): when a raid's roll says boss (a tower boss or an alpha), the
-  -- negotiator asks this percent of the game's price (PalNegotiatorComponent.InvaderCancelCost), written once: floor(price * percent /
-  -- 100). 100 = the game's price, 1000 = ten times. A whole number from 100 to 1000. In a hosted world this is the row "Reprisal: Boss
-  -- raid cancel price" of the World Settings screen (steps of 10). With negotiator = "pals off" a raid of Pals has no negotiator to ask.
+  -- THE CANCEL PRICE OF A BOSS RAID (PK: "300% of the price, up to 1000%"). With negotiator = "on", when the negotiator stands and his
+  -- price is set, Reprisal rolls the clan's boss chance for the raid that follows (the same chance and counter as the raid's own roll):
+  -- a hit raises his price (PalNegotiatorComponent.InvaderCancelCost) to this percent of the game's price, written once: floor(price *
+  -- percent / 100); the raid then uses that roll instead of a new draw. 100 = the game's price, 1000 = ten times. A whole number from
+  -- 100 to 1000. In a hosted world this is the row "Reprisal: Boss raid cancel price" of the World Settings screen (steps of 10). A
+  -- hit does not promise a boss: the raid must still have an eligible boss of its kind (a raid of Pals needs alphas switched on).
   bossCancelPercent = 300,
 
   -- THE WAVES (EXPERIMENTAL, off by default; PK, 2026-12-05: a tower boss raid has 4 or 5 waves at random, an alpha raid 3 to 4, never

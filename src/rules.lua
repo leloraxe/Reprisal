@@ -12,7 +12,7 @@ local DEFAULTS = {
   requireBeaten = true, gateUnreadable = "no boss", lootTo = "clan in base", announce = true, bodySeconds = 5,
   bossChoice = "faction",
   alphas = true,
-  bossCancelPercent = 300, negotiator = "pals off", waveChange = false, palShare = 33,
+  bossCancelPercent = 300, negotiator = "on", waveChange = false, palShare = 33,
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
 }
 
@@ -30,7 +30,7 @@ R.KNOWN_TOWER_KEYS = { "GrassBoss", "ElectricBoss", "ForestBoss", "SnowBoss", "D
 R.GATE_UNREADABLE = { ["no boss"] = true, ["boss"] = true }
 R.LOOT_TO = { ["clan in base"] = true, ["anyone in base"] = true }
 R.BOSS_CHOICE = { random = true, faction = true }
-R.NEGOTIATOR = { ["pals off"] = true, on = true, off = true }
+R.NEGOTIATOR = { on = true, off = true }
 
 -- ---------------------------------------------------------------- faction
 
@@ -261,8 +261,10 @@ function R.checkConfig(raw)
   cfg.negotiator = DEFAULTS.negotiator
   if type(raw.negotiator) == "string" and R.NEGOTIATOR[raw.negotiator] then
     cfg.negotiator = raw.negotiator
+  elseif raw.negotiator == "pals off" then
+    notes[#notes + 1] = "config negotiator \"pals off\" is gone (the raid's kind cannot be known while the negotiator stands), using \"on\""
   elseif raw.negotiator ~= nil then
-    notes[#notes + 1] = "config negotiator must be \"pals off\", \"on\" or \"off\", using \"pals off\""
+    notes[#notes + 1] = "config negotiator must be \"on\" or \"off\", using \"on\""
   end
   cfg.waveChange = raw.waveChange == true   -- experimental, off unless the config says true
   if raw.waveChange ~= nil and type(raw.waveChange) ~= "boolean" then
@@ -462,12 +464,10 @@ function R.cancelPrice(old, percent)
   return old * percent // 100
 end
 
--- Should the negotiator of a raid leave? mode: config.negotiator; kind: "pals" or "humans" (nil: the raid is not known yet).
--- "on": never. "off": always. "pals off": for a raid of Pals only, so it waits for the kind.
-function R.negotiatorLeaves(mode, kind)
-  if mode == "off" then return true end
-  if mode == "pals off" then return kind == "pals" end
-  return false
+-- Should the negotiator leave as soon as he stands? mode: config.negotiator. "on": never (the game's own negotiator, whose boss price
+-- is rolled when he stands). "off": always.
+function R.negotiatorLeaves(mode)
+  return mode == "off"
 end
 
 -- PK's waves: a tower-boss raid has 4 or 5 waves at random, an alpha raid 3 to 4, never 5. r: a draw in [0, 1).
@@ -523,7 +523,7 @@ end
 function Tracker:early(key, ctx)
   local had = self.recs[key] ~= nil
   if had then self:drop(key) end
-  local rec = { row = nil, wave = 0, lastAt = ctx.now, placed = false, bossWritten = false, lootGiven = false, fromInit = true, gates = {} }
+  local rec = { row = nil, wave = 0, startedAt = ctx.now, lastAt = ctx.now, placed = false, bossWritten = false, lootGiven = false, fromInit = true, gates = {} }
   self.recs[key] = rec
   self.n = self.n + 1
   self:prune(key)
@@ -551,7 +551,7 @@ function Tracker:step(key, ctx)
     rec = nil
   end
   if not rec then
-    rec = { row = ctx.row, wave = 0, lastAt = ctx.now, placed = false, bossWritten = false, lootGiven = false, gates = {} }
+    rec = { row = ctx.row, wave = 0, startedAt = ctx.now, lastAt = ctx.now, placed = false, bossWritten = false, lootGiven = false, gates = {} }
     self.recs[key] = rec
     self.n = self.n + 1
     self:prune(key)
