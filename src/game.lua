@@ -217,7 +217,7 @@ return function(X)
             kinds[#kinds + 1] = { id = G.readStr(row, "CharactorID_" .. k), otomo = G.readStr(row, "Otomo_" .. k),
               number = G.readNum(row, "Number_" .. k), level = G.readNum(row, "LevelMin_" .. k) }
           end
-          rows[#rows + 1] = { group = group, wave = wave, kinds = kinds }
+          rows[#rows + 1] = { name = name, group = group, wave = wave, kinds = kinds }
         end
       end
     end
@@ -398,6 +398,13 @@ return function(X)
     local w1 = pcall(function() m.CharacterID = FName(id) end)
     local w2 = pcall(function() m.Otomo = FName(otomo or "no") end)
     return w1 and w2
+  end
+
+  -- The raid's chosen row (its title on each player's banner, sent once after wave 1 has spawned). True when the write went
+  -- through and reads back.
+  function G.setChosenRow(inc, rowName)
+    if not pcall(function() inc.ChosenInvaderDataRowName = FName(rowName) end) then return false end
+    return G.readStr(inc, "ChosenInvaderDataRowName") == rowName
   end
 
   function G.setMemberLevel(inc, i, level)

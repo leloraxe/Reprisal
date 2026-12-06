@@ -3678,6 +3678,46 @@ T.test("RB random: the whole raid is rewritten wave by wave from the boss clan's
   T.eq(table.concat(s3[2], " "), table.concat(turned("Invader_Group_NPC_Police", 2, levelsOf(9, 39)), " "))
 end)
 
+T.test("RB title: the turned raid takes the boss clan's wave-1 row at wave 1, and stays one raid to its end", function()
+  local w = world()
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. RANDOM) })
+  M.script({ 0.0 })   -- Victor, the Labman
+  local inc, seen = playAnnounced(h, w, NINJA, { 3, 12, 9 }, "Male_Ninja01", 39)
+  local G3 = "Invader_Group_NPC_Grade3_Labman"
+  T.eq(M.str(inc.ChosenInvaderDataRowName), "112", "the Labman's wave-1 row: the banner names the boss's clan")
+  T.contains(h.logText(), "raid title turned to " .. G3 .. " (row 112, was 139)")
+  T.eq(#h.linesWith("raid title"), 1, "written once, at wave 1")
+  T.eq(#h.linesWith("older record under this raid's key was dropped"), 0, "our own row is read back as the drawn one: no new raid")
+  T.eq(#h.linesWith("raid turned to Labman"), 3, "waves 2 and 3 still turn")
+  T.eq(seen[3][1], "GYM_BlackGriffon/52/no", "the boss comes in the last wave")
+  T.eq(#h.linesWith("wave 3/3 of Invader_Group_NPC_Grade3_Ninja"), 1, "the record keeps the group the game drew")
+end)
+
+T.test("RB title: kept when the boss clan's group has another number of waves, or the boss's clan comes after wave 1", function()
+  local function labWorld(o)
+    local w = M.newWorld({ items = ITEMS, rowWaves = o and o.rowWaves })
+    w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43, 43, 43, 43, 43, 43, 43, 43, 43, 43 } })
+    w.addPlayer({ level = 43, pos = { x = 1000.0, y = 1000.0, z = 0.0 } })
+    return w
+  end
+  -- the Labman's third row says wave 6: their group has 6 waves, the ninja raid 3
+  local w = labWorld({ rowWaves = { ["114"] = 6 } })
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. RANDOM) })
+  M.script({ 0.0 })
+  local inc = playAnnounced(h, w, NINJA, { 3, 7, 9 }, "Male_Ninja01", 39)
+  T.eq(M.str(inc.ChosenInvaderDataRowName), "139", "the game's row stays")
+  T.contains(h.logText(), "raid title kept as Invader_Group_NPC_Grade3_Ninja: Invader_Group_NPC_Grade3_Ninja has 3 waves and Invader_Group_NPC_Grade3_Labman has 6")
+  T.eq(#h.linesWith("raid turned to Labman"), 3, "the members turn all the same")
+  -- wave 1 had no member to turn: the clan takes the raid at wave 2, after the banner was sent
+  local w2 = labWorld()
+  local h2 = M.boot({ world = w2, config = cfgSource(ALL7 .. "\n" .. RANDOM) })
+  M.script({ 0.0 })
+  local inc2 = playAnnounced(h2, w2, NINJA, { 0, 7, 9 }, "Male_Ninja01", 39)
+  T.eq(M.str(inc2.ChosenInvaderDataRowName), "139")
+  T.contains(h2.logText(), "raid title kept as Invader_Group_NPC_Grade3_Ninja: the banner was sent at wave 1, the boss came at wave 2")
+  T.eq(#h2.linesWith("raid title"), 1, "said once")
+end)
+
 T.test("RB random: a raid whose boss is of its own faction is not rewritten", function()
   local w2 = world()
   local h2 = M.boot({ world = w2, config = cfgSource(ALL7 .. "\n" .. RANDOM .. "\ncfg.minBossLevel = { GYM_ElecPanda = 99, GYM_LilyQueen = 99, GYM_ThunderDragonMan = 99, GYM_Horus = 99 }") })

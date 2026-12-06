@@ -206,7 +206,7 @@ end
 -- opts: bosses (list of monster ids that exist), items (list), cap (CharacterMaxLevel or false), functions (false = none loaded),
 --       flags (hook path -> function flags), noItemTable, noMonsterTable,
 --       alphaIds (list of BOSS_ ids that exist in the monster table; none by default: a raid of Pals is then only counted),
---       noKinds (group -> true: the rows of that group list no member), rowKinds (row name -> kinds, replaces the fixture's)
+--       noKinds (group -> true: the rows of that group list no member), rowKinds (row name -> kinds, replaces the fixture's), rowWaves (row name -> its Wave, replaces the fixture's)
 -- Pal slots from a list of levels (a number = a readable Pal, false = an empty slot, "bad" = a slot whose parameter cannot be read).
 function M.palSlots(list)
   local slots = {}
@@ -248,7 +248,8 @@ function M.newWorld(opts)
     local kinds = r[4]
     if opts.noKinds and opts.noKinds[r[2]] then kinds = nil end
     if opts.rowKinds and opts.rowKinds[r[1]] then kinds = opts.rowKinds[r[1]] end
-    rows[r[1]] = raidRow(r[1], r[2], r[3], kinds)
+    local wave = opts.rowWaves and opts.rowWaves[r[1]] or r[3]
+    rows[r[1]] = raidRow(r[1], r[2], wave, kinds)
     order[#order + 1] = r[1]
     w.groupOfRow[r[1]] = r[2]
   end
@@ -610,6 +611,7 @@ function M.refill(inc, list, opts)
 end
 
 -- The game chooses the row of a raid just before its first wave (an incident made with lateRow = true has none until then).
+function M.str(v) return v and v:ToString() or nil end   -- an FName's text
 function M.choose(inc, row) rawget(inc, "_p").ChosenInvaderDataRowName = fname(row) end
 
 -- n members of one id and level

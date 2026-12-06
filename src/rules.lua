@@ -95,6 +95,19 @@ function R.memberTable(rows)
   return t
 end
 
+-- The wave-1 row name of each group (the first such row read): what a raid holds as its ChosenInvaderDataRowName. Rows
+-- without a name are skipped. Returns group -> row name.
+function R.firstRows(rows)
+  local t = {}
+  for _, r in ipairs(rows or {}) do
+    local wave = type(r.wave) == "number" and math.tointeger(r.wave) or nil
+    if type(r.group) == "string" and type(r.name) == "string" and r.name ~= "" and wave == 1 and not t[r.group] then
+      t[r.group] = r.name
+    end
+  end
+  return t
+end
+
 -- The group a raid of `faction` is made of at `grade`: the Police have one group, the others one per grade.
 function R.targetGroup(faction, grade)
   if faction == "Police" then return "Invader_Group_NPC_Police" end

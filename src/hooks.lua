@@ -47,6 +47,7 @@ return function(X)
         X.log(string.format("raid table read: %d rows, %d groups (%s)", #rows, n, how))
         if cfg.bossChoice == "random" or cfg.waveChange then
           p.members = R.memberTable(rows)   -- group -> wave -> kinds of member: what a raid turned to another clan is made of
+          p.firstRows = R.firstRows(rows)   -- group -> wave-1 row name: the title a turned raid takes (B.retitle)
           local withMembers = 0
           for _ in pairs(p.members) do withMembers = withMembers + 1 end
           X.log(string.format("raid members read: %d of %d groups list their members", withMembers, n))
@@ -185,6 +186,8 @@ return function(X)
       return
     end
     local row = G.readStr(inc, "ChosenInvaderDataRowName")
+    local prior = tracker:get(key)
+    if prior and prior.titleRow and row == prior.titleRow and prior.row then row = prior.row end   -- our own title (B.retitle): the raid is still the one the game drew
     local group, why = G.rowGroup(row)
     if not group then once("nogroup-" .. key, "wave ignored: " .. tostring(why)); return end
     local faction, notHuman = R.parseGroup(group)

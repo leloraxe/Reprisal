@@ -561,6 +561,13 @@ MUTATIONS = [
     ('sixth row step 5', [(R, 'min = 100, max = 1000, step = 10, unit = "%" }', 'min = 100, max = 1000, step = 5, unit = "%" }')], 'M2 a world with no settings of its own'),
     ('sixth row tooltip loses its default', [(N, 'default: 300%. 100% is the game', 'default: 200%. 100% is the game')], 'M2 a world with no settings of its own'),
     ('sixth row missing from the file text', [(R, 'announce = values.announce,\n    bossCancelPercent = values.bossCancelPercent,', 'announce = values.announce,')], "W1 a world's values as the raid code reads them"),
+    # RB title: the turned raid's banner
+    ('the title is never written', [(B, '      B.retitle(inc, rec, group, tgroup)\n', '')], 'RB title: the turned raid takes'),
+    ('our own title read as a new row', [(H, 'if prior and prior.titleRow and row == prior.titleRow and prior.row then row = prior.row end', '')], 'RB title: the turned raid takes'),
+    ('the title is written at every wave', [(B, '    if done > 0 and not rec.titleTried then', '    if done > 0 then')], 'RB title: the turned raid takes'),
+    ('the title ignores the wave counts', [(B, '    if not mine or mine ~= theirs then', '    if not mine then')], 'RB title: kept when'),
+    ('the title is written after the banner', [(B, '    if rec.wave ~= 1 then return kept(', '    if false then return kept(')], 'RB title: kept when'),
+    ('the title takes the first row read', [(R, 'wave == 1 and not t[r.group] then', 'not t[r.group] then')], 'RB title rows'),
     # WV the waves of a boss raid
     ('waves changed with waveChange off', [(B, 'if cfg.waveChange and not rec.wavePlanned then', 'if not rec.wavePlanned then')], 'WV off by default'),
     ('a tower raid always draws 4', [(R, 'R.WAVES_TOWER = { 4, 5 }', 'R.WAVES_TOWER = { 4, 4 }')], 'WV plan'),

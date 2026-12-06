@@ -1433,4 +1433,16 @@ T.test("WV plan: a tower raid draws 4 or 5, an alpha raid of 5 waves is cut to 4
   T.falsy(R.takeBossTurn(rec), "not at the group's own last wave"); rec.wave = 5; T.truthy(R.takeBossTurn(rec))
 end)
 
+T.test("RB title rows: each group's wave-1 row, whatever the order the table lists them in", function()
+  local L, N = "Invader_Group_NPC_Grade3_Labman", "Invader_Group_NPC_Grade3_Ninja"
+  local t = R.firstRows({
+    { name = "114", group = L, wave = 3 }, { name = "112", group = L, wave = 1 }, { name = "112b", group = L, wave = 1 },
+    { name = "140", group = N, wave = 2 }, { group = "G", wave = 1 }, { name = "", group = "H", wave = 1 },
+  })
+  T.eq(t[L], "112", "the first wave-1 row, not the first row read")
+  T.eq(t[N], nil, "a group with no wave-1 row has none")
+  T.eq(t.G, nil); T.eq(t.H, nil, "a row with no name is skipped")
+  T.eq(next(R.firstRows(nil)), nil)
+end)
+
 T.finish("test_rules")

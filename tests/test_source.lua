@@ -65,7 +65,13 @@ T.test("F7 no other way to catch a moment, no native hook, no hook from the load
 end)
 
 T.test("F7 no DataTable write, no row assignment, no write to a game object but the three member fields", function()
+  -- the one write to the incident itself: its chosen row, the raid's title (G.setChosenRow, called by B.retitle alone)
+  local TITLE = "inc.ChosenInvaderDataRowName = FName(rowName)"
   each(function(f, s)
+    if f == "src/game.lua" then
+      T.eq(select(2, s:gsub(TITLE:gsub("%p", "%%%0"), "")), 1, "the chosen row is written once, in G.setChosenRow")
+      s = s:gsub(TITLE:gsub("%p", "%%%0"), "")
+    end
     for _, banned in ipairs({ "AddRow", "RemoveRow", "EmptyTable", "SetRow", "GetRowStruct" }) do T.notContains(s, banned, f) end
     for _, obj in ipairs({ "inc", "state", "inv", "comp", "ch", "model", "mgr", "dt", "row", "param", "handle", "slot", "arr", "setting", "sp", "ip", "actor" }) do
       T.falsy(s:find("%f[%w_]" .. obj .. "%.[%w_]+%s*=[^=]"), f .. ": assignment to " .. obj .. ".<field>")
@@ -87,6 +93,8 @@ T.test("F7 no DataTable write, no row assignment, no write to a game object but 
   T.contains(code["src/boss.lua"], 'G.writeNumber(info, "WaveMax", want)')
   for _, f in ipairs({ "src/hooks.lua", "src/dev.lua", "src/world.lua" }) do T.eq(count(code[f], "G%.writeNumber%("), 0, f) end
   T.eq(count(code["src/hooks.lua"], "G%.finishIncident%("), 0, "the negotiator is sent away from queued tasks only (boss.lua)")
+  T.eq(count(code["src/boss.lua"], "G%.setChosenRow%("), 1, "the title is written by B.retitle alone")
+  for _, f in ipairs({ "src/hooks.lua", "src/dev.lua", "src/world.lua", "src/fight.lua", "Scripts/main.lua" }) do T.eq(count(code[f], "G%.setChosenRow%("), 0, f) end
 end)
 
 T.test("F7 timers: only the two game-thread ones, integer delays", function()
@@ -153,7 +161,7 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     group = "copyGid(group)", clan = "R.clanKey(rec.group)", clanWhy = { ["nil"] = true, gwhy = true },
     chosenBoss = "pick.id", bossFaction = "pick.faction", alphaPick = "pick",
     alphaGate = "{ keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }",   -- plain values: spawner names set true, a boolean
-    turnSkipped = "true", turnGrade = "picked",
+    turnSkipped = "true", turnGrade = "picked", titleTried = "true", titleRow = "row",
     waveTarget = "n", waveState = { ['"pending"'] = true, ['"failed"'] = true, ['"ok"'] = true },
     pre = "{ level = level, wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }",
   }
@@ -164,7 +172,7 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     local ok = want == value or (type(want) == "table" and want[value] == true)
     T.truthy(ok, "rec." .. field .. " = " .. value)
   end
-  T.eq(seen, 32, "the record fields boss.lua writes (two more: the pre-roll claim of the negotiator)")
+  T.eq(seen, 34, "the record fields boss.lua writes (two more: the raid's title, B.retitle)")
   T.contains(b, "rec.gates[id] = { answer = g.answer, online = g.counts.online }")
   T.contains(b, "local function copyGid(g) return g and { A = g.A, B = g.B, C = g.C, D = g.D } or nil end")
   T.contains(b, "local function copyPos(p) return p and { x = p.x, y = p.y, z = p.z } or nil end")
@@ -575,7 +583,7 @@ T.test("RB random boss: the members are rewritten in the wave hook through G.set
   for _, banned in ipairs({ "G%.bases", "G%.players", "G%.connected", "G%.roster", "G%.targetBase", "G%.find%(", "G%.live", "evaluateGate", "computeLevel", "waveRows", "X%.rng", "rewriteMember", "setMemberLevel", "G%.later" }) do
     T.falsy(turn:find(banned), "B.turnRaid uses " .. banned)
   end
-  T.eq(count(turn, "G%.setMemberKind%("), 1); T.eq(count(turn, "G%.[%w_]+%("), 3, "memberCount, memberInfo, setMemberKind: the member array and nothing else")
+  T.eq(count(turn, "G%.setMemberKind%("), 1); T.eq(count(turn, "G%.[%w_]+%("), 4, "memberCount, memberInfo, setMemberKind, and B.retitle's setChosenRow: the member array and the title")
   T.contains(turn, "R.turnPlan(X.prep.members,")
   -- the table is read once, at start-up, from the game's raid table, never from a hook frame
   T.eq(count(h, "G%.waveRows%("), 1, "one read, in H.prepare"); T.eq(count(b, "waveRows"), 0)

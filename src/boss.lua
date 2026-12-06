@@ -543,7 +543,29 @@ return function(X)
     end
     X.log(string.format("raid turned to %s: wave %d, %d members from %s wave %d%s", target, rec.wave, n, tgroup, plan.wave,
       done < n and (" (" .. (n - done) .. " not written)") or ""))
+    if done > 0 and not rec.titleTried then
+      rec.titleTried = true
+      B.retitle(inc, rec, group, tgroup)
+    end
     return done > 0
+  end
+
+  -- The raid's title follows its new clan: the banner "Raid - <group> -" is sent to each player once, after wave 1 has spawned,
+  -- from the incident's chosen row, so the boss clan's wave-1 row is written there at wave 1. Only between groups of the same
+  -- number of waves (the game's wave count may follow the row). The wave hook reads this row back as the one the game drew.
+  function B.retitle(inc, rec, group, tgroup)
+    local function kept(why) X.log("raid title kept as " .. tostring(group) .. ": " .. why) end
+    if rec.wave ~= 1 then return kept("the banner was sent at wave 1, the boss came at wave " .. tostring(rec.wave)) end
+    local row = X.prep.firstRows and X.prep.firstRows[tgroup]
+    if not row then return kept("no wave-1 row of " .. tostring(tgroup) .. " in the raid table") end
+    local mine, theirs = X.prep.waves and X.prep.waves[group], X.prep.waves and X.prep.waves[tgroup]
+    if not mine or mine ~= theirs then
+      return kept(string.format("%s has %s waves and %s has %s", tostring(group), tostring(mine or "?"), tgroup, tostring(theirs or "?")))
+    end
+    local was = rec.row
+    if not G.setChosenRow(inc, row) then return kept("the row name could not be written") end
+    rec.titleRow = row
+    X.log(string.format("raid title turned to %s (row %s, was %s): the banner should name the boss's clan", tgroup, row, tostring(was)))
   end
 
   -- The last wave of a boss raid whose roll said boss, inside the hook that fires at the wave start: rewrite member 1 into the
