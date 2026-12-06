@@ -3,7 +3,8 @@
 local R = {}
 
 R.VERSION = "0.2.0-dev"
-R.TOP_PALS = 10
+R.TOP_PALS = 10          -- the base-worker sample, used only when no Palbox can be read
+R.PALBOX_SLOTS = 960     -- slots read per player, party first (a full Palbox)
 
 local DEFAULTS = {
   dev = false, chanceStart = 0.0, chanceStep = 0.07, minLevel = 20, maxLevel = 100, fallbackMaxLevel = 65, playerRadiusCm = 7000,
@@ -11,7 +12,7 @@ local DEFAULTS = {
   requireBeaten = true, gateUnreadable = "no boss", lootTo = "clan in base", announce = true, bodySeconds = 5,
   bossChoice = "faction",
   alphas = true,
-  bossCancelPercent = 300, negotiator = "pals off", waveChange = false,
+  bossCancelPercent = 300, negotiator = "pals off", waveChange = false, palShare = 33,
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
 }
 
@@ -255,6 +256,8 @@ function R.checkConfig(raw)
   end
   -- a boss raid costs more to cancel (PK: "300% of the price, up to 1000%"; 100 = the game's own price)
   cfg.bossCancelPercent = integer(raw.bossCancelPercent, 100, 1000, DEFAULTS.bossCancelPercent, "bossCancelPercent", notes)
+  -- the share of the raiding players' Pals (Palbox + party) the boss level counts: a whole number from 1 to 100 (percent)
+  cfg.palShare = integer(raw.palShare, 1, 100, DEFAULTS.palShare, "palShare", notes)
   cfg.negotiator = DEFAULTS.negotiator
   if type(raw.negotiator) == "string" and R.NEGOTIATOR[raw.negotiator] then
     cfg.negotiator = raw.negotiator
@@ -649,14 +652,24 @@ local function topLevels(levels, n)
 end
 R.topLevels = topLevels
 
--- inp: players (levels), pals (levels of the base's worker Pals), baseLevel, minLevel, maxLevel (a number).
--- One pooled average of the players and the 10 strongest Pals, plus the base level as a percentage, rounded to
+-- The strongest share of a list of Pal levels: floor(count * percent / 100) of them, at least 1 (when there is any), strongest first.
+function R.palSample(levels, percent)
+  local list = topLevels(levels, #(levels or {}))
+  if #list == 0 then return {} end
+  local n = math.max(1, math.floor(#list * percent / 100))
+  return topLevels(list, n)
+end
+
+-- inp: players (levels), pals (levels of the Pals sampled: the pooled Palbox and party of the raiding players, or the base's workers),
+-- palShare (percent of `pals` kept, strongest first; nil = the TOP_PALS strongest, the base-worker sample), baseLevel, minLevel,
+-- maxLevel (a number). One pooled average of the players and the sampled Pals, plus the base level as a percentage, rounded to
 -- nearest, then clamped. Returns the level and a detail table, or nil and a reason when nothing could be read.
 function R.bossLevel(inp)
   local pool = {}
   local players = topLevels(inp.players, 1000)
   for _, l in ipairs(players) do pool[#pool + 1] = l end
-  local pals = topLevels(inp.pals, R.TOP_PALS)
+  local pals
+  if inp.palShare then pals = R.palSample(inp.pals, inp.palShare) else pals = topLevels(inp.pals, R.TOP_PALS) end
   for _, l in ipairs(pals) do pool[#pool + 1] = l end
   if #pool == 0 then return nil, "no player level and no Pal level could be read" end
   local sum = 0
@@ -668,7 +681,7 @@ function R.bossLevel(inp)
   local clamped
   if level < inp.minLevel then level, clamped = inp.minLevel, "min" end
   if type(inp.maxLevel) == "number" and inp.maxLevel >= 1 and level > inp.maxLevel then level, clamped = inp.maxLevel, "max" end
-  return level, { average = avg, percent = pct, raw = raw, players = #players, pals = #pals, clamped = clamped }
+  return level, { average = avg, percent = pct, raw = raw, players = #players, pals = #pals, palTop = pals, clamped = clamped }
 end
 
 -- The ceiling: config.maxLevel is honoured as it is, ABOVE the game's own cap too (PK: up to 100). 0 means the game's cap

@@ -417,17 +417,40 @@ return function(X)
     d.baseLevel = base.level
     if type(base.level) ~= "number" then d.notes[#d.notes + 1] = "the base level is not readable: no percentage added" end
 
-    local levels, rinfo = G.roster(base.model)
-    d.roster = rinfo
-    if levels then
-      d.palLevels = levels
-      d.palTop = R.topLevels(levels, R.TOP_PALS)
-    else
-      d.palLevels, d.palTop = {}, {}
-      d.notes[#d.notes + 1] = "roster not read (" .. tostring(rinfo.why) .. "): the level uses the players alone"
+    -- The Pal sample: the Palbox and the party of each player in the base (not the Dimensional Pal Storage), pooled; the level rule keeps
+    -- the strongest cfg.palShare percent. Reads at most R.PALBOX_SLOTS slots per player, here in the queued task. When no Pal of
+    -- any player can be read, the 10 strongest worker Pals of the base are the sample, as before.
+    local pool, pb, stepCount, stepOrder = {}, { party = 0, box = 0 }, {}, {}
+    for _, e in ipairs(near) do
+      local lv, pinfo = G.playerPals(e.state)
+      for _, l in ipairs(lv) do pool[#pool + 1] = l end
+      pb.party, pb.box = pb.party + pinfo.party, pb.box + pinfo.box
+      if pinfo.capped then pb.capped = (pb.capped or 0) + 1 end
+      for _, text in ipairs(pinfo.steps) do
+        if not stepCount[text] then stepCount[text] = 0; stepOrder[#stepOrder + 1] = text end
+        stepCount[text] = stepCount[text] + 1
+      end
     end
-    if rinfo.failed and rinfo.failed > 0 then
-      d.notes[#d.notes + 1] = rinfo.failed .. " worker slot(s) could not be read (" .. tostring(rinfo.why) .. ")"
+    d.palbox = pb
+    for _, text in ipairs(stepOrder) do d.notes[#d.notes + 1] = "palbox: " .. text .. " (" .. stepCount[text] .. " player(s))" end
+    if pb.capped then d.notes[#d.notes + 1] = "palbox: " .. pb.capped .. " player(s) hold more than " .. R.PALBOX_SLOTS .. " slots: only the first " .. R.PALBOX_SLOTS .. " were read" end
+    d.palTop = {}
+    if #pool > 0 then
+      d.source, d.palLevels, d.palShare = "palbox", pool, cfg.palShare
+    else
+      d.source, d.palShare = "workers", nil
+      d.notes[#d.notes + 1] = "no Pal of any player's Palbox or party could be read: the " .. R.TOP_PALS .. " strongest worker Pals of the base are used"
+      local levels, rinfo = G.roster(base.model)
+      d.roster = rinfo
+      if levels then
+        d.palLevels = levels
+      else
+        d.palLevels = {}
+        d.notes[#d.notes + 1] = "roster not read (" .. tostring(rinfo.why) .. "): the level uses the players alone"
+      end
+      if rinfo.failed and rinfo.failed > 0 then
+        d.notes[#d.notes + 1] = rinfo.failed .. " worker slot(s) could not be read (" .. tostring(rinfo.why) .. ")"
+      end
     end
 
     local cap, capWhy = G.levelCap()
@@ -436,21 +459,39 @@ return function(X)
     d.ceiling, d.ceilingFrom = ceiling, ceilingFrom
     if not cap then d.notes[#d.notes + 1] = tostring(capWhy) end
 
-    local level, detail = R.bossLevel({ players = d.playerLevels, pals = d.palLevels, baseLevel = base.level,
+    local level, detail = R.bossLevel({ players = d.playerLevels, pals = d.palLevels, palShare = d.palShare, baseLevel = base.level,
       minLevel = cfg.minLevel, maxLevel = ceiling })
     if not level then
       d.reason = detail
       return nil, d
     end
     d.level, d.average, d.percent, d.raw, d.clamped = level, detail.average, detail.percent, detail.raw, detail.clamped
+    d.palTop = detail.palTop
     d.goonTarget = level - cfg.goonLevelOffset
     return level, d
   end
 
+  -- up to 10 levels, "..." after them when there are more
+  local function topText(list)
+    local first = {}
+    for i = 1, math.min(10, #list) do first[i] = list[i] end
+    return table.concat(first, ",") .. (#list > 10 and ",..." or "")
+  end
+
   function B.levelText(d)
-    return string.format("players in base=%d (levels %s) pals read=%s top10=%d (%s) base level=%s average=%s percent=%s raw=%s min=%d ceiling=%s (%s)%s -> %s",
-      d.playersInBase or 0, table.concat(d.playerLevels or {}, ","), d.roster and tostring(d.roster.read) or "?", #(d.palTop or {}),
-      table.concat(d.palTop or {}, ","), X.text.fmt(d.baseLevel), d.average and string.format("%.2f", d.average) or "n/a",
+    local top = d.palTop or {}
+    local sample
+    if d.source == "workers" then
+      sample = string.format("palbox read=0 (party 0, box 0) workers read=%s top=%d (the %d strongest base workers): %s",
+        d.roster and tostring(d.roster.read) or "?", #top, R.TOP_PALS, topText(top))
+    else
+      local pb = d.palbox or { party = 0, box = 0 }
+      sample = string.format("palbox read=%d (party %d, box %d) top=%d (%s%%): %s", pb.party + pb.box, pb.party, pb.box, #top,
+        X.text.fmt(d.palShare or cfg.palShare), topText(top))
+    end
+    return string.format("players in base=%d (levels %s) %s base level=%s average=%s percent=%s raw=%s min=%d ceiling=%s (%s)%s -> %s",
+      d.playersInBase or 0, table.concat(d.playerLevels or {}, ","), sample, X.text.fmt(d.baseLevel),
+      d.average and string.format("%.2f", d.average) or "n/a",
       X.text.fmt(d.percent), d.raw and string.format("%.2f", d.raw) or "n/a", cfg.minLevel, tostring(d.ceiling), tostring(d.ceilingFrom),
       d.clamped and (" clamped to " .. d.clamped) or "", tostring(d.level or d.reason))
   end

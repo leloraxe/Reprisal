@@ -239,6 +239,39 @@ T.test("P4 level rule: edge cases", function()
   T.eq((R.bossLevel({ players = { 0, "x", -3, 40 }, pals = { false }, baseLevel = 0, minLevel = 1, maxLevel = 65 })), 40, "unreadable levels are ignored")
 end)
 
+T.test("PB the sample: floor of the share, at least one Pal, strongest first", function()
+  local list = {}
+  for i = 1, 45 do list[i] = i end
+  local top = R.palSample(list, 33)
+  T.eq(#top, 14, "floor(45 * 33 / 100)"); T.eq(top[1], 45); T.eq(top[14], 32)
+  T.eq(#R.palSample(list, 100), 45); T.eq(#R.palSample(list, 1), 1, "0.45 rounds up to the minimum of 1")
+  T.eq(#R.palSample({ 70, 5, 5 }, 33), 1, "min 1 Pal"); T.eq(R.palSample({ 70, 5, 5 }, 33)[1], 70)
+  T.eq(#R.palSample({}, 33), 0, "no Pal, no sample")
+  T.eq(#R.palSample({ 40, "x", false, 0 }, 100), 1, "unreadable levels are left out")
+  T.eq(R.PALBOX_SLOTS, 960)
+end)
+
+T.test("PB level rule: palShare picks the third, without it the 10 strongest", function()
+  local pals = {}
+  for i = 1, 12 do pals[i] = 50 end
+  for i = 1, 33 do pals[#pals + 1] = 10 end
+  local lv, d = R.bossLevel({ players = { 40, 60 }, pals = pals, palShare = 33, baseLevel = 0, minLevel = 1, maxLevel = 99 })
+  T.eq(d.pals, 14); T.eq(#d.palTop, 14); T.eq(lv, 45)
+  local lv10, d10 = R.bossLevel({ players = { 40, 60 }, pals = pals, baseLevel = 0, minLevel = 1, maxLevel = 99 })
+  T.eq(d10.pals, 10, "no share: the base-worker rule"); T.eq(lv10, 50)
+end)
+
+T.test("PB config: palShare is a whole number from 1 to 100, default 33", function()
+  local c, notes = R.checkConfig({})
+  T.eq(c.palShare, 33); T.eq(#notes, 0)
+  T.eq(R.checkConfig({ palShare = 1 }).palShare, 1); T.eq(R.checkConfig({ palShare = 100 }).palShare, 100)
+  T.eq(R.checkConfig({ palShare = 50.9 }).palShare, 50, "rounded down to a whole number")
+  local low, n1 = R.checkConfig({ palShare = 0 }); T.eq(low.palShare, 33); T.contains(n1[1], "palShare must be a number from 1 to 100")
+  T.eq(R.checkConfig({ palShare = 101 }).palShare, 33); T.eq(R.checkConfig({ palShare = "33" }).palShare, 33)
+  T.eq(R.checkConfig({ palShare = 0 / 0 }).palShare, 33)
+  T.eq(cfgRaw.palShare, 33, "the shipped config line")
+end)
+
 T.test("P4 ceiling: the game's cap, the config value, the fallback", function()
   local cfg = { maxLevel = 0, fallbackMaxLevel = 65 }
   local c, from = R.ceiling(cfg, 70); T.eq(c, 70); T.contains(from, "game cap")

@@ -236,7 +236,7 @@ T.test("shape: pure files hold no loader global, every src file is loaded", func
   end
   local m = code["Scripts/main.lua"]
   for _, name in ipairs({ "text", "rules", "game", "state", "world", "boss", "hooks", "menu", "dev" }) do T.contains(m, '"' .. name .. '"', name .. " is loaded") end
-  T.eq(count(read("config.lua"), "\n  [%w]+ = "), 26, "config keys")
+  T.eq(count(read("config.lua"), "\n  [%w]+ = "), 27, "config keys")
 end)
 
 
