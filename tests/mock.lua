@@ -206,6 +206,27 @@ end
 --       flags (hook path -> function flags), noItemTable, noMonsterTable,
 --       alphaIds (list of BOSS_ ids that exist in the monster table; none by default: a raid of Pals is then only counted),
 --       noKinds (group -> true: the rows of that group list no member), rowKinds (row name -> kinds, replaces the fixture's)
+-- Pal slots from a list of levels (a number = a readable Pal, false = an empty slot, "bad" = a slot whose parameter cannot be read).
+function M.palSlots(list)
+  local slots = {}
+  for _, lv in ipairs(list or {}) do
+    local handle
+    if lv == false then
+      handle = nil
+    elseif lv == "bad" then
+      handle = newObject("PalIndividualCharacterHandle", { TryGetIndividualParameter = function() return invalidObject() end })
+    else
+      local param = newObject("PalIndividualCharacterParameter", { GetLevel = function() return lv end })
+      handle = newObject("PalIndividualCharacterHandle", { TryGetIndividualParameter = function() return param end })
+    end
+    slots[#slots + 1] = newObject("PalIndividualCharacterSlot", { Handle = handle })
+  end
+  return slots
+end
+local function slotArray(list)
+  return tarray(M.palSlots(list), function() return newObject("PalIndividualCharacterSlot", {}) end)
+end
+
 function M.newWorld(opts)
   opts = opts or {}
   local w = { byClass = {}, paths = {}, hooks = {}, functions = {}, incidents = {}, bases = {}, players = {}, managerCalls = {}, grants = {}, lifespans = {} }
@@ -296,19 +317,7 @@ function M.newWorld(opts)
     local i = #w.bases + 1
     local g = { A = o.guid or (100 + i), B = 2, C = 3, D = 4 }
     local pos = o.pos or { x = 0.0, y = 0.0, z = 0.0 }
-    local slots = {}
-    for _, lv in ipairs(o.workers or {}) do
-      local handle
-      if lv == false then
-        handle = nil
-      elseif lv == "bad" then
-        handle = newObject("PalIndividualCharacterHandle", { TryGetIndividualParameter = function() return invalidObject() end })
-      else
-        local param = newObject("PalIndividualCharacterParameter", { GetLevel = function() return lv end })
-        handle = newObject("PalIndividualCharacterHandle", { TryGetIndividualParameter = function() return param end })
-      end
-      slots[#slots + 1] = newObject("PalIndividualCharacterSlot", { Handle = handle })
-    end
+    local slots = M.palSlots(o.workers)
     local container = newObject("PalIndividualCharacterContainer", { SlotArray = tarray(slots, function() return newObject("PalIndividualCharacterSlot", {}) end) })
     local director = newObject("PalBaseCampWorkerDirector", { CharacterContainer = (not o.noContainer) and container or nil })
     local props = {
@@ -348,6 +357,51 @@ function M.newWorld(opts)
     })
     local st = newObject("PalPlayerState", { InventoryData = inv, PlayerUId = { A = 9, B = 9, C = 9, D = 9 },
       PlayerNamePrivate = o.name or "SecretPlayerName", AccountName = "SecretAccount", CachedPlayerLocation = o.pos and { X = o.pos.x, Y = o.pos.y, Z = o.pos.z } or nil })
+    -- Pals of the player (supposed paths, class map only). box = levels of PalStorage.TargetContainer.SlotArray (see M.palSlots);
+    -- cached = true (the non-empty slots of box) or a list of levels: PalStorage.CachedNonEmptySlots_InServer; dim = levels in the
+    -- Dimensional Pal Storage (PalStorage.PalDimensionStorage: it must never be read); party = levels in OtomoData.CharacterContainer;
+    -- partyById = levels of a party container found by OtomoData.OtomoCharacterContainerId in the container manager's map.
+    -- boxFail = "storage" | "target" | "array" removes a step of the Palbox; partyFail = "data" | "id" | "manager" | "missing" a step of the party.
+    if o.box or o.cached or o.dim then
+      local ps = { }
+      if o.boxFail ~= "target" then
+        ps.TargetContainer = newObject("PalIndividualCharacterContainer", { SlotArray = (o.boxFail ~= "array") and slotArray(o.box or {}) or nil })
+      end
+      if o.cached then
+        local list = o.cached
+        if list == true then
+          list = {}
+          for _, lv in ipairs(o.box or {}) do if lv ~= false then list[#list + 1] = lv end end
+        end
+        ps.CachedNonEmptySlots_InServer = tarray(M.palSlots(list), function() return newObject("PalIndividualCharacterSlot", {}) end)
+      end
+      if o.dim then
+        ps.PalDimensionStorage = newObject("PalPlayerDataPalDimensionStorage", { SlotArray = slotArray(o.dim), CachedNonEmptySlots_InServer = slotArray(o.dim) })
+      end
+      if o.boxFail ~= "storage" then rawget(st, "_p").PalStorage = newObject("PalPlayerDataPalStorage", ps) end
+    end
+    if o.party or o.partyById then
+      local od = {}
+      if o.partyFail ~= "data" then
+        if o.party then
+          od.CharacterContainer = newObject("PalIndividualCharacterContainer", { SlotArray = slotArray(o.party) })
+        else
+          local id = { A = 40 + #w.players, B = 5, C = 6, D = 7 }
+          if o.partyFail ~= "id" then od.OtomoCharacterContainerId = { ID = id } end
+          if o.partyFail ~= "manager" then
+            if not w.containerManager then
+              w.containerManager = newObject("PalCharacterContainerManager", { ContainerMap_InServer = tmap({}) })
+              w.add("PalCharacterContainerManager", w.containerManager)
+            end
+            if o.partyFail ~= "missing" then
+              local map = rawget(w.containerManager, "_p").ContainerMap_InServer
+              map._pairs[#map._pairs + 1] = { { ID = id }, newObject("PalIndividualCharacterContainer", { SlotArray = slotArray(o.partyById) }) }
+            end
+          end
+        end
+        rawget(st, "_p").OtomoData = newObject("PalPlayerOtomoData", od)
+      end
+    end
     -- clan and record (supposed paths, class map only)
     if o.guild ~= false then
       local gp = { ID = (o.guildFail ~= "id") and { A = o.guild or 700, B = 7, C = 7, D = 7 } or nil }

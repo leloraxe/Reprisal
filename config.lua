@@ -53,7 +53,7 @@ return {
     GYM_SnowTigerBeastman = { "BOSS_BATTLE_NAME_VikingBoss" },      -- Bjorn: game text, not seen in a flag yet
   },
 
-  -- Boss level: average of the players in the base and of the 10 strongest worker Pals of the base,
+  -- Boss level: average of the players in the base and of the strongest share (palShare, below) of the Pals of those players,
   -- plus the base level as a percentage (level 22 = +22%), rounded, then clamped to these two numbers.
   -- minLevel 20 is Claude's PROPOSAL, not confirmed by PK.
   minLevel = 20,
@@ -61,6 +61,13 @@ return {
   -- cap reads 80 on a server). 0 = the game's own cap, read at run time from PalGameSetting.CharacterMaxLevel.
   -- Seen: a boss up to level 57 as a raider (Saya, real server, 2026-11-28); a boss of level 58 to 100 is a first test.
   maxLevel = 100,
+  -- THE PALS THE BOSS LEVEL COUNTS (PK, 2026-12-05: "the 10 wasnt doing any better ... most players lag at 30+ pals on base ... take 1/3
+  -- of all the palbox of the player rather than a fixed 10"). For each player in the base, his Palbox and his party are read (not the
+  -- Dimensional Pal Storage, and not the base's worker Pals), pooled across those players, and the strongest palShare percent are
+  -- averaged in with the players' own levels: floor(count * palShare / 100), at least 1 Pal. A whole number from 1 to 100; 33 is
+  -- "a third". At most 960 slots are read per player. When no Pal of any player can be read, the 10 strongest worker Pals of the
+  -- base are used instead (the old rule) and the log says so.
+  palShare = 33,
   -- Used only when maxLevel is 0 and the game's cap cannot be read.
   fallbackMaxLevel = 65,
 

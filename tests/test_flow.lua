@@ -203,6 +203,8 @@ T.test("P3 a mod started mid-raid never puts the boss early", function()
 end)
 
 -- ================================================================ P4 boss level
+-- The players of these P4 tests (and of the world() helper) have no Palbox and no party: no Pal of any player can be read, so the level
+-- takes the fallback, the 10 strongest base workers. The new rule (the Palbox and party of the players) has the PB tests below.
 
 local function levelOf(inc, h) return tonumber(h.members(inc)[1]:match("/(%d+)/")) end
 
@@ -213,7 +215,7 @@ T.test("P4 the level: players in the base and the 10 strongest Pals, plus the ba
   local inc = raid(w)
   play3(h, inc)
   T.eq(levelOf(inc, h), 52)
-  T.contains(h.logText(), "players in base=1 (levels 43) pals read=10 top10=10")
+  T.contains(h.logText(), "players in base=1 (levels 43) palbox read=0 (party 0, box 0) workers read=10 top=10 (the 10 strongest base workers)")
 end)
 
 T.test("P4 only the 10 strongest Pals count", function()
@@ -256,6 +258,173 @@ T.test("P4 empty and broken worker slots are skipped, no slot past the end is re
   T.eq(levelOf(inc, h), 50)
   T.eq(rawget(base.slots, "grew"), 0, "the slot array was never grown")
   T.contains(h.logText(), "1 worker slot(s) could not be read")
+end)
+
+-- ================================================================ PB boss level from the players' Palbox and party
+
+local function origin() return { x = 0.0, y = 0.0, z = 0.0 } end
+local function rep(level, n) local t = {}; for i = 1, n do t[i] = level end; return t end
+local function cat(...) local t = {}; for _, l in ipairs({ ... }) do for _, v in ipairs(l) do t[#t + 1] = v end end; return t end
+-- a world with one base at the origin (workers as given), and a raid on it played to the boss wave; returns the level and the log
+local function pbRun(w, extra)
+  local h = M.boot({ world = w, config = extra and cfgSource(extra) or nil })
+  local inc = raid(w)
+  play3(h, inc)
+  return levelOf(inc, h), h
+end
+local function pbBase(level, workers) local w = M.newWorld(); w.addBase({ level = level or 0, pos = origin(), workers = workers }); return w end
+
+T.test("PB the third is taken from the pooled Palbox and party of the players in the base", function()
+  local w = pbBase(0, rep(90, 10))                                   -- base workers: no longer counted
+  w.addPlayer({ level = 40, pos = origin(), box = rep(50, 10), party = rep(50, 2) })
+  w.addPlayer({ level = 60, pos = origin(), box = rep(10, 28), partyById = rep(10, 5) })
+  w.addPlayer({ level = 99, pos = { x = 200000.0, y = 0.0, z = 0.0 }, box = rep(99, 50) })   -- far away: not in the base
+  local lv, h = pbRun(w)
+  -- 12 Pals at 50 and 33 at 10: 45 Pals, 33% = 14 (floor of 14.85): twelve 50s and two 10s; with the players 40 and 60
+  T.eq(lv, math.floor((40 + 60 + 12 * 50 + 2 * 10) / 16 + 0.5), "45 Pals, the strongest 14")
+  T.eq(lv, 45)
+  T.contains(h.logText(), "players in base=2 (levels 40,60) palbox read=45 (party 7, box 38) top=14 (33%): 50,50,50,50,50,50,50,50,50,50,...")
+  T.notContains(h.logText(), "workers read")
+  T.contains(h.logText(), "palShare=33")
+end)
+
+T.test("PB min 1 Pal: a small Palbox still counts its strongest", function()
+  local w = pbBase(0, rep(90, 10))
+  w.addPlayer({ level = 30, pos = origin(), box = { 70, 5, 5 } })    -- 3 Pals, 33% = 0.99
+  local lv, h = pbRun(w)
+  T.eq(lv, 50, "(30 + 70) / 2")
+  T.contains(h.logText(), "top=1 (33%): 70 ")
+end)
+
+T.test("PB the share is the config: palShare 100 counts every Pal read", function()
+  local w = pbBase(0)
+  w.addPlayer({ level = 40, pos = origin(), box = { 60, 60, 20 } })
+  local lv = pbRun(w, "cfg.palShare = 100")
+  T.eq(lv, math.floor((40 + 60 + 60 + 20) / 4 + 0.5))
+  local w2 = pbBase(0)
+  w2.addPlayer({ level = 40, pos = origin(), box = { 60, 60, 20 } })
+  T.eq((pbRun(w2, "cfg.palShare = 50")), 50, "50% of 3 Pals is 1: (40 + 60) / 2")
+end)
+
+T.test("PB 960 slots are read per player, the party first", function()
+  local w = pbBase(0)
+  w.addPlayer({ level = 30, pos = origin(), box = cat(rep(30, 958), rep(99, 40)), party = rep(30, 2) })
+  local lv, h = pbRun(w, "cfg.palShare = 100")
+  T.eq(lv, 30, "the slots past 960 (level 99) are never read")
+  T.contains(h.logText(), "palbox read=960 (party 2, box 958)")
+  T.contains(h.logText(), "hold more than 960 slots")
+end)
+
+T.test("PB the Dimensional Pal Storage is not read", function()
+  local w = pbBase(0)
+  w.addPlayer({ level = 40, pos = origin(), box = { 40, 40 }, dim = rep(99, 20) })
+  M.watch({ "PalDimensionStorage" })
+  local lv = pbRun(w, "cfg.palShare = 100")
+  T.eq(#M.watchHits, 0, "the storage object is never touched")
+  M.unwatch()
+  T.eq(lv, 40)
+end)
+
+T.test("PB cached slots are preferred to the SlotArray", function()
+  local w = pbBase(0)
+  w.addPlayer({ level = 50, pos = origin(), box = { 30, 30 }, cached = { 70, 70 } })
+  T.eq((pbRun(w, "cfg.palShare = 100")), 63, "(50 + 70 + 70) / 3: the cached slots")
+end)
+
+T.test("PB the Palbox falls back to the SlotArray when the cached slots are missing or empty", function()
+  local w = pbBase(0)
+  w.addPlayer({ level = 50, pos = origin(), box = { 30, 30 } })     -- no cached array at all
+  T.eq((pbRun(w, "cfg.palShare = 100")), 37, "(50 + 30 + 30) / 3")
+  local w2 = pbBase(0)
+  w2.addPlayer({ level = 50, pos = origin(), box = { 30, 30 }, cached = {} })   -- readable but empty
+  T.eq((pbRun(w2, "cfg.palShare = 100")), 37)
+end)
+
+T.test("PB the party is found by its container id, one container per player", function()
+  local w = pbBase(0)
+  w.addPlayer({ level = 40, pos = origin(), partyById = { 80, 80 } })
+  w.addPlayer({ level = 40, pos = origin(), partyById = { 40 } })
+  local lv, h = pbRun(w, "cfg.palShare = 100")
+  T.eq(lv, math.floor((40 + 40 + 80 + 80 + 40) / 5 + 0.5), "each player's own container")
+  T.contains(h.logText(), "palbox read=3 (party 3, box 0)")
+end)
+
+T.test("PB the failing steps are named, the Palbox still counts", function()
+  local cases = {
+    { { partyFail = "data" }, "palbox: party step 1 failed" },
+    { { partyFail = "id" }, "palbox: party step 2 failed" },
+    { { partyFail = "manager" }, "palbox: party step 3 failed: PalCharacterContainerManager is not found" },
+    { { partyFail = "missing" }, "palbox: party step 4 failed" },
+    { { boxFail = "storage" }, "palbox: box step 1 failed" },
+    { { boxFail = "array" }, "palbox: box step 2 failed" },
+    { { boxFail = "target" }, "palbox: box step 2 failed" },
+  }
+  for _, c in ipairs(cases) do
+    local w = pbBase(0, {})
+    local o = { level = 40, pos = origin(), box = { 60, 60 }, partyById = { 60 } }
+    for k, v in pairs(c[1]) do o[k] = v end
+    w.addPlayer(o)
+    local lv, h = pbRun(w, "cfg.palShare = 100")
+    T.contains(h.logText(), "level note: " .. c[2], c[2])
+    T.truthy(lv ~= nil and lv >= 40, "a level is still prepared")
+  end
+  -- the player's Palbox read alone still gives the level
+  local w = pbBase(0, {})
+  w.addPlayer({ level = 40, pos = origin(), box = { 60, 60 }, partyById = { 60 }, partyFail = "id" })
+  T.eq((pbRun(w, "cfg.palShare = 100")), 53, "the party is lost: (40 + 60 + 60) / 3 = 53.3")
+end)
+
+T.test("PB nothing readable for anyone: the base workers are the sample, one line", function()
+  local w = pbBase(22, rep(43, 10))
+  w.addPlayer({ level = 43, pos = origin() })                       -- no PalStorage, no OtomoData
+  w.addPlayer({ level = 43, pos = origin(), box = {}, party = {} }) -- readable and empty
+  local lv, h = pbRun(w)
+  T.eq(lv, 52, "the old rule: 43 + 22%")
+  T.eq(#h.linesWith("no Pal of any player's Palbox or party could be read"), 1, "said once")
+  T.contains(h.logText(), "palbox read=0 (party 0, box 0) workers read=10 top=10 (the 10 strongest base workers): 43,43,43,43,43,43,43,43,43,43")
+end)
+
+T.test("PB a base with no player in it uses the base workers", function()
+  local w = pbBase(0, rep(60, 12))
+  w.addPlayer({ level = 60, pos = { x = 200000.0, y = 0.0, z = 0.0 }, box = rep(20, 30) })
+  local lv, h = pbRun(w)
+  T.eq(lv, 60)
+  T.contains(h.logText(), "workers read=12 top=10")
+end)
+
+T.test("PB the level is still clamped to the minimum and the ceiling", function()
+  local w = pbBase(50)
+  w.addPlayer({ level = 90, pos = origin(), box = rep(95, 9) })
+  local lv, h = pbRun(w)
+  T.eq(lv, 100, "raw above 100"); T.contains(h.logText(), "clamped to max")
+  local w2 = pbBase(0)
+  w2.addPlayer({ level = 5, pos = origin(), box = rep(5, 9) })
+  local lv2, h2 = pbRun(w2)
+  T.eq(lv2, 20, "minLevel"); T.contains(h2.logText(), "clamped to min")
+  local w3 = pbBase(50)
+  w3.addPlayer({ level = 90, pos = origin(), box = rep(95, 9) })
+  T.eq((pbRun(w3, "cfg.maxLevel = 80")), 80, "the configured ceiling")
+end)
+
+T.test("PB dev verb level shows the Palbox sample", function()
+  local w = pbBase(22, rep(43, 10))
+  local base = w.bases[1]
+  w.addPlayer({ level = 43, pos = origin(), box = rep(43, 40), party = rep(43, 5) })
+  local obs = M.newObject("PalInvaderBaseCampObserver", { TargetBaseCampID = { A = base.gid.A, B = base.gid.B, C = base.gid.C, D = base.gid.D }, bIsInvading = false })
+  rawget(w.manager, "_p").Observers = M.tmap({ { base.gid, obs } })
+  local h = M.boot({ world = w, config = cfgSource("cfg.dev = true") })
+  local ok, text = h.send("level 1")
+  T.truthy(ok, text)
+  T.contains(text, "palbox read=45 (party 5, box 40) top=14 (33%): 43,43,43,43,43,43,43,43,43,43,...")
+  T.contains(text, "-> 52"); T.notContains(text, "SecretPlayerName")
+  local w2 = pbBase(22, rep(43, 10))
+  local b2 = w2.bases[1]
+  w2.addPlayer({ level = 43, pos = origin() })
+  local o2 = M.newObject("PalInvaderBaseCampObserver", { TargetBaseCampID = { A = b2.gid.A, B = b2.gid.B, C = b2.gid.C, D = b2.gid.D }, bIsInvading = false })
+  rawget(w2.manager, "_p").Observers = M.tmap({ { b2.gid, o2 } })
+  local h2 = M.boot({ world = w2, config = cfgSource("cfg.dev = true") })
+  ok, text = h2.send("level 1")
+  T.truthy(ok, text); T.contains(text, "workers read=10 top=10 (the 10 strongest base workers)"); T.contains(text, "no Pal of any player's Palbox or party could be read")
 end)
 
 T.test("P4 clamps: up to the minimum, down to the game's cap", function()
@@ -1051,7 +1220,7 @@ T.test("R3 the boss wave runs no FindAllOf: the level was prepared at the waves 
   T.eq(#calls, 0, "FindAllOf in the boss frame: " .. table.concat(calls, ","))
   T.eq(levelOf(inc, h), 52)
   T.contains(h.logText(), "(prepared at wave 2, outside the spawn frame)")
-  T.contains(h.logText(), "players in base=1 (levels 43) pals read=10 top10=10")
+  T.contains(h.logText(), "players in base=1 (levels 43) palbox read=0 (party 0, box 0) workers read=10 top=10 (the 10 strongest base workers)")
 end)
 
 T.test("R3 the prepared level is refreshed at each wave before the last", function()
@@ -1237,7 +1406,7 @@ T.test("R7 with no character giving a state, no level is taken from the list ord
   local inc = raid(w)
   play3(h, inc)
   T.eq(levelOf(inc, h), 50, "ten level-50 Pals, no player level")
-  T.contains(h.logText(), "players in base=1 (levels ) pals read=10")
+  T.contains(h.logText(), "players in base=1 (levels ) palbox read=0 (party 0, box 0) workers read=10")
 end)
 
 -- ================================================================ A1 the beaten-boss gate
@@ -2996,7 +3165,7 @@ T.test("F2 the level's players in the base: a stale character is not one of them
   local h = M.boot({ world = w })
   local inc = raid(w)
   play3(h, inc)
-  T.contains(h.logText(), "players in base=1 (levels 43) pals read=10")
+  T.contains(h.logText(), "players in base=1 (levels 43) palbox read=0 (party 0, box 0) workers read=10")
   T.notContains(h.logText(), "levels 43,99")
   T.notContains(h.logText(), "99,43")
   T.contains(h.members(inc)[1], "GYM_MoonQueen/52/no", "the level is the one of the live player alone")

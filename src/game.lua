@@ -690,6 +690,22 @@ return function(X)
 
   -- ---------------------------------------------------------------- roster and level cap (supposed paths)
 
+  -- One slot's Pal level: slot.Handle -> TryGetIndividualParameter() -> GetLevel() (a worker slot, a Palbox slot and a party slot are
+  -- the same PalIndividualCharacterSlot). Returns the level; or nil, "empty"; or nil, "failed", why (a step, named).
+  local function slotLevel(slot)
+    local handle = G.readObj(slot, "Handle")
+    if not handle then return nil, "empty" end
+    local okp, param = G.call(handle, "TryGetIndividualParameter")
+    local level
+    if okp and G.valid(param) then
+      local okl, v = G.call(param, "GetLevel")
+      if okl and type(v) == "number" then level = v end
+      if level == nil then pcall(function() level = param.SaveParameter.Level end) end
+    end
+    if type(level) == "number" then return level end
+    return nil, "failed", okp and "step 5: the Pal's parameter object has no readable level" or "step 5: Handle:TryGetIndividualParameter() failed"
+  end
+
   -- The worker Pals of a base: PalBaseCampModel.WorkerDirector -> PalBaseCampWorkerDirector.CharacterContainer ->
   -- SlotArray -> each slot's Handle:TryGetIndividualParameter() -> GetLevel(). Read in the class map and the modding
   -- kit headers, never run. Returns the levels and an info table { slots, read, empty, failed, why, path }; when a
@@ -712,27 +728,131 @@ return function(X)
         info.failed = info.failed + 1
         info.why = info.why or "step 4: a slot is not readable"
       else
-        local handle = G.readObj(slot, "Handle")
-        if not handle then
+        local level, kind, why = slotLevel(slot)
+        if level then
+          levels[#levels + 1] = level
+          info.read = info.read + 1
+        elseif kind == "empty" then
           info.empty = info.empty + 1
         else
-          local okp, param = G.call(handle, "TryGetIndividualParameter")
-          local level
-          if okp and G.valid(param) then
-            local okl, v = G.call(param, "GetLevel")
-            if okl and type(v) == "number" then level = v end
-            if level == nil then pcall(function() level = param.SaveParameter.Level end) end
-          end
-          if type(level) == "number" then
-            levels[#levels + 1] = level
-            info.read = info.read + 1
-          else
-            info.failed = info.failed + 1
-            info.why = info.why or (okp and "step 5: the Pal's parameter object has no readable level" or "step 5: Handle:TryGetIndividualParameter() failed")
-          end
+          info.failed = info.failed + 1
+          info.why = info.why or why
         end
       end
     end
+    return levels, info
+  end
+
+  -- ---------------------------------------------------------------- a player's Pals: Palbox and party (supposed paths)
+
+  -- A field that is an array: the array and its length, or nil.
+  local function arrayOf(obj, field)
+    local okA, arr = pcall(function() return obj[field] end)
+    if not okA or arr == nil or G.missing(arr) then return nil end
+    local okN, n = pcall(function() return #arr end)
+    if okN and type(n) == "number" then return arr, n end
+    return nil
+  end
+
+  -- The container of a player's party. PalPlayerState.OtomoData is an Object the class map does not type; its likely class
+  -- PalPlayerOtomoData holds only OtomoCharacterContainerId (a PalContainerId: ID, a guid), so the container is looked up by that id
+  -- in PalCharacterContainerManager.ContainerMap_InServer. A field CharacterContainer on OtomoData itself (the holder's name for
+  -- it) is tried first. Never run. Returns the container, or nil + the failing step.
+  local function partyContainer(state)
+    local od = G.readObj(state, "OtomoData")
+    if not od then return nil, "party step 1 failed: PalPlayerState.OtomoData is not readable" end
+    local direct = G.readObj(od, "CharacterContainer")
+    if direct then return direct end
+    local okId, id = G.read(od, "OtomoCharacterContainerId")
+    local guid
+    if okId and id ~= nil and not G.missing(id) then
+      local okg, inner = pcall(function() return id.ID end)
+      guid = okg and G.guidOf(inner) or nil
+    end
+    if not guid then return nil, "party step 2 failed: OtomoData has no CharacterContainer and no readable OtomoCharacterContainerId" end
+    local mgr = G.live("PalCharacterContainerManager")[1]
+    if not mgr then return nil, "party step 3 failed: PalCharacterContainerManager is not found" end
+    local okM, map = G.read(mgr, "ContainerMap_InServer")
+    if not okM or map == nil or G.missing(map) then return nil, "party step 3 failed: ContainerMap_InServer is not readable" end
+    local want, found = G.guidKey(guid), nil
+    pcall(function()
+      map:ForEach(function(k, v)
+        if found then return end
+        local okk, kg = pcall(function() return G.guidOf(k:get().ID) end)
+        if okk and kg and G.guidKey(kg) == want then
+          local okv, o = pcall(function() return v:get() end)
+          if okv and G.valid(o) then found = o end
+        end
+      end)
+    end)
+    if not found then return nil, "party step 4 failed: the party container is not in ContainerMap_InServer" end
+    return found
+  end
+
+  -- Reads up to `room` slots of `arr` (length n) into levels; counts them in info[bucket]. Returns the slots looked at.
+  local function readPalSlots(arr, n, room, levels, info, bucket)
+    local take = math.max(0, math.min(n, room))
+    if n > take then info.capped = true end
+    for i = 1, take do
+      local slot
+      if not pcall(function() slot = arr[i] end) or not G.valid(slot) then
+        info.failed = info.failed + 1
+        info.why = info.why or "step 4: a slot is not readable"
+      else
+        local level, kind, why = slotLevel(slot)
+        if level then
+          levels[#levels + 1] = level
+          info[bucket] = info[bucket] + 1
+        elseif kind == "empty" then
+          info.empty = info.empty + 1
+        else
+          info.failed = info.failed + 1
+          info.why = info.why or why
+        end
+      end
+    end
+    info.slots = info.slots + take
+    return take
+  end
+
+  -- The levels of one player's Pals, from his PalPlayerState: the party first, then the Palbox, at most R.PALBOX_SLOTS slots in all.
+  -- The Palbox is PalPlayerState.PalStorage (PalPlayerDataPalStorage): CachedNonEmptySlots_InServer (an array of slots) when it is
+  -- readable and not empty, else TargetContainer.SlotArray. Its PalDimensionStorage is never read (the Dimensional Pal Storage does
+  -- not count). Every slot is read the way G.roster reads a worker slot. Returns the levels and info { party, box, slots, empty,
+  -- failed, capped, source, why, steps }; `steps` holds one text per failing step. Never run.
+  function G.playerPals(state)
+    local levels = {}
+    local info = { party = 0, box = 0, slots = 0, empty = 0, failed = 0, steps = {} }
+    local function step(text) info.steps[#info.steps + 1] = text end
+    if state == nil then step("the player has no PalPlayerState"); return levels, info end
+    local room = R.PALBOX_SLOTS
+    local pc, pwhy = partyContainer(state)
+    if pc then
+      local arr, n = arrayOf(pc, "SlotArray")
+      if arr then room = room - readPalSlots(arr, n, room, levels, info, "party")
+      else step("party step 5 failed: the party container's SlotArray has no readable length") end
+    else
+      step(pwhy)
+    end
+    local ps = G.readObj(state, "PalStorage")
+    if not ps then
+      step("box step 1 failed: PalPlayerState.PalStorage is not readable")
+    else
+      local arr, n = arrayOf(ps, "CachedNonEmptySlots_InServer")
+      info.source = "CachedNonEmptySlots_InServer"
+      if not arr or n == 0 then
+        local tc = G.readObj(ps, "TargetContainer")
+        local sarr, sn
+        if tc then sarr, sn = arrayOf(tc, "SlotArray") end
+        if sarr then
+          arr, n, info.source = sarr, sn, "TargetContainer.SlotArray"
+        elseif not arr then
+          step("box step 2 failed: neither CachedNonEmptySlots_InServer nor TargetContainer.SlotArray is readable")
+        end
+      end
+      if arr then readPalSlots(arr, n, room, levels, info, "box") end
+    end
+    if info.failed > 0 then step(info.failed .. " slot(s) could not be read (" .. tostring(info.why) .. ")") end
     return levels, info
   end
 
