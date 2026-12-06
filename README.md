@@ -8,7 +8,7 @@ Raids on your bases can now bring a boss:
 - **Human raids bring a tower boss**: Zoe, Lily, Axel, Marcus, Victor, Saya or Bjorn, with their own clan's men.
 - **Raids of Pals bring an alpha**, one of the alphas found on the map. It drops what it drops on the map, plus a bonus.
 - **The boss is scaled to you.** Its level follows the players in the base, their strongest Pals and the base level,
-  and its wave is raised to match.
+  kept between `minLevel` and `maxLevel` (100 by default, above the game's own cap of 80), and its wave is raised to match.
 - **Only bosses your guild has beaten.** A tower boss comes only if an online guild member has beaten its tower; an
   alpha only if one has defeated it on the map, and only once your boss level reaches its map level.
 - **Loot straight into your inventory** when the boss dies: gold, Dog Coins, Training Manuals, spheres, Pal Souls, and

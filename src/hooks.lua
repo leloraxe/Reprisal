@@ -300,7 +300,11 @@ return function(X)
     if not id or id:lower() ~= tostring(rec.bossId):lower() then return end
     rec.lootGiven = true
     X.log("the " .. (rec.alphaPick and "alpha" or "boss") .. " died (level " .. tostring(rec.bossLevel) .. ")")
-    tracker:drop(key)   -- the raid is over for this mod: the same key can never carry its count into another raid
+    -- the raid is over for this mod once no wave of it is left: then the same key can never carry its count into another
+    -- raid. A wave still to come (wave 5 of a 5-wave raid whose alpha came at wave 4) keeps the record, so it is not taken for
+    -- a new raid that counts and rolls again (review of 2026-12-05); lootGiven blocks a second loot.
+    local last = B.liveTotal(rec)
+    if not last or rec.wave >= last then tracker:drop(key) end
     if not G.later(B.DEFER_MS, function() B.grantLoot(rec) end) then X.log("loot NOT granted: the game-thread timer could not be set") end
   end
 

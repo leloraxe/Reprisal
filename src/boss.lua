@@ -763,6 +763,9 @@ return function(X)
     if e.dismissed or e.priced or not e.baseKey then return end
     local raid = raids[e.baseKey]
     if raid and X.now() - raid.at > B.NEGO_TTL then raid = nil end
+    -- the game sends a negotiator BEFORE his raid: a raid already known for the base when he came is an earlier raid's, never
+    -- his (review of 2026-12-05: the next raid's negotiator was sent away or charged the boss price from the last raid)
+    if raid and e.at and raid.at < e.at then raid = nil end
     if R.negotiatorLeaves(cfg.negotiator, raid and raid.kind) then return B.dismissNegotiator(e, raid and raid.kind) end
     if raid and raid.hit and e.ready then return B.raisePrice(e) end
   end
