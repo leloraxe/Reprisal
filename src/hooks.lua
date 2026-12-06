@@ -186,8 +186,6 @@ return function(X)
     local group, why = G.rowGroup(row)
     if not group then once("nogroup-" .. key, "wave ignored: " .. tostring(why)); return end
     local faction, notHuman = R.parseGroup(group)
-    -- the raid's kind is known from here on: the negotiator of its base is settled by it (config.negotiator), from a queued task
-    if faction or notHuman == "monster" then B.raidKnown(key, faction and "humans" or "pals", group) end
     -- A raid of Pals (config.alphas, at least one alpha kept): it rolls like a human raid, for an alpha instead of a tower boss.
     -- Without alphas it is only counted, as before.
     local alphaRaid = false
@@ -240,7 +238,7 @@ return function(X)
       (rec.wave == 1 and rec.fromInit) and ", prepared at the raid's start" or ""))
     -- an alpha raid decides by its own wave at the latest: a roll after it could say boss with no wave left to place it
     if not rec.decided and (not rec.bossWave or rec.wave <= rec.bossWave) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
-    if rec.decided == "hit" then B.afterHit(key, rec) end   -- the price and the waves of a boss raid (plain values, work queued)
+    if rec.decided == "hit" then B.afterHit(key, rec) end   -- the waves of a boss raid (plain values, work queued)
     B.waveGiveUp(rec)
     at = rec.bossWave or total
     isLast = at ~= nil and rec.wave == at

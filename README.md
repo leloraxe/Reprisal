@@ -28,8 +28,8 @@ Raids on your bases can now bring a boss:
 ## Also in the mod
 
 - Dead raiders' bodies disappear a few seconds after death (`bodySeconds`, 5 by default; 0 keeps them). Loot bags stay.
-- The negotiator's price to call off a boss raid is raised (`bossCancelPercent`, 300% by default, up to 1000%).
-- A negotiator option (`negotiator`: `"pals off"`, `"on"`, `"off"`). Still being tested.
+- The negotiator's price to call off a boss raid is raised (`bossCancelPercent`, 300% by default, up to 1000%). The game sends him before his raid, so the boss roll of that raid is made when he stands: a hit raises his price, and the raid then uses that roll. Still being tested.
+- A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old `"pals off"` is read as `"on"`. Still being tested.
 - In a world a player hosts, six values can be set per world in the game's World Settings screen, as rows named
   "Reprisal: ..." under "Enable Raid Events". A dedicated server reads `config.lua`.
 

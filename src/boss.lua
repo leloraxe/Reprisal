@@ -269,23 +269,31 @@ return function(X)
     end
     if why then X.log("raid eligible: " .. why) end
     local step = B.count(rec)
-    local chance = R.chanceAt(cfg, step)
-    local hit, draw
-    if chance >= 1 then hit = true elseif chance <= 0 then hit = false else draw = X.rng(); hit = draw < chance end
+    -- the roll made when this raid's negotiator stood, if it has one (B.preRoll): its hit stands in for the draw
+    local pre = B.takePreRoll(rec)
+    local chance, hit, draw
+    if pre then
+      step, chance, hit, draw = pre.step, pre.chance, pre.hit, pre.draw
+    else
+      chance = R.chanceAt(cfg, step)
+      if chance >= 1 then hit = true elseif chance <= 0 then hit = false else draw = X.rng(); hit = draw < chance end
+    end
     local pct = X.chance.percent(step)
     -- the number drawn, so a log can show the dice: a boss needs a draw BELOW the chance
     local drew = draw and string.format(" | drew %.3f, a boss needs less than %.3f", draw, chance) or " | no draw, the chance decides alone"
+    local says = pre and "the roll made when the negotiator came says " or "the roll says "
     if hit then
       rec.decided = "hit"
       rec.bossRaid = true
       -- B.settle puts the clan back to the first step when the boss is placed
-      X.log(string.format("boss chance: step %d, %s: the roll says boss, it comes at %s%s", step, pct,
+      X.log(string.format("boss chance: step %d, %s: %sboss, it comes at %s%s", step, pct, says,
         alpha and ("wave " .. tostring(rec.bossWave or rec.total or "?")) or "the last wave", drew))
       if alpha then B.chooseAlpha(rec, eligible) elseif random then B.chooseBoss(rec, eligible) end
     else
       rec.decided = "miss"
       local now = rec.raisedTo
-      X.log(string.format("boss chance: step %d, %s: no boss this time, the clan's chance rises to %s (step %d)%s", step, pct, X.chance.percent(now), now, drew))
+      X.log(string.format("boss chance: step %d, %s: %s, the clan's chance rises to %s (step %d)%s", step, pct,
+        pre and (says .. "no boss") or "no boss this time", X.chance.percent(now), now, drew))
     end
     return rec.decided
   end
@@ -362,6 +370,7 @@ return function(X)
       else
         X.log("level not prepared at " .. when .. ": " .. tostring(d.reason) .. " (tried again at the next wave)")
       end
+      B.claimPreRoll(rec)
       local need = {}
       if cfg.requireBeaten and not rec.decided then
         for _, id in ipairs(ids) do if rec.gates[id] == nil then need[#need + 1] = id end end
@@ -672,14 +681,16 @@ return function(X)
   -- The negotiator is the visitor incident's own character (BP_PalIncidentInvaderVisitorNPC); his price is
   -- PalNegotiatorComponent.InvaderCancelCost, set by the component's own Setup() once every visitor has spawned
   -- (OnAllCharacterSpawned), so it is read and written only after that, from a queued poll that looks the visitor incident up
-  -- again by its key (no game object is kept). A raid's kind (humans or Pals) is known at its first wave seam, a boss roll hit
-  -- at the same seam or a little later; the negotiator may come before, after or between: both are kept as plain values by
-  -- base (visitors: by incident key; raids: by base key) and every change re-asks B.negoSettle for the negotiators of that base.
+  -- again by its key (no game object is kept). The game sends him BEFORE his raid, and nothing readable while he stands tells the
+  -- raid's kind or whether it will carry a boss (seen live 2026-12-05). So the boss roll of that raid is made HERE, when he
+  -- stands and his price is set: the pre-roll (a plain value per base, preRolls[base key]). A hit raises his price; the raid that
+  -- follows uses the pre-roll instead of a new draw (B.claimPreRoll at its start, B.takePreRoll when it decides). "off": he is
+  -- sent away as soon as he stands.
   B.NEGO_POLL_MS = 2000
   B.NEGO_TRIES = 45
   B.NEGO_DESTROY_MS = 1000
-  B.NEGO_TTL = 1800   -- seconds a raid's kind and hit are remembered for a negotiator that comes late
-  local visitors, raids, seenRaids = {}, {}, {}   -- plain tables: visitors[incident key], raids[base key], seenRaids[incident key]
+  B.NEGO_TTL = 1800   -- seconds a pre-roll waits for its raid
+  local visitors, preRolls = {}, {}   -- plain tables: visitors[incident key], preRolls[base key]
 
   local function capped(t, max)
     local n, oldestKey, oldest = 0, nil, nil
@@ -706,7 +717,7 @@ return function(X)
       local t = X.now()
       G.later(B.DEFER_MS, function() B.visitorDiag(key, seam, t) end)
     end
-    if (cfg.negotiator ~= "on" or cfg.bossCancelPercent > 100) and not e.watching then
+    if not e.watching then
       e.watching = true
       G.later(B.NEGO_POLL_MS, function() B.watchVisitor(key) end)
     end
@@ -723,7 +734,8 @@ return function(X)
       base and tostring(base.index) or "?", X.text.fmt(G.readNum(inc, "InvaderType")), table.concat(ids, ","), G.readStr(inc, "ChosenInvaderDataRowName")))
   end
 
-  -- Queued poll: wait for the negotiator to stand (his pawn and component), read his price once the game has set it, then settle.
+  -- Queued poll: wait for the negotiator to stand (his pawn and component). "off": send him away. "on": wait for his price to be
+  -- set, then make the pre-roll of his raid (once).
   function B.watchVisitor(key)
     local e = visitors[key]
     if not e or e.done then return end
@@ -737,47 +749,30 @@ return function(X)
       G.later(B.NEGO_POLL_MS, function() B.watchVisitor(key) end)
     end
     local inc = G.incidentByKey(key)
-    if not inc then e.done, e.gone = true, true; return end
+    if not inc then e.done = true; return end
     local nz, why = G.negotiatorOf(inc)
     if not nz then return again(why) end
+    local base = G.targetBase(inc, G.bases())
+    e.baseKey, e.baseIndex = base and base.gid and G.guidKey(base.gid) or nil, base and base.index or nil
     if not e.found then
       e.found = true
-      local base = G.targetBase(inc, G.bases())
-      e.baseKey, e.baseIndex = base and base.gid and G.guidKey(base.gid) or nil, base and base.index or nil
       if cfg.dev then
         X.log(string.format("dev: negotiator found at base %s after %d poll(s): InvaderCancelCost=%s DestroyBeforeInvadeSeconds=%s FadeOutDestroyDelaySeconds=%s",
           baseText(e), e.tries, X.text.fmt(G.readNum(nz.comp, "InvaderCancelCost")), X.text.fmt(G.readNum(nz.comp, "DestroyBeforeInvadeSeconds")),
           X.text.fmt(G.readNum(nz.comp, "FadeOutDestroyDelaySeconds"))))
       end
     end
+    if R.negotiatorLeaves(cfg.negotiator) then e.done = true; return B.dismissNegotiator(e, inc, nz) end
     local cost = G.readNum(nz.comp, "InvaderCancelCost")
-    if cost and cost > 0 then e.ready = true end
-    B.negoSettle(e)
-    if e.dismissed or e.priced then e.done = true; return end
-    if not e.ready then return again("his price is not set yet") end
-    e.done = true   -- ready: the raid's own events (B.raidKnown, B.raidHit) settle him from here, no more polling
+    if not (cost and cost > 0) then return again("his price is not set yet") end
+    e.done = true
+    B.preRoll(e, base, nz)
   end
 
-  -- What a negotiator of a base should get now, from the raid known for that base. Queued context only.
-  function B.negoSettle(e)
-    if e.dismissed or e.priced or not e.baseKey then return end
-    local raid = raids[e.baseKey]
-    if raid and X.now() - raid.at > B.NEGO_TTL then raid = nil end
-    -- the game sends a negotiator BEFORE his raid: a raid already known for the base when he came is an earlier raid's, never
-    -- his (review of 2026-12-05: the next raid's negotiator was sent away or charged the boss price from the last raid)
-    if raid and e.at and raid.at < e.at then raid = nil end
-    if R.negotiatorLeaves(cfg.negotiator, raid and raid.kind) then return B.dismissNegotiator(e, raid and raid.kind) end
-    if raid and raid.hit and e.ready then return B.raisePrice(e) end
-  end
-
-  function B.dismissNegotiator(e, kind)
-    e.dismissed = true
-    local inc = G.incidentByKey(e.key)
-    local nz = inc and G.negotiatorOf(inc)
-    if not inc or not nz then X.log(string.format("negotiator at base %s: already gone, nothing to do", baseText(e))); return end
+  function B.dismissNegotiator(e, inc, nz)
     local okF, errF = G.finishIncident(inc)
     local actor = nz.actor
-    local who = string.format("negotiator at base %s sent away (negotiator = \"%s\"%s)", baseText(e), cfg.negotiator, kind == "pals" and ", a raid of Pals" or "")
+    local who = string.format("negotiator at base %s sent away (negotiator = \"%s\")", baseText(e), cfg.negotiator)
     G.later(B.NEGO_DESTROY_MS, function()
       local body
       if not G.valid(actor) then body = "his body is already gone"
@@ -789,86 +784,66 @@ return function(X)
     end)
   end
 
-  -- The boss raid's price: the game's own, multiplied once (floor(old * percent / 100)), read back.
-  function B.raisePrice(e)
-    e.priced = true
-    local pct = cfg.bossCancelPercent
-    local inc = G.incidentByKey(e.key)
-    local nz = inc and G.negotiatorOf(inc)
-    if not nz then X.log(string.format("cancel price of the boss raid at base %s not raised: the negotiator is gone", baseText(e))); return end
-    local old = math.tointeger(G.readNum(nz.comp, "InvaderCancelCost"))
-    if not old then X.log(string.format("cancel price of the boss raid at base %s not raised: InvaderCancelCost is not readable", baseText(e))); return end
-    if pct <= 100 then
-      X.log(string.format("cancel price of the boss raid at base %s: %d left as it is (100%%)", baseText(e), old))
-      return
+  -- The boss roll of the raid that follows this negotiator, made now (queued context): the clan of the base as the raid's own
+  -- preparation reads it (the unknown-clan counter when it cannot be read, as B.count), the chance of the clan's current step,
+  -- the same draw rule as B.decide. It counts nothing: the raid counts itself when it decides. A hit raises his price.
+  function B.preRoll(e, base, nz)
+    X.world.sync()   -- the world's own chance and price percent, as the raid's preparation does (once per world, a no-op after)
+    if not e.baseKey then X.log("boss raid not foreseen: the negotiator's base could not be found"); return end
+    local clan
+    local g, gwhy = G.baseGroup(base.model)
+    if g then clan = R.clanKey(copyGid(g)) end
+    if not clan then
+      clan = R.UNKNOWN_CLAN
+      X.log("the negotiator's clan cannot be read (" .. tostring(gwhy or "the guild id is not four numbers") .. "): the shared \"unknown clan\" counter is used")
     end
+    local step = X.chance.step(clan)
+    local chance = R.chanceAt(cfg, step)
+    local hit, draw
+    if chance >= 1 then hit = true elseif chance <= 0 then hit = false else draw = X.rng(); hit = draw < chance end
+    local pre = { at = X.now(), hit = hit, draw = draw, chance = chance, step = step, clan = clan, used = false }
+    preRolls[e.baseKey] = pre
+    capped(preRolls, 32)
+    local drew = draw and string.format("drew %.3f, a boss needs less than %.3f", draw, chance) or string.format("no draw, the chance (%s) decides alone", X.chance.percent(step))
+    if hit then
+      X.log(string.format("boss raid foreseen at base %s: %s; %s", baseText(e), drew, B.raisePrice(nz)))
+    else
+      X.log(string.format("no boss foreseen at base %s: %s", baseText(e), drew))
+    end
+  end
+
+  -- The boss raid's price: the game's own, multiplied once (floor(old * percent / 100)), read back. Returns the end of the log line.
+  function B.raisePrice(nz)
+    local pct = cfg.bossCancelPercent
+    local old = math.tointeger(G.readNum(nz.comp, "InvaderCancelCost"))
+    if not old then return "cancel price NOT raised: InvaderCancelCost is not readable" end
+    if pct <= 100 then return string.format("cancel price %d left as it is (100%%)", old) end
     local new = R.cancelPrice(old, pct)
     local ok, back, err = G.writeNumber(nz.comp, "InvaderCancelCost", new)
-    if ok and back == new then
-      X.log(string.format("cancel price of the boss raid at base %s: %d -> %d (%d%%)", baseText(e), old, new, pct))
-    else
-      X.log(string.format("cancel price of the boss raid at base %s NOT raised: wanted %d, the write %s and it reads %s", baseText(e), new,
-        ok and "went through" or ("failed (" .. tostring(err) .. ")"), X.text.fmt(back)))
+    if ok and back == new then return string.format("cancel price %d -> %d (%d%%)", old, new, pct) end
+    return string.format("cancel price NOT raised: wanted %d, the write %s and it reads %s", new,
+      ok and "went through" or ("failed (" .. tostring(err) .. ")"), X.text.fmt(back))
+  end
+
+  -- The raid's start (queued context, once per raid, once its base is known): the newest pre-roll of its base, made before the
+  -- raid's record started and not claimed by any raid yet, is this raid's. A pre-roll belongs to the first raid that starts after
+  -- it, whatever that raid is (a raid of Pals with no alpha never uses it): the next raid never inherits it.
+  function B.claimPreRoll(rec)
+    if rec.preClaimed or not (rec.pre and rec.pre.gid) then return end
+    rec.preClaimed = true
+    local p = preRolls[G.guidKey(rec.pre.gid)]
+    if p and not p.claimed and rec.startedAt and p.at <= rec.startedAt then
+      p.claimed = true
+      rec.preRoll = p
     end
   end
 
-  -- Hook frame: the raid's group is known (its first wave seam). Queued: the base, the kind, and the negotiators of that base.
-  function B.raidKnown(key, kind, group)
-    if seenRaids[key] then return end
-    seenRaids[key] = { at = X.now() }
-    capped(seenRaids, 32)
-    if cfg.negotiator == "on" and not cfg.dev then return end
-    G.later(B.DEFER_MS, function()
-      local inc = G.incidentByKey(key)
-      local base = inc and G.targetBase(inc, G.bases())
-      local baseKey = base and base.gid and G.guidKey(base.gid) or nil
-      local waiting, n = 0, 0
-      if baseKey then
-        local r = raids[baseKey]
-        if not r or r.key ~= key then r = { key = key }; raids[baseKey] = r end
-        r.kind, r.at = kind, X.now()
-        for _, e in pairs(visitors) do
-          if e.baseKey == baseKey then
-            n = n + 1
-            if not e.done or e.found then B.negoSettle(e) end
-            if e.found and not e.dismissed then waiting = waiting + 1 end
-          end
-        end
-      end
-      if cfg.dev then
-        X.log(string.format("dev: raid group known: %s (%s) at base %s; negotiator(s) seen for this base: %d, still standing: %d", group,
-          kind == "pals" and "Pals" or "humans", base and tostring(base.index) or "?", n, waiting))
-      end
-    end)
-  end
-
-  -- A raid's roll said boss: once the base is known, its negotiator's price is raised (or the log says there is none).
-  function B.raidHit(key, rec)
-    G.later(B.DEFER_MS, function()
-      local inc = G.incidentByKey(key)
-      local base = inc and G.targetBase(inc, G.bases())
-      local baseKey = base and base.gid and G.guidKey(base.gid) or nil
-      local idx = base and tostring(base.index) or "?"
-      if not baseKey then X.log("cancel price of the boss raid not raised: the raided base could not be found"); return end
-      local r = raids[baseKey]
-      if not r or r.key ~= key then r = { key = key, at = X.now() }; raids[baseKey] = r end
-      r.hit = true
-      local standing, any, handled = 0, 0, 0
-      for _, e in pairs(visitors) do
-        if e.baseKey == baseKey then
-          any = any + 1
-          if e.priced or e.dismissed then handled = handled + 1 end
-          if not e.done or (e.found and not e.priced and not e.dismissed) then standing = standing + 1 end
-          B.negoSettle(e)
-        end
-      end
-      if handled > 0 then return end   -- a negotiator of this base was already handled (his price stays as it was set)
-      if standing == 0 and any == 0 then
-        X.log("cancel price of the boss raid at base " .. idx .. " not raised: no negotiator has come for this base (one that comes later is still handled)")
-      elseif standing == 0 then
-        X.log("cancel price of the boss raid at base " .. idx .. " not raised: the negotiator's visit had already ended")
-      end
-    end)
+  -- B.decide, pure: the pre-roll claimed by this raid, once, while it is not older than B.NEGO_TTL; nil: the raid rolls itself.
+  function B.takePreRoll(rec)
+    local p = rec.preRoll
+    if not p or p.used or X.now() - p.at > B.NEGO_TTL then return nil end
+    p.used = true
+    return p
   end
 
   -- THE WAVES (config.waveChange, experimental). Plain values, run when the roll says boss, once per raid.
@@ -953,9 +928,8 @@ return function(X)
     return done > 0
   end
 
-  -- A raid's roll said boss (once per raid each): the price, then the waves.
+  -- A raid's roll said boss: the waves (the price was set when its negotiator stood).
   function B.afterHit(key, rec)
-    if not rec.negoHit then rec.negoHit = true; B.raidHit(key, rec) end
     if cfg.waveChange and not rec.wavePlanned then rec.wavePlanned = true; B.planWaves(key, rec) end
   end
 
