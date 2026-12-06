@@ -41,19 +41,38 @@ local function setup(w)
   local S = { calls = {}, items = {}, raiders = {} }
   S.class = M.newObject("Class", {})
   w.paths["/Script/Pal.PalAIActionComponent"] = S.class
-  function S.raider(kind, name)
+  -- o (optional): switch (the current action follows the calls: combat after StartCombatMode, the march after a march call;
+  -- without it the action never changes), goal (MarchGoalPosition, {X,Y,Z}), pos (where the pawn stands, {X,Y,Z}; S.pos[name]
+  -- moves it), pal (the Pals' controller class, whose march call is spelt StartMartch), noMarch (the march call raises).
+  S.pos = {}
+  function S.raider(kind, name, o)
+    o = o or {}
     local ctl
+    local state = "start"
     local act = M.newObject(kind == "combat" and "BP_AIAction_NPC_Combat_Gun_Invader_C" or "BP_AIAction_invader_March_C", {
       StartCombatMode = function()
         S.calls[#S.calls + 1] = { what = "combat", ctl = name, inFrame = M.inFrame == true }
         if kind == "failing" then error("StartCombatMode raised") end
+        if o.switch then state = "combat" end
       end,
       OnInvaderArrived = function() S.calls[#S.calls + 1] = { what = "arrived", ctl = name, inFrame = M.inFrame == true } end,
+      MarchGoalPosition = o.goal,
     })
-    local comp = M.newObject("PalAIActionComponent", { GetCurrentAction_BP = function() return act end })
-    ctl = M.newObject("BP_NPCAIController_Invader_C", {
+    local fighting = M.newObject("BP_AIAction_NPC_Combat_Gun_Invader_C", {})
+    local comp = M.newObject("PalAIActionComponent", { GetCurrentAction_BP = function() if state == "combat" then return fighting end; return act end })
+    S.pos[name] = o.pos
+    local pawn = M.newObject("PalCharacter", { K2_GetActorLocation = function() return S.pos[name] end })
+    local function march(_, goal)
+      S.calls[#S.calls + 1] = { what = "march", ctl = name, goal = goal, inFrame = M.inFrame == true }
+      if o.noMarch then error("march raised") end
+      if o.switch then state = "march" end
+    end
+    ctl = M.newObject(o.pal and "BP_MonsterAIController_Invader_C" or "BP_NPCAIController_Invader_C", {
       GetComponentByClass = function(_, cls) if cls == S.class then return comp end; return dead("Component") end,
       StopMovement = function() S.calls[#S.calls + 1] = { what = "stop", ctl = name, inFrame = M.inFrame == true } end,
+      K2_GetPawn = function() return pawn end,
+      StartMarch = (not o.pal) and march or nil,
+      StartMartch = o.pal and march or nil,
     })
     if kind == "gone" then rawset(ctl, "_alive", false) end
     S.raiders[name] = ctl
@@ -146,6 +165,67 @@ T.test("FB once per raider: a second hit does nothing new, a raider that comes l
   T.eq(S.count("combat", "r4"), 1)
   T.eq(S.count("combat", "r1"), 1)
   T.eq(#h.linesWith("woke on a hit: 1 of 4 raiders"), 1)
+end)
+
+T.test("FB back to the base: a woken raider with no player within 30 m for two looks marches to its goal again; one near a player keeps fighting", function()
+  local w = world()   -- the player stands at (1000, 1000)
+  local h = M.boot({ world = w })
+  local S = setup(w)
+  local inc = w.newIncident({ row = NINJA, members = M.crowd(3) })
+  M.refill(inc, M.crowd(3)); h.wave(inc)
+  local goal = { X = 10.0, Y = 20.0, Z = 30.0 }
+  S.raider("march", "far", { switch = true, goal = goal, pos = { X = 50000.0, Y = 0.0, Z = 0.0 } })
+  S.raider("march", "near", { switch = true, goal = goal, pos = { X = 1500.0, Y = 1000.0, Z = 0.0 } })
+  S.raider("march", "pal", { switch = true, goal = goal, pos = { X = 0.0, Y = 60000.0, Z = 0.0 }, pal = true })
+  S.attach(inc)
+  S.hit(h, "near"); M.runOnce()
+  T.eq(S.count("combat"), 3, "the wave fights")
+  M.runOnce()   -- first look: the far ones count one look away
+  T.eq(S.count("march"), 0, "not after one look")
+  M.runOnce()   -- second look
+  T.eq(S.count("march", "far"), 1); T.eq(S.count("march", "pal"), 1, "the Pals' controller by its own spelling")
+  T.eq(S.count("march", "near"), 0, "a raider near the player keeps fighting")
+  for _, c in ipairs(S.calls) do
+    if c.what == "march" then
+      T.falsy(c.inFrame)
+      T.eq(c.goal.X, 10.0); T.eq(c.goal.Y, 20.0); T.eq(c.goal.Z, 30.0)
+    end
+  end
+  T.eq(#h.linesWith("fight back: 2 raider(s) of wave 1 went back to the base: no player within 30 m of them for 6 s"), 1)
+  -- a later hit wakes the one sent back again; the near one is still woken, so it is not turned twice
+  S.hit(h, "far"); M.runOnce()
+  T.eq(S.count("combat", "far"), 2, "woken again after its march")
+  T.eq(S.count("combat", "near"), 1)
+  -- the player walks away from the near one: it goes back too
+  S.pos.near = { X = -90000.0, Y = 0.0, Z = 0.0 }
+  M.runOnce(); M.runOnce(); M.runOnce()
+  T.eq(S.count("march", "near"), 1)
+  T.eq(#M.forbidden, 0)
+end)
+
+T.test("FB back to the base: a march call that raises is said once and leaves the raider; a new wave ends the looks", function()
+  local w = world()
+  local h = M.boot({ world = w })
+  local S = setup(w)
+  local inc = w.newIncident({ row = NINJA, members = M.crowd(2) })
+  M.refill(inc, M.crowd(2)); h.wave(inc)
+  S.raider("march", "a", { switch = true, goal = { X = 0.0, Y = 0.0, Z = 0.0 }, pos = { X = 90000.0, Y = 0.0, Z = 0.0 }, noMarch = true })
+  S.attach(inc)
+  S.hit(h, "a"); M.runOnce(); M.runOnce(); M.runOnce()
+  T.eq(S.count("march", "a"), 1)
+  T.contains(h.logText(), "fight back: 1 raider(s) could not be sent back, they stay: StartMarch raised")
+  M.runOnce(); M.runOnce()
+  T.eq(S.count("march", "a"), 1, "not tried again")
+  -- a raider woken in wave 1, then wave 2 comes: no look sends a wave-1 entry anywhere
+  local S2 = setup(w)
+  local inc2 = w.newIncident({ row = NINJA, members = M.crowd(2), name = "Second" })
+  M.refill(inc2, M.crowd(2)); h.wave(inc2)
+  S2.raider("march", "b", { switch = true, goal = { X = 0.0, Y = 0.0, Z = 0.0 }, pos = { X = 90000.0, Y = 0.0, Z = 0.0 } })
+  S2.attach(inc2)
+  S2.hit(h, "b"); M.runOnce()
+  M.refill(inc2, M.crowd(2)); h.wave(inc2)   -- wave 2 (the refill runs the first look)
+  M.runOnce(); M.runOnce()
+  T.eq(S2.count("march", "b"), 0, "a wave-1 raider is not sent back once wave 2 started")
 end)
 
 T.test("FB a burst of hits on one raider queues one task", function()

@@ -1113,6 +1113,32 @@ return function(X)
     return (G.call(act, "StartCombatMode"))
   end
 
+  -- The goal spot of a march (BP_AIAction_invader_March_C.MarchGoalPosition) as plain numbers, or nil.
+  function G.marchGoal(act)
+    local ok, v = G.read(act, "MarchGoalPosition")
+    if not ok then return nil end
+    return G.vec(v)
+  end
+
+  function G.pawnOf(ctl)
+    local ok, p = G.call(ctl, "K2_GetPawn")
+    if ok and G.valid(p) then return p end
+    return nil
+  end
+
+  -- A raider sent back to its march: the controller's own Blueprint march starter, the call the game makes once per raider when it
+  -- spawns (BP_PalIncidentInvaderEnemy.OnCharacterSpawned; the game's own spelling for the Pals' controller). Returns true, or false
+  -- and why.
+  G.MARCH_CALLS = { BP_MonsterAIController_Invader_C = "StartMartch", BP_NPCAIController_Invader_C = "StartMarch" }
+  function G.march(ctl, goal)
+    local cls = G.className(ctl)
+    local fn = G.MARCH_CALLS[cls]
+    if not fn then return false, "no march call known for " .. cls end
+    local ok, err = G.call(ctl, fn, { X = goal.x, Y = goal.y, Z = goal.z })
+    if not ok then return false, fn .. " raised: " .. tostring(err) end
+    return true
+  end
+
   X.game = G
   return G
 end
