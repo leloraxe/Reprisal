@@ -10,6 +10,7 @@ MOD = HERE.parent
 OLD = 'Pali' + 'sade'   # the old name, written in two pieces so that no file says it
 M, T, R, G, B, H, D, C, L, S = 'Scripts/main.lua', 'src/text.lua', 'src/rules.lua', 'src/game.lua', 'src/boss.lua', 'src/hooks.lua', 'src/dev.lua', 'config.lua', 'loot.lua', 'src/state.lua'
 W, N = 'src/world.lua', 'src/menu.lua'   # the worlds' file and the World Settings rows
+F = 'src/fight.lua'   # the raiders that fight back
 
 MUTATIONS = [
     # P1 which raids
@@ -376,6 +377,21 @@ MUTATIONS = [
     ('a body is removed inside the death frame', [(H, '      G.later(B.DEFER_MS, function()\n        if G.removeBodyAfter(actor, seconds) then', '      (function(f) f() end)(function()\n        if G.removeBodyAfter(actor, seconds) then')], 'B1 raid bodies: every dead raider'),
     ('only the bodies of a tracked raid go', [(H, '    if cfg.bodySeconds > 0 then\n', '    if cfg.bodySeconds > 0 and tracker:get(key) then\n')], 'B1 raid bodies: every dead raider'),
     ('bodySeconds = 0 still removes bodies', [(H, '    if cfg.bodySeconds > 0 then\n', '    if cfg.bodySeconds >= 0 then\n')], 'B1 raid bodies: bodySeconds = 0'),
+    # FB raiders fight back (src/fight.lua)
+    ('only the raider that was hit is woken', [(F, '      if not woken[k] then\n        local act', '      if not woken[k] and m.ctl == ctl then\n        local act')], 'FB one hit on a marching raider wakes the whole wave'),
+    ('a raider that does not march is turned too', [(G, 'if G.className(act) ~= "BP_AIAction_invader_March_C" then return nil end', 'if false then return nil end')], 'FB only the marching raiders turn'),
+    ('a hit on a raider that is not marching wakes the wave', [(F, '    if not G.marchAction(ctl) then return end', '    local _ = G.marchAction(ctl)')], 'FB a hit on a raider that is not marching'),
+    ('a woken raider is not remembered', [(F, '          remember(k)\n', '')], 'FB once per raider'),
+    ('a negotiator visit counts as a raid', [(F, 'G.readNum(inc, "InvaderType") == 1 then', 'G.readNum(inc, "InvaderType") ~= 0 then')], "FB a negotiator's visit"),
+    ('the work is done inside the hook frame', [(F, '    pending[addr] = true\n', '    pending[addr] = true\n    F.run(ctl)\n')], 'FB nothing is called or read in the hook frame'),
+    ('a burst of hits queues a task each', [(F, 'if not addr or pending[addr] then return end', 'if not addr then return end')], 'FB a burst of hits'),
+    ('a failed call is counted as a wake', [(F, 'if act and G.fight(m.ctl, act) then', 'if act and (G.fight(m.ctl, act) or true) then')], 'FB a call that fails'),
+    ('the game\'s arrival call is made too', [(G, '    return (G.call(act, "StartCombatMode"))', '    G.call(act, "OnInvaderArrived")\n    return (G.call(act, "StartCombatMode"))')], 'FB one hit on a marching raider wakes the whole wave'),
+    ('the combat starts before the controller stops', [(G, '    if not G.call(ctl, "StopMovement") then return false end\n    return (G.call(act, "StartCombatMode"))', '    local started = G.call(act, "StartCombatMode")\n    return G.call(ctl, "StopMovement") and started')], 'FB one hit on a marching raider wakes the whole wave'),
+    ('fightBack = false still sets the hook', [(H, '  if cfg.fightBack then', '  if true then')], 'FB fightBack = false'),
+    ('fightBack is off by default', [(R, 'cfg.fightBack = raw.fightBack ~= false', 'cfg.fightBack = raw.fightBack == true')], 'FB fightBack is on by default'),
+    ('a native damage hook is registered', [(H, '    if (flags & FUNC_NATIVE) ~= 0 then', '    if (flags & FUNC_NATIVE) ~= 0 and def.name ~= "hit" then')], 'FB the hit hook is never a native function'),
+    ('the config line does not say fightBack', [(M, 'waveChange=%s fightBack=%s alphas=%s', 'waveChange=%s fightbck=%s alphas=%s')], 'FB fightBack is on by default'),
     ('alpha keys of a player of another clan are listed', [(B, '        -- the field alphas this member has defeated', '      end\n      do\n        -- the field alphas this member has defeated')], 'A1 dev verb beaten <base> also lists'),
     ('alpha keys not defeated are listed', [(B, 'if f.value then\n              d.alphaKeySet', 'if true then\n              d.alphaKeySet')], 'A1 dev verb beaten <base> also lists'),
     ('alphas ignore the region in faction mode', [(B, 'local region = cfg.bossChoice ~= "random" and (rec.alphaRegion or "?") or nil', 'local region = nil')], 'AB regional'),
@@ -536,7 +552,7 @@ def run_suite(mod, tmp, only=None):
     if only:
         env['REPRISAL_ONLY'] = only   # only the tests whose name holds this text: the guard the break is meant to trip
     out, passed = '', True
-    for suite in ('test_rules.lua', 'test_flow.lua', 'test_source.lua'):
+    for suite in ('test_rules.lua', 'test_flow.lua', 'test_fight.lua', 'test_source.lua'):
         r = subprocess.run(['nice', '-n', '19', 'lua5.4', str(HERE / suite)], env=env, capture_output=True, text=True, timeout=1500)
         out += r.stdout + r.stderr
         passed = passed and r.returncode == 0

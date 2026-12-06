@@ -195,6 +195,7 @@ local HOOK_ENEMY = "/Game/Pal/Blueprint/Incident/Invader/BP_PalIncidentInvaderEn
 M.WAVE_PATH = HOOK_BASE .. ":DummyActorSetLoaction"
 M.INIT_PATH = HOOK_BASE .. ":OnInitialized"
 M.DEAD_PATH = HOOK_ENEMY .. ":OnDeadEnemy"
+M.HIT_PATH = "/Game/Pal/Blueprint/Component/DamageReaction/BP_AIADamageReaction.BP_AIADamageReaction_C:OnEachDamage"
 
 local function tableOf(names)
   local rows, order = {}, {}
@@ -286,7 +287,7 @@ function M.newWorld(opts)
     return f
   end
   if opts.functions ~= false then
-    for _, p in ipairs({ M.INIT_PATH, M.WAVE_PATH, M.DEAD_PATH }) do w.addFunction(p, (opts.flags or {})[p] or 0x820000) end
+    for _, p in ipairs({ M.INIT_PATH, M.WAVE_PATH, M.DEAD_PATH, M.HIT_PATH }) do w.addFunction(p, (opts.flags or {})[p] or 0x820000) end
   end
 
   -- bases. level, pos {x,y,z}, workers = list of levels (a number = a readable Pal, false = an empty slot,

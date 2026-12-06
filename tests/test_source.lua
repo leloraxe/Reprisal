@@ -5,7 +5,7 @@ package.path = here .. "/?.lua;" .. package.path
 local T = require("lib")
 local mod = assert(os.getenv("REPRISAL_MOD"), "REPRISAL_MOD not set")
 
-local FILES = { "Scripts/main.lua", "src/text.lua", "src/rules.lua", "src/game.lua", "src/state.lua", "src/world.lua", "src/boss.lua", "src/hooks.lua", "src/dev.lua" }
+local FILES = { "Scripts/main.lua", "src/text.lua", "src/rules.lua", "src/game.lua", "src/state.lua", "src/world.lua", "src/boss.lua", "src/fight.lua", "src/hooks.lua", "src/dev.lua" }
 
 local function read(path)
   local f = assert(io.open(mod .. "/" .. path, "r"))
@@ -32,7 +32,7 @@ T.test("F7 never call RequestIncidentInvaderEnemy_BP (not even named, comments i
   for _, f in ipairs(FILES) do T.notContains(read(f), "RequestIncidentInvaderEnemy_BP", f) end
 end)
 
-T.test("F7 one RegisterHook, in hooks.lua, on the three Blueprint paths, behind a StaticFindObject and a native-flag check", function()
+T.test("F7 one RegisterHook, in hooks.lua, on the four Blueprint paths, behind a StaticFindObject and a native-flag check", function()
   each(function(f, s)
     local n = count(s, "RegisterHook")
     if f == "src/hooks.lua" then T.eq(n, 1, "RegisterHook count in hooks.lua") else T.eq(n, 0, f .. " must not register hooks") end
@@ -42,12 +42,14 @@ T.test("F7 one RegisterHook, in hooks.lua, on the three Blueprint paths, behind 
   T.contains(h, ':OnInitialized"')
   T.contains(h, ':DummyActorSetLoaction"')
   T.contains(h, ':OnDeadEnemy"')
+  T.contains(h, ':OnEachDamage"')
+  T.contains(h, "BP_AIADamageReaction_C")
   T.contains(h, "G.find(def.path)")
   T.contains(h, "(flags & FUNC_NATIVE) ~= 0")
   T.contains(h, "FUNC_NATIVE = 0x400")
   local a, b = h:find("G.find(def.path)", 1, true), h:find("pcall(RegisterHook", 1, true)
   T.truthy(a and b and a < b, "the lookup comes before the registration")
-  T.eq(count(h, "path = [^\n]-:[%w_]+\""), 3, "three hook paths")
+  T.eq(count(h, "path = [^\n]-:[%w_]+\""), 4, "four hook paths")
   each(function(f, s) T.falsy(s:find("\"/Script/Pal%.%w+:"), f .. " names a native function path") end)
 end)
 
@@ -136,7 +138,7 @@ T.test("F7 a hook, a timer and a poll callback return nothing", function()
 end)
 
 T.test("F7 no game object kept at module level, none stored in the records", function()
-  for _, f in ipairs({ "src/game.lua", "src/boss.lua", "src/hooks.lua", "src/dev.lua" }) do
+  for _, f in ipairs({ "src/game.lua", "src/boss.lua", "src/fight.lua", "src/hooks.lua", "src/dev.lua" }) do
     local s = code[f]
     T.falsy(s:find("\n  local [%w_]+ = G%.[%w_]+%("), f .. " keeps a game lookup at module level")
     T.falsy(s:find("\n  X%.[%w_]+ = G%.[%w_]+%("), f)
@@ -228,6 +230,23 @@ T.test("P7 the log file and the version line", function()
   T.contains(code["src/rules.lua"], 'R.VERSION = "0.2.0-dev"')
 end)
 
+T.test("FB the fight-back: the arrival call is never made, the two calls are in one helper, the work is queued and the hook only names the controller", function()
+  each(function(f, s) T.notContains(s, "OnInvaderArrived", f) end)
+  T.eq(count(code["src/game.lua"], '"StopMovement"'), 1, "one StopMovement, in G.fight")
+  T.eq(count(code["src/game.lua"], '"StartCombatMode"'), 1, "one StartCombatMode, in G.fight")
+  local f, h = code["src/fight.lua"], code["src/hooks.lua"]
+  T.eq(count(f, "G%.fight%("), 1, "one call to G.fight, from the task")
+  T.contains(f, "G.later(B.DEFER_MS, function()")
+  local frame = block(f, "function F.onHit(comp)", "local function raidOf")
+  for _, banned in ipairs({ "G.marchAction", "G.incidents", "G.memberControllers", "G.fight", "G.readNum", "G.readStr", "G.rowGroup" }) do
+    T.notContains(frame, banned, "the hook frame calls " .. banned)
+  end
+  T.contains(frame, "G.ownerOf(comp)")
+  T.contains(h, "if cfg.fightBack then")
+  T.contains(h, "X.fight.onHit(comp)")
+  T.contains(f, 'G.readNum(inc, "InvaderType") == 1', "only a raid")
+end)
+
 T.test("shape: pure files hold no loader global, every src file is loaded", function()
   for _, f in ipairs({ "src/text.lua", "src/rules.lua" }) do
     for _, g in ipairs({ "FName", "StaticFindObject", "FindAllOf", "FindFirstOf", "RegisterHook", "ExecuteInGameThread", "LoopInGame", "print%(", "io%.", "os%.execute" }) do
@@ -235,8 +254,8 @@ T.test("shape: pure files hold no loader global, every src file is loaded", func
     end
   end
   local m = code["Scripts/main.lua"]
-  for _, name in ipairs({ "text", "rules", "game", "state", "world", "boss", "hooks", "menu", "dev" }) do T.contains(m, '"' .. name .. '"', name .. " is loaded") end
-  T.eq(count(read("config.lua"), "\n  [%w]+ = "), 26, "config keys")
+  for _, name in ipairs({ "text", "rules", "game", "state", "world", "boss", "fight", "hooks", "menu", "dev" }) do T.contains(m, '"' .. name .. '"', name .. " is loaded") end
+  T.eq(count(read("config.lua"), "\n  [%w]+ = "), 27, "config keys")
 end)
 
 

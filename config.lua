@@ -140,6 +140,13 @@ return {
   -- An empty list { } excludes none; a line you take out is an alpha that can come.
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
 
+  -- RAIDERS FIGHT BACK (PK, 2026-12-05: "they are just dummies, they rush and keep rushing despite being shot"). In the game as it
+  -- ships, a raider marching to its goal spot ignores being hit: it only fights once it arrives. true (the default): the first hit
+  -- on a marching raider of a RAID (a negotiator's visit is not one) stops the whole wave: every raider of that incident still
+  -- marching stops and starts to fight, once each, the way the game does it on arrival (the game's own arrival call is not made).
+  -- The mod only reacts to a hit, from a queued task; it changes nothing else. false: the game's own behaviour, no hook is set.
+  fightBack = true,
+
   -- Loot of a boss death: the table is in loot.lua beside this file (brackets of the boss level, every line checked at start,
   -- an unknown item id drops its line only). Each receiving player gets his own rolls, once per boss death. Straight into
   -- the inventory, never on the floor.

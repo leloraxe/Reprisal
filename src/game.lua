@@ -934,6 +934,50 @@ return function(X)
     return true, "call returned " .. G.str(ret)
   end
 
+  -- ---------------------------------------------------------------- the raiders that fight back (src/fight.lua)
+
+  -- The controller that owns a component (the damage-reaction component sits on the AI controller, whose owner it is), or nil.
+  function G.ownerOf(comp)
+    local ok, o = G.call(comp, "GetOwner")
+    if ok and G.valid(o) then return o end
+    return nil
+  end
+
+  -- The AI controllers of a raid's members (the incident's MemberController array): a list of { index, ctl } for the valid ones,
+  -- and the length of the array. Nil and why when the array cannot be read. Called from a queued task, never in a frame.
+  function G.memberControllers(inc)
+    local ok, arr = pcall(function() return inc.MemberController end)
+    if not ok or arr == nil or G.missing(arr) then return nil, "MemberController unreadable" end
+    local okn, n = pcall(function() return #arr end)
+    if not okn or type(n) ~= "number" then return nil, "MemberController length unreadable" end
+    local out = {}
+    for i = 1, math.min(n, MAX_MEMBERS) do
+      local ctl
+      if pcall(function() ctl = arr[i] end) and G.valid(ctl) then out[#out + 1] = { index = i, ctl = ctl } end
+    end
+    return out, n
+  end
+
+  -- The march of a controller: its current AI action when that is the invaders' march (BP_AIAction_invader_March_C), else nil.
+  -- The action component is found the game's own way (GetComponentByClass of PalAIActionComponent, as BP_MonsterAIController_Invader does).
+  function G.marchAction(ctl)
+    local class = G.find("/Script/Pal.PalAIActionComponent")
+    if not class then return nil end
+    local okc, comp = G.call(ctl, "GetComponentByClass", class)
+    if not okc or not G.valid(comp) then return nil end
+    local oka, act = G.call(comp, "GetCurrentAction_BP")
+    if not oka or not G.valid(act) then return nil end
+    if G.className(act) ~= "BP_AIAction_invader_March_C" then return nil end
+    return act
+  end
+
+  -- A marching raider turned to a fight: the controller stops walking, then the march action starts its combat mode (the two calls the
+  -- game makes on arrival, without its OnInvaderArrived). True when both went through.
+  function G.fight(ctl, act)
+    if not G.call(ctl, "StopMovement") then return false end
+    return (G.call(act, "StartCombatMode"))
+  end
+
   X.game = G
   return G
 end
