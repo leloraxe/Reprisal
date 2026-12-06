@@ -22,11 +22,9 @@
 -- Crystal (LvUP_01: 1, at 10% at 50, 20% at 60, every time from 70, as a hard tower does), PK "alright yes", 2026-11-29.
 -- Marked PROPOSAL: Claude's, not confirmed by PK (skill cards, Rankup_Arbitrary).
 --
--- ALPHA (a raid of Pals led by an alpha, config.alphas): its own smaller table below, the same brackets and the same shape, only
--- always and soul. The alpha also drops what it drops on the map, through the game (its Ancient Civilization Parts and its
--- Precious item): that is not here. Against the tower table of the same bracket, a PROPOSAL of Claude (PK asked for "less than a
--- tower boss"): Money, Dog Coins and Training Manuals at half, the spheres one tier lower (a line at the lowest tier goes), the
--- Pal Soul options at about half (never below 1). No extra (Training Crystal, Rankup), no work book, no Lotus, no skill card.
+-- ALPHA (a raid of Pals led by an alpha, config.alphas): not in this file. The game gives the alpha's own map drop (its Ancient
+-- Civilization Parts and its Precious item); Reprisal adds a second copy of that drop, read from the game's DT_PalDropItem at
+-- start-up (PK, 2026-12-06: "more Parts + Precious", not the tower boss's kinds).
 
 local brackets = {
   [20] = {
@@ -187,124 +185,11 @@ local brackets = {
   },
 }
 
--- The alpha table (see the head of this file): bracket -> always, soul.
-local alphaBrackets = {
-  [20] = {
-    always = {
-      { item = "Money", min = 250, max = 900 },
-      { item = "DogCoin", min = 15, max = 25 },
-      { item = "ExpBoost_03", min = 10, max = 20 },
-      { item = "PalSphere", min = 3, max = 7 },
-    },
-    soul = {
-      { item = "PalUpgradeStone", min = 2, max = 3 },
-    },
-  },
-  [30] = {
-    always = {
-      { item = "Money", min = 600, max = 1800 },
-      { item = "DogCoin", min = 25, max = 45 },
-      { item = "ExpBoost_03", min = 10, max = 20 },
-      { item = "PalSphere", min = 4, max = 8 },
-      { item = "PalSphere_Mega", min = 3, max = 6 },
-    },
-    soul = {
-      { item = "PalUpgradeStone", min = 3, max = 4 },
-      { item = "PalUpgradeStone2", min = 2, max = 3 },
-    },
-  },
-  [40] = {
-    always = {
-      { item = "Money", min = 1200, max = 3000 },
-      { item = "DogCoin", min = 40, max = 70 },
-      { item = "ExpBoost_03", min = 10, max = 20 },
-      { item = "PalSphere_Giga", min = 4, max = 8 },
-    },
-    soul = {
-      { item = "PalUpgradeStone2", min = 3, max = 4 },
-      { item = "PalUpgradeStone3", min = 2, max = 3 },
-    },
-  },
-  [50] = {
-    always = {
-      { item = "Money", min = 2200, max = 5000 },
-      { item = "DogCoin", min = 60, max = 100 },
-      { item = "ExpBoost_04", min = 10, max = 20 },
-      { item = "PalSphere_Giga", min = 5, max = 10 },
-      { item = "PalSphere_Tera", min = 4, max = 8 },
-    },
-    soul = {
-      { item = "PalUpgradeStone2", min = 3, max = 4 },
-      { item = "PalUpgradeStone3", min = 2, max = 3 },
-    },
-  },
-  [60] = {
-    always = {
-      { item = "Money", min = 3800, max = 8000 },
-      { item = "DogCoin", min = 80, max = 140 },
-      { item = "ExpBoost_04", min = 10, max = 20 },
-      { item = "PalSphere_Tera", min = 5, max = 10 },
-      { item = "PalSphere_Master", min = 4, max = 8 },
-    },
-    soul = {
-      { item = "PalUpgradeStone3", min = 3, max = 4 },
-    },
-  },
-  [70] = {
-    always = {
-      { item = "Money", min = 6000, max = 12000 },
-      { item = "DogCoin", min = 125, max = 200 },
-      { item = "ExpBoost_04", min = 10, max = 20 },
-      { item = "PalSphere_Master", min = 5, max = 10 },
-      { item = "PalSphere_Legend", min = 4, max = 8 },
-    },
-    soul = {
-      { item = "PalUpgradeStone3", min = 3, max = 4 },
-      { item = "PalUpgradeStone4", min = 2, max = 3 },
-    },
-  },
-  [80] = {
-    always = {
-      { item = "Money", min = 9000, max = 18000 },
-      { item = "DogCoin", min = 175, max = 275 },
-      { item = "ExpBoost_04", min = 10, max = 20 },
-      { item = "PalSphere_Legend", min = 5, max = 10 },
-      { item = "PalSphere_Ultimate", min = 4, max = 8 },
-    },
-    soul = {
-      { item = "PalUpgradeStone4", min = 2, max = 4 },
-    },
-  },
-  [90] = {
-    always = {
-      { item = "Money", min = 14000, max = 28000 },
-      { item = "DogCoin", min = 225, max = 350 },
-      { item = "ExpBoost_04", min = 10, max = 20 },
-      { item = "PalSphere_Exotic", min = 10, max = 20 },
-    },
-    soul = {
-      { item = "PalUpgradeStone4", min = 2, max = 4 },
-    },
-  },
-  [100] = {
-    always = {
-      { item = "Money", min = 21000, max = 42000 },
-      { item = "DogCoin", min = 300, max = 450 },
-      { item = "ExpBoost_04", min = 10, max = 20 },
-      { item = "PalSphere_Ancient_1", min = 5, max = 10 },
-    },
-    soul = {
-      { item = "PalUpgradeStone4", min = 4, max = 6 },
-    },
-  },
-}
-
 -- Per boss: the three skill cards (ids SkillCard_<name>, card 1 to 3), the work books (ids WorkSuitability_AddTicket_<name>;
 -- a boss with one book gives that one, on the same chance), and its Lotus (L), the one of its hard tower (Saya and Bjorn: the
 -- game gives any of the five, so a hit picks one of the five).
 return {
   brackets = brackets,
-  alpha = alphaBrackets,
   bosses = {
     GYM_ElecPanda         = { cards = { "LineThunder", "ThreeThunder", "LightningStrike" }, books = { "Transport", "GenerateElectricity" },
                               lotus = { "Lotus_workspeed_02" } },

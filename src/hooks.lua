@@ -86,6 +86,31 @@ return function(X)
         once("prep-alphas", "alphas: the monster table is not readable yet (retrying)")
       end
     end
+    -- the alpha's bonus: its own map drop, from the game's drop table (PK, 2026-12-06), once the alphas and the items are known
+    if not p.alphaDropChecked and p.alphasChecked and G.itemExists("None") ~= nil then
+      p.alphaDropChecked = true
+      if #p.alphas == 0 then
+        p.alphaDrop = nil
+      else
+        local wanted, nIds = {}, 0
+        for _, a in ipairs(p.alphas) do
+          if not wanted[a.id:lower()] then nIds = nIds + 1 end
+          wanted[a.id:lower()] = a.id
+        end
+        local rows, how = G.dropRows(wanted)
+        if not rows then
+          X.log("alpha drop: " .. tostring(how) .. ": an alpha's death grants nothing of Reprisal's (the game's own drop stays)")
+        else
+          local plan, notes = R.alphaDropPlan(rows, G.itemExists)
+          for _, n in ipairs(notes) do X.log(n) end
+          local ids = 0
+          for _ in pairs(plan.byId) do ids = ids + 1 end
+          p.alphaDrop = plan
+          X.log(string.format("alpha drop read: %d of %d alpha(s) have a drop row (%d line(s), %s): the bonus is a second copy of the alpha's own map drop",
+            ids, nIds, plan.lines, how))
+        end
+      end
+    end
     if not p.lootChecked then
       if X.lootRaw == nil then
         p.lootPlan, p.lootChecked = nil, true
@@ -97,24 +122,11 @@ return function(X)
         for _ in pairs(plan.brackets) do nb = nb + 1 end
         p.lootPlan, p.lootChecked = plan, true
         X.log(string.format("loot kept: %d line(s) in %d bracket(s), %d dropped for a reason above", plan.lines, nb, #notes))
-        if cfg.alphas then   -- the alpha's own, smaller table: the same checks, the item ids against the same table
-          local raw = X.lootRaw.alpha
-          if type(raw) ~= "table" then
-            X.log("alpha loot: loot.lua has no alpha table, an alpha's death grants nothing of Reprisal's (the game's own drop stays)")
-          else
-            local aplan, anotes = R.checkLootTable({ brackets = raw }, G.itemExists)
-            for _, n in ipairs(anotes) do X.log("alpha " .. n) end
-            local ab = 0
-            for _ in pairs(aplan.brackets) do ab = ab + 1 end
-            p.alphaLootPlan = aplan
-            X.log(string.format("alpha loot kept: %d line(s) in %d bracket(s), %d dropped for a reason above", aplan.lines, ab, #anotes))
-          end
-        end
       else
         once("prep-loot", "item table not readable yet (retrying)")
       end
     end
-    return p.wavesReady and p.bossesChecked and p.alphasChecked and p.lootChecked
+    return p.wavesReady and p.bossesChecked and p.alphasChecked and p.alphaDropChecked and p.lootChecked
   end
 
   -- ---------------------------------------------------------------- callbacks
@@ -425,7 +437,7 @@ return function(X)
   function H.begin()
     G.later(1000, function()
       H.start()
-      local done = H.pendingCount() == 0 and X.prep.wavesReady and X.prep.bossesChecked and X.prep.alphasChecked and X.prep.lootChecked
+      local done = H.pendingCount() == 0 and X.prep.wavesReady and X.prep.bossesChecked and X.prep.alphasChecked and X.prep.alphaDropChecked and X.prep.lootChecked
       if done then
         X.log("start-up finished: hooks registered, tables checked")
       else

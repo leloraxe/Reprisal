@@ -686,11 +686,17 @@ return function(X)
   -- and, with config.lootTo "clan in base", members of its clan. Each receiver has his own rolls. A player whose position is
   -- unknown gets nothing. The log counts receivers; it never names one.
   function B.grantLoot(rec, bossPos)
-    local alpha = rec.alphaPick ~= nil   -- an alpha has its own, smaller table (loot.lua, alpha); the rest of its pay is the game's own drop
+    local alpha = rec.alphaPick ~= nil   -- an alpha's bonus is a second copy of its own map drop (the game gives the first)
     local plan = X.prep.lootPlan
-    if alpha then plan = X.prep.alphaLootPlan end   -- never the tower's table when the alpha has none
     local kind = alpha and "alpha" or "boss"
-    if not plan or plan.lines == 0 then
+    local drop
+    if alpha then
+      drop = R.dropFor(X.prep.alphaDrop, rec.bossId, rec.bossLevel)
+      if not drop then
+        X.log("alpha died: no drop row of " .. tostring(rec.bossId) .. " was read, nothing of Reprisal's to grant (the game's own drop stays)")
+        return
+      end
+    elseif not plan or plan.lines == 0 then
       X.log(kind .. " died: the loot table is empty or was not loaded, nothing to grant")
       return
     end
@@ -730,7 +736,7 @@ return function(X)
     end
     local granted, failed = 0, 0
     for i, e in ipairs(receivers) do
-      local rolled = R.rollBracket(plan, rec.bossId, bracket, X.rng)
+      local rolled = alpha and R.rollDrop(drop, X.rng) or R.rollBracket(plan, rec.bossId, bracket, X.rng)
       local allOk = e.state ~= nil
       if e.state then
         for _, r in ipairs(rolled) do
@@ -747,8 +753,9 @@ return function(X)
       if allOk then granted = granted + 1 else failed = failed + 1 end
     end
     X.stats.loots = X.stats.loots + 1
-    X.log(string.format("loot granted%s: bracket %d (boss level %s, %s) | %d receiving player(s), %d failed, %d connected player(s) not receiving",
-      alpha and " (alpha)" or "", bracket, X.text.fmt(rec.bossLevel), how, granted, failed, #all - #receivers))
+    X.log(string.format("loot granted%s: %s (boss level %s, %s) | %d receiving player(s), %d failed, %d connected player(s) not receiving",
+      alpha and " (alpha)" or "", alpha and ("its own map drop again, drop row level " .. drop.level) or ("bracket " .. bracket),
+      X.text.fmt(rec.bossLevel), how, granted, failed, #all - #receivers))
   end
 
   -- ---------------------------------------------------------------- the negotiator, the cancel price, the waves

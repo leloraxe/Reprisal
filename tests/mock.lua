@@ -206,6 +206,7 @@ end
 -- opts: bosses (list of monster ids that exist), items (list), cap (CharacterMaxLevel or false), functions (false = none loaded),
 --       flags (hook path -> function flags), noItemTable, noMonsterTable,
 --       alphaIds (list of BOSS_ ids that exist in the monster table; none by default: a raid of Pals is then only counted),
+--       dropRows, noDropTable (the game's drop table of the alphas, see below),
 --       noKinds (group -> true: the rows of that group list no member), rowKinds (row name -> kinds, replaces the fixture's), rowWaves (row name -> its Wave, replaces the fixture's)
 -- Pal slots from a list of levels (a number = a readable Pal, false = an empty slot, "bad" = a slot whose parameter cannot be read).
 function M.palSlots(list)
@@ -263,6 +264,30 @@ function M.newWorld(opts)
     w.monsters = tableOf(ids)
     w.paths[PATHS.monsters] = w.monsters
     w.paths[PATHS.monstersCommon] = tableOf({ "Anubis" })
+  end
+  -- the game's drop table (DT_PalDropItem): for each alpha id a row "<id>000" of level 0 that gives its Ancient Civilization Parts
+  -- (PalCrystal_Ex, 100%, 3-5) and a Precious item (PalItem_ToSell_01, 100%, 3-5), its species part at rate 0, the rest None,
+  -- as the 1.0.5 dump has them; opts.dropRows (name -> { id, level, { {item, rate, min, max}, ... } }) adds or replaces; noDropTable
+  if not opts.noDropTable then
+    local rows, order = {}, {}
+    local function addDrop(name, id, level, lines)
+      local v = { CharacterID = fname(id), Level = level }
+      for i = 1, 10 do
+        local l = lines[i]
+        v["ItemId" .. i] = fname(l and l[1] or "None")
+        v["Rate" .. i] = l and l[2] or 0.0
+        v["min" .. i] = l and l[3] or 0
+        v["Max" .. i] = l and l[4] or 0
+      end
+      if not rows[name] then order[#order + 1] = name end
+      rows[name] = typed({}, v, "DT_PalDropItem[" .. name .. "]")
+    end
+    addDrop("SheepBall000", "SheepBall", 0, { { "Wool", 100.0, 1, 2 } })   -- a plain Pal's row, never read
+    for _, a in ipairs(opts.alphaIds or {}) do
+      addDrop(a .. "000", a, 0, { { "PalCrystal_Ex", 100.0, 3, 5 }, { "PalItem_ToSell_01", 100.0, 3, 5 }, { "Meat", 0.0, 1, 1 } })
+    end
+    for name, r in pairs(opts.dropRows or {}) do addDrop(name, r[1], r[2], r[3]) end
+    w.paths["/Game/Pal/DataTable/Character/DT_PalDropItem.DT_PalDropItem"] = newTable(rows, order)
   end
   if not opts.noItemTable then
     w.items = tableOf(opts.items or { "PalSphere", "Money", "ExpBoost_01", "Wood" })

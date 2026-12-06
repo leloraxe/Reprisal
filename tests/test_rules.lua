@@ -1337,56 +1337,30 @@ T.test("AB announcement: there is no text for an alpha raid, it is a surprise", 
   T.eq(R.alphaAnnounceText, nil)
 end)
 
-T.test("AB loot: the alpha table is smaller than the tower table of each bracket and holds no extra, book, lotus or card", function()
-  local tiers = { "PalSphere", "PalSphere_Mega", "PalSphere_Giga", "PalSphere_Tera", "PalSphere_Master", "PalSphere_Legend", "PalSphere_Ultimate", "PalSphere_Exotic", "PalSphere_Ancient_1", "PalSphere_Ancient_2" }
-  local rank = {}
-  for i, t in ipairs(tiers) do rank[t] = i end
-  local function byItem(list) local m = {}; for _, l in ipairs(list or {}) do m[l.item] = l end; return m end
-  T.truthy(type(lootRaw.alpha) == "table")
-  local n = 0
-  for b = 20, 100, 10 do
-    n = n + 1
-    local tw, al = lootRaw.brackets[b], lootRaw.alpha[b]
-    T.truthy(al, "alpha bracket " .. b)
-    T.falsy(al.extra, "no extra " .. b); T.falsy(al.book, "no book " .. b); T.falsy(al.lotus, "no lotus " .. b); T.falsy(al.card, "no card " .. b)
-    local t, a = byItem(tw.always), byItem(al.always)
-    for _, item in ipairs({ "Money", "DogCoin" }) do
-      T.truthy(a[item].min < t[item].min and a[item].max < t[item].max, item .. " " .. b)
-      T.eq(a[item].min, t[item].min // 2, item .. " min at half " .. b); T.eq(a[item].max, t[item].max // 2, item .. " max at half " .. b)
-    end
-    local manual = tw.always[3].item
-    T.truthy(manual:find("^ExpBoost_"), "the tower's third line is the Training Manual")
-    T.eq(a[manual].min, t[manual].min // 2); T.eq(a[manual].max, t[manual].max // 2)
-    -- spheres: each tower sphere line goes one tier down (the lowest tier has none below and goes); the count stays
-    local want = {}
-    for _, l in ipairs(tw.always) do
-      if rank[l.item] and rank[l.item] > 1 then want[tiers[rank[l.item] - 1]] = l end
-    end
-    local got = {}
-    for _, l in ipairs(al.always) do if rank[l.item] then got[l.item] = l end end
-    for item, l in pairs(want) do T.truthy(got[item] and got[item].min == l.min and got[item].max == l.max, "sphere " .. item .. " in " .. b) end
-    for item in pairs(got) do T.truthy(want[item], "no sphere above the tower's tier: " .. item .. " in " .. b) end
-    -- souls: the same options, about half, never below 1
-    T.eq(#al.soul, #tw.soul)
-    for i, l in ipairs(al.soul) do
-      T.eq(l.item, tw.soul[i].item)
-      T.truthy(l.min >= 1 and l.max >= l.min and l.max < tw.soul[i].max, "soul " .. l.item .. " " .. b)
-      T.truthy(l.max <= (tw.soul[i].max + 1) // 2)
-    end
-  end
-  T.eq(n, 9)
-  -- the whole alpha table passes the table's own check with every item known
-  local plan, notes = R.checkLootTable({ brackets = lootRaw.alpha }, everything)
-  T.eq(#notes, 0); T.truthy(plan.lines > 0)
-  T.eq(next(plan.bosses), nil, "no boss entry: no book, no card, no lotus can be rolled")
-  for b = 20, 100, 10 do
-    for _, draw in ipairs({ 0.0, 0.5, 0.999 }) do
-      local rolled = R.rollBracket(plan, "BOSS_Anything", b, function() return draw end)
-      for _, r in ipairs(rolled) do
-        T.falsy(r.item:find("LvUP") or r.item:find("Rankup") or r.item:find("Lotus") or r.item:find("SkillCard") or r.item:find("WorkSuitability"), r.item)
-      end
-    end
-  end
+T.test("AB loot: loot.lua holds no alpha table any more; an alpha's bonus is its own map drop again (PK 2026-12-06)", function()
+  T.eq(lootRaw.alpha, nil)
+  -- the plan from the game's drop rows: rate-0 lines go, an unknown item goes with a note, rows sorted by level
+  local rows = {
+    { id = "BOSS_A", level = 70, lines = { { item = "PalCrystal_Ex", rate = 100.0, min = 6, max = 8 } } },
+    { id = "BOSS_A", level = 0, lines = { { item = "PalCrystal_Ex", rate = 100.0, min = 3, max = 5 }, { item = "PalItem_ToSell_01", rate = 100.0, min = 3, max = 5 },
+      { item = "Meat", rate = 0.0, min = 1, max = 1 }, { item = "Blueprint_X_5", rate = 3.0, min = 1, max = 1 } } },
+    { id = "BOSS_B", level = 0, lines = { { item = "NoSuchItem", rate = 100.0, min = 1, max = 1 }, { item = "PalItem_ToSell_05", rate = 100.0, min = 4, max = 6 } } },
+    { id = "BOSS_C", level = 0, lines = { { item = "Meat", rate = 0.0, min = 1, max = 1 } } },
+  }
+  local plan, notes = R.alphaDropPlan(rows, function(id) return id ~= "NoSuchItem" end)
+  T.eq(#notes, 1); T.contains(notes[1], "alpha drop of BOSS_B: item NoSuchItem is not a row of the item table, left out")
+  T.eq(plan.lines, 1 + 3 + 1, "rate 0 and unknown items left out")
+  T.eq(plan.byId.BOSS_C, nil, "a row with nothing live gives nothing")
+  T.eq(plan.byId.BOSS_A[1].level, 0); T.eq(plan.byId.BOSS_A[2].level, 70)
+  -- the row for a level: the highest at or below it, else the lowest
+  T.eq(R.dropFor(plan, "BOSS_A", 65).level, 0); T.eq(R.dropFor(plan, "BOSS_A", 70).level, 70); T.eq(R.dropFor(plan, "BOSS_A", 99).level, 70)
+  T.eq(R.dropFor(plan, "BOSS_A", nil).level, 0); T.eq(R.dropFor(plan, "BOSS_Z", 50), nil)
+  -- one roll: each line on its own chance, the count between min and max
+  local lo = R.rollDrop(R.dropFor(plan, "BOSS_A", 50), function() return 0 end)
+  T.eq(R.lootText(lo), "PalCrystal_Ex x3, PalItem_ToSell_01 x3, Blueprint_X_5 x1", "a draw of 0 hits the 3% line too")
+  local hi = R.rollDrop(R.dropFor(plan, "BOSS_A", 50), function() return 0.9999 end)
+  T.eq(R.lootText(hi), "PalCrystal_Ex x5, PalItem_ToSell_01 x5", "the 3% line misses, the sure lines take their max")
+  T.eq(R.lootText(R.rollDrop(nil, function() return 0 end)), "")
 end)
 
 -- ================================================================ NP (was NG) the negotiator and the cancel price, WV the waves

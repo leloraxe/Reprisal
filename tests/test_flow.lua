@@ -521,9 +521,7 @@ local function lootItems(skip)
   for _, br in pairs(raw.brackets) do
     for _, key in ipairs({ "always", "soul", "extra" }) do for _, l in ipairs(br[key] or {}) do set[l.item] = true end end
   end
-  for _, br in pairs(raw.alpha or {}) do
-    for _, key in ipairs({ "always", "soul" }) do for _, l in ipairs(br[key] or {}) do set[l.item] = true end end
-  end
+  set.PalCrystal_Ex, set.PalItem_ToSell_01 = true, true   -- the alphas' own drop in the mock's DT_PalDropItem
   for _, e in pairs(raw.bosses) do
     for _, n in ipairs(e.cards) do set["SkillCard_" .. n] = true end
     for _, n in ipairs(e.books) do set["WorkSuitability_AddTicket_" .. n] = true end
@@ -556,8 +554,7 @@ T.test("P6 loot: an unknown item id is dropped at load and its line only, never 
   local w, base, p = lworld({ items = lootItems({ DogCoin = true }) })
   local h = M.boot({ world = w })
   T.contains(h.logText(), "item DogCoin is not a row of the item table")
-  T.eq(#h.linesWith("item DogCoin is not a row"), 18, "one note per bracket of the tower table and one per bracket of the alpha table")
-  T.eq(#h.linesWith("alpha loot bracket"), 9 * 1, "the alpha table has its own note per bracket, marked alpha")
+  T.eq(#h.linesWith("item DogCoin is not a row"), 9, "one note per bracket of the tower table")
   T.contains(h.logText(), "loot kept: ")
   local inc = bossRaid(h, w)
   h.dead(inc, "GYM_MoonQueen"); M.runOnce()
@@ -4051,8 +4048,7 @@ T.test("AB start-up: the alphas are checked against the monster table, the exclu
   T.contains(h.logText(), "2 alpha(s) dropped: not a row of the monster character table (BOSS_Suzaku, BOSS_Ronin)")
   T.contains(h.logText(), "alphas kept: 85 of 91 (4 excluded by config.alphaExclude, 2 dropped for a reason above)")
   T.contains(h.logText(), " alphas=true alphaExclude=BOSS_IceNarwhal,BOSS_IceNarwhal_Fire,BOSS_PoseidonOrca,BOSS_Umihebi dev=")
-  T.contains(h.logText(), "alpha loot kept: ")
-  T.contains(h.logText(), " in 9 bracket(s), 0 dropped for a reason above")
+  T.contains(h.logText(), "alpha drop read: 84 of 84 alpha(s) have a drop row (168 line(s), 89 rows listed): the bonus is a second copy of the alpha's own map drop")
   T.contains(h.logText(), "start-up finished: hooks registered, tables checked")
   T.notContains(h.logText(), "loaded WITH ERRORS")
 end)
@@ -4412,7 +4408,7 @@ T.test("AB announcement: an alpha raid is a surprise: no message at all, announc
   T.eq(#w4.announces, 0)
 end)
 
-T.test("AB loot: the alpha's death grants the alpha table of its bracket, once, to the receivers of a tower boss, with no extra, book, lotus or card", function()
+T.test("AB loot: the alpha's death grants its own map drop again, once, to the receivers of a tower boss; nothing of the tower's table", function()
   local w, ps = aworld()
   local h = aboot(w, "")
   M.script({ 0.34 })
@@ -4421,21 +4417,15 @@ T.test("AB loot: the alpha's death grants the alpha table of its bracket, once, 
   h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
   T.contains(h.logText(), "the alpha died (level 52)")
   T.eq(#h.linesWith("loot granted"), 1, "once")
-  T.contains(h.logText(), "loot granted (alpha): bracket 50 (boss level 52, members of the raided clan in the base (the boss's place could not be read)) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
-  T.eq(#h.linesWith("loot receiver"), 1)
+  T.contains(h.logText(), "loot granted (alpha): its own map drop again, drop row level 0 (boss level 52, members of the raided clan in the base (the boss's place could not be read)) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
   T.contains(h.linesWith("loot receiver")[1], "loot receiver 1 of 1 (alpha): ")
   local c = ps[1].counts
   local function within(item, lo, hi) T.truthy(c[item] and c[item] >= lo and c[item] <= hi, item .. " " .. tostring(c[item]) .. " not in " .. lo .. ".." .. hi) end
-  within("Money", 2200, 5000); within("DogCoin", 60, 100); within("ExpBoost_04", 10, 20)
-  within("PalSphere_Giga", 5, 10); within("PalSphere_Tera", 4, 8)
-  local souls = (c.PalUpgradeStone2 or 0) + (c.PalUpgradeStone3 or 0)
-  T.truthy(souls >= 2 and souls <= 4, "one Pal soul option, about half a tower's: " .. souls)
+  within("PalCrystal_Ex", 3, 5); within("PalItem_ToSell_01", 3, 5)
+  T.eq(c.Meat, nil, "a rate-0 line never drops")
   local n = 0
-  for item in pairs(c) do
-    n = n + 1
-    T.falsy(item:find("LvUP") or item:find("Rankup") or item:find("Lotus") or item:find("SkillCard") or item:find("WorkSuitability"), "never " .. item)
-  end
-  T.truthy(n <= 7, "the alpha's own lines only: " .. n)
+  for _ in pairs(c) do n = n + 1 end
+  T.eq(n, 2, "the Ancient Civilization Parts and the Precious item, nothing else")
   -- a tower boss's death is still granted the tower table, without the alpha mark
   local w2, ps2 = aworld()
   local h2 = aboot(w2, "")
@@ -4445,26 +4435,34 @@ T.test("AB loot: the alpha's death grants the alpha table of its bracket, once, 
   T.contains(h2.logText(), "the boss died (level 52)")
   T.contains(h2.logText(), "loot granted: bracket 50")
   T.notContains(h2.logText(), "(alpha)")
-  T.truthy(ps2[1].counts.Money >= 4400, "the tower's gold, not the alpha's")
+  T.truthy(ps2[1].counts.Money >= 4400, "the tower's gold")
+  T.eq(ps2[1].counts.PalCrystal_Ex, nil)
 end)
 
-T.test("AB loot: the alpha table is checked at start-up like the tower's: an unknown item drops its line, no table grants nothing", function()
-  local function lootWith(edit) return "local r = dofile('" .. mod .. "/loot.lua')\n" .. edit .. "\nreturn r" end
-  local w = aworld()
-  local h = aboot(w, "", { loot = lootWith("r.alpha[50].always[1].item = 'NoSuchItem'") })
-  T.contains(h.logText(), "alpha loot bracket 50 always line 1 dropped: item NoSuchItem is not a row of the item table")
-  T.contains(h.logText(), "alpha loot kept: ")
-  T.contains(h.logText(), "1 dropped for a reason above")
-  -- no alpha table at all in loot.lua
-  local w2, ps2 = aworld()
-  local h2 = aboot(w2, "", { loot = lootWith("r.alpha = nil") })
-  T.contains(h2.logText(), "alpha loot: loot.lua has no alpha table, an alpha's death grants nothing of Reprisal's")
+T.test("AB loot: the alpha drop is read at start-up: an unknown item leaves its line, no drop table or no row grants nothing of Reprisal's", function()
+  local w = M.newWorld({ items = ITEMS, alphaIds = ALPHA_IDS, dropRows = { BOSS_AlphaTwo000 = { "BOSS_AlphaTwo", 0, { { "NoSuchItem", 100.0, 1, 1 }, { "PalItem_ToSell_01", 100.0, 2, 2 } } } } })
+  w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43, 43, 43, 43, 43, 43, 43, 43, 43, 43 } })
+  local p = w.addPlayer({ level = 43, pos = { x = 1000.0, y = 1000.0, z = 0.0 }, alphas = ALL_BEATEN })
+  local h = aboot(w, "")
+  T.contains(h.logText(), "alpha drop of BOSS_AlphaTwo: item NoSuchItem is not a row of the item table, left out")
   M.script({ 0.34 })
-  local inc = palRaid(h2, w2, G3)
-  T.eq(h2.members(inc)[1], TWO, "the alpha still comes")
-  h2.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
+  local inc = palRaid(h, w, G3)
+  h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
+  T.eq(p.counts.PalItem_ToSell_01, 2); T.eq(p.counts.NoSuchItem, nil)
+  -- no drop table at all
+  local w2 = M.newWorld({ items = ITEMS, alphaIds = ALPHA_IDS, noDropTable = true })
+  w2.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43, 43, 43, 43, 43, 43, 43, 43, 43, 43 } })
+  local p2 = w2.addPlayer({ level = 43, pos = { x = 1000.0, y = 1000.0, z = 0.0 }, alphas = ALL_BEATEN })
+  local h2 = aboot(w2, "")
+  T.contains(h2.logText(), "alpha drop: DT_PalDropItem not found: an alpha's death grants nothing of Reprisal's (the game's own drop stays)")
+  T.contains(h2.logText(), "start-up finished")
+  M.script({ 0.34 })
+  local inc2 = palRaid(h2, w2, G3)
+  T.eq(h2.members(inc2)[1], TWO, "the alpha still comes")
+  h2.dead(inc2, "BOSS_AlphaTwo"); M.runOnce()
+  T.contains(h2.logText(), "alpha died: no drop row of BOSS_AlphaTwo was read, nothing of Reprisal's to grant (the game's own drop stays)")
   T.eq(#w2.grants, 0)
-  T.contains(h2.logText(), "alpha died: the loot table is empty or was not loaded, nothing to grant")
+  T.eq(next(p2.counts or {}), nil)
 end)
 
 T.test("AB human raids: unchanged: the tower boss and its announcement, never an alpha, alphas on", function()

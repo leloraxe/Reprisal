@@ -6,15 +6,16 @@ dedicated server, or the game of the player who hosts the world. It needs no Pal
 Raids on your bases can now bring a boss:
 
 - **Human raids bring a tower boss**: Zoe, Lily, Axel, Marcus, Victor, Saya or Bjorn, with their own clan's men.
-- **Raids of Pals bring an alpha**, one of the alphas found on the map. It drops what it drops on the map, plus a bonus.
+- **Raids of Pals bring an alpha**, one of the alphas found on the map. It drops what it drops on the map (Ancient
+  Civilization Parts and a Precious item), and Reprisal gives the same drop again.
 - **The boss is scaled to you.** Its level follows the players in the base, their strongest Pals and the base level,
   kept between `minLevel` and `maxLevel` (100 by default, above the game's own cap of 80), and its wave is raised to match.
   It never drops during a raid, even when you go out to meet the raiders.
 - **Only bosses your guild has beaten.** A tower boss comes only if an online guild member has beaten its tower; an
   alpha only if one has defeated it on the map, and only once your boss level reaches its map level.
 - **Loot straight into your inventory** when the boss dies, for your guild's members in the base or near the boss: gold,
-  Dog Coins, Training Manuals, spheres, Pal Souls, and for tower bosses a chance at work books, a Lotus, a Training Crystal
-  and skill cards. Alphas give a smaller bonus.
+  Dog Coins, Training Manuals, spheres, Pal Souls, and a chance at work books, a Lotus, a Training Crystal and skill cards.
+  An alpha gives a second copy of its own map drop instead.
 
 ## How a boss comes
 

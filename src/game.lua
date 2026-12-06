@@ -8,6 +8,7 @@ return function(X)
 
   G.PATHS = {
     invader = "/Game/Pal/DataTable/Invader/DT_PalInvader.DT_PalInvader",
+    drop = "/Game/Pal/DataTable/Character/DT_PalDropItem.DT_PalDropItem",
     utility = "/Script/Pal.Default__PalUtility",
   }
   G.MONSTER_TABLES = {
@@ -223,6 +224,39 @@ return function(X)
     end
     if #rows == 0 then return nil, "no readable row in DT_PalInvader (" .. how .. ")" end
     return rows, how
+  end
+
+  -- The game's map drop of the alphas (DT_PalDropItem, read in the 1.0.5 dump: CharacterID, Level, then ItemId1..10, Rate1..10 in
+  -- percent, min1..10 and Max1..10, sic; an empty slot reads None). An alpha's row gives its Ancient Civilization Parts and its
+  -- Precious item; its species parts sit there at rate 0. Only rows whose name starts with BOSS_ (any case: alphas.lua has a
+  -- Boss_Anubis) are read, and only those of `wanted` (lower-case id -> the alpha's own id) are kept, under the alpha's own id:
+  -- a list of { id, level, lines = { {item, rate, min, max} } }, lines of rate 0 left out.
+  -- Read once at start-up, never inside a hook frame.
+  function G.dropRows(wanted)
+    local dt = G.find(G.PATHS.drop)
+    if not dt then return nil, "DT_PalDropItem not found" end
+    local names = {}
+    pcall(function() dt:ForEachRow(function(name, row) names[#names + 1] = G.str(name) end) end)
+    if #names == 0 then return nil, "DT_PalDropItem lists no row (ForEachRow)" end
+    local out = {}
+    for _, name in ipairs(names) do
+      if type(name) == "string" and name:sub(1, 5):upper() == "BOSS_" then
+        local row = findRow(dt, name)
+        local id = wanted[(row ~= nil and G.readStr(row, "CharacterID") or "?"):lower()]
+        if id then
+          local lines = {}
+          for i = 1, 10 do
+            local item, rate = G.readStr(row, "ItemId" .. i), G.readNum(row, "Rate" .. i)
+            local mn, mx = G.readNum(row, "min" .. i), G.readNum(row, "Max" .. i)
+            if item ~= "?" and item ~= "None" and rate and rate > 0 and mn and mx then
+              lines[#lines + 1] = { item = item, rate = rate, min = mn, max = mx }
+            end
+          end
+          out[#out + 1] = { id = id, level = G.readNum(row, "Level") or 0, lines = lines }
+        end
+      end
+    end
+    return out, #names .. " rows listed"
   end
 
   -- Group name of one raid row, or nil + reason. (The probe read row=139 this way.)

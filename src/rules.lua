@@ -1011,6 +1011,54 @@ function R.rollBracket(plan, bossId, bracket, rng)
   return out
 end
 
+-- THE ALPHA'S BONUS (PK, 2026-12-06: "more Parts + Precious"): a second copy of the alpha's own map drop, its rows of the
+-- game's DT_PalDropItem (G.dropRows). rows: list of { id, level, lines }; itemExists(id) -> true/false/nil. Returns the plan
+-- { byId = id -> rows sorted by level, lines = n } and notes (a line whose item is not a row of the item table goes).
+function R.alphaDropPlan(rows, itemExists)
+  local plan, notes = { byId = {}, lines = 0 }, {}
+  for _, r in ipairs(rows or {}) do
+    local kept = {}
+    for _, l in ipairs(r.lines or {}) do
+      local mn, mx = math.tointeger(l.min), math.tointeger(l.max)
+      if itemExists(l.item) == false then
+        notes[#notes + 1] = "alpha drop of " .. r.id .. ": item " .. l.item .. " is not a row of the item table, left out"
+      elseif type(l.rate) == "number" and l.rate > 0 and mn and mx and mn >= 0 and mx >= mn then
+        kept[#kept + 1] = { item = l.item, chance = math.min(l.rate, 100) / 100, min = mn, max = mx }
+      end
+    end
+    if #kept > 0 then
+      local list = plan.byId[r.id] or {}
+      list[#list + 1] = { level = r.level or 0, lines = kept }
+      table.sort(list, function(a, b) return a.level < b.level end)
+      plan.byId[r.id] = list
+      plan.lines = plan.lines + #kept
+    end
+  end
+  return plan, notes
+end
+
+-- The drop row of an alpha for a level: the highest row level at or below it, else its lowest (how the game picks among an
+-- id's rows is inferred, not read). Returns the row { level, lines } or nil.
+function R.dropFor(plan, id, level)
+  local list = plan and plan.byId[id]
+  if not list then return nil end
+  local best = list[1]
+  for _, r in ipairs(list) do if type(level) == "number" and r.level <= level then best = r end end
+  return best
+end
+
+-- One roll of a drop row: each line on its own chance, its count between min and max.
+function R.rollDrop(row, rng)
+  local out = {}
+  for _, line in ipairs(row and row.lines or {}) do
+    if hit(line.chance, rng) then
+      local n = count(line, rng)
+      if n > 0 then out[#out + 1] = { item = line.item, count = n } end
+    end
+  end
+  return out
+end
+
 function R.lootText(rolled)
   local t = {}
   for _, r in ipairs(rolled) do t[#t + 1] = r.item .. " x" .. r.count end
