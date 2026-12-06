@@ -1050,6 +1050,28 @@ T.test("P8 dev force: the wave count waits for the game's first wave, and a coun
   T.eq(#h2.linesWith("older record under this raid's key was dropped"), 0)
 end)
 
+T.test("P8 dev force with waveChange on: the forced raid draws 4 or 5 waves like any tower boss raid, the boss in the last", function()
+  local w, base = world()
+  local obs = M.newObject("PalInvaderBaseCampObserver", { TargetBaseCampID = { A = base.gid.A, B = base.gid.B, C = base.gid.C, D = base.gid.D }, bIsInvading = false })
+  rawget(w.manager, "_p").Observers = M.tmap({ { base.gid, obs } })
+  local info = w.addInvaderInfo({ asManager = true, waveMax = 3 })
+  local h = M.boot({ world = w, config = cfgSource("cfg.dev = true\ncfg.waveChange = true") })
+  M.script({ 0.3 })   -- the first of 4 or 5
+  h.send("raid 1 Police")
+  local inc = announced(h, w, "139", M.crowd(6, "Male_Ninja01", 39))   -- the game drew a ninja raid of 3 waves
+  local seen = {}
+  for i = 1, 4 do
+    if i > 1 then M.refill(inc, M.crowd(8, "Male_Ninja01", 39)) end
+    h.wave(inc)
+    seen[i] = h.members(inc)
+  end
+  T.contains(h.logText(), "dev force: Invader_Group_NPC_Grade3_Ninja (3 waves) turns to Invader_Group_NPC_Police (3 waves), boss GYM_Horus | waveChange: 4 waves (drew 0.300)")
+  T.eq(rawget(info, "_p").WaveMax, 4)
+  T.eq(#h.linesWith("raid turned to Police"), 4, "wave 4 is the Police's too")
+  T.falsy(seen[3][1]:match("^GYM_"), "no boss in wave 3")
+  T.truthy(seen[4][1]:match("^GYM_Horus/"), "Marcus leads wave 4: " .. tostring(seen[4][1]))
+end)
+
 T.test("P8 dev on: the roster verb names the failing step", function()
   local w = M.newWorld()
   w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, noDirector = true })

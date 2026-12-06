@@ -574,6 +574,7 @@ MUTATIONS = [
     ('the wave count does not wait for the game', [(B, 'if not (okS and started == true and (G.readNum(info, "WaveMax") or 0) > 0) then', 'if false then')], 'P8 dev force: the wave count waits'),
     ('the wave count is not read again', [(B, '      G.later(B.WAVE_CHECK_MS, function() B.checkWaves(key, rec) end)\n', '')], 'P8 dev force: the wave count waits'),
     ('a count the game set back is accepted', [(B, '    if now == rec.waveTarget then', '    if true then')], 'P8 dev force: the wave count waits'),
+    ('a forced raid ignores waveChange', [(B, '    if own and cfg.waveChange then', '    if false then')], 'P8 dev force with waveChange on'),
     ('a forced raid still rolls', [(H, '    if rec.forced and not rec.decided then B.forceDecide(key, rec, group) end', '    if false then B.forceDecide(key, rec, group) end')], 'P8 dev force'),
     ('the title is written at every wave', [(B, '    if done > 0 and not rec.titleTried then', '    if done > 0 then')], 'RB title: the turned raid takes'),
     ('the title ignores the wave counts', [(B, '    if not mine or mine ~= theirs then', '    if not mine then')], 'RB title: kept when'),

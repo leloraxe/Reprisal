@@ -317,7 +317,7 @@ end)
 
 T.test("R4 the chance: one roll in decide, only for an eligible raid, the counters move through state.lua only", function()
   local b, h = code["src/boss.lua"], code["src/hooks.lua"]
-  T.eq(count(b, "X%.rng%("), 5, "five draws in boss.lua: the chance roll in decide and the same roll made when the negotiator stands (B.preRoll), the pick among the eligible bosses in chooseBoss and among the eligible alphas in chooseAlpha, and the 4-or-5 waves of a tower raid in planWaves (config.waveChange)")
+  T.eq(count(b, "X%.rng%("), 6, "six draws in boss.lua: the chance roll in decide and the same roll made when the negotiator stands (B.preRoll), the pick among the eligible bosses in chooseBoss and among the eligible alphas in chooseAlpha, and the 4-or-5 waves of a tower raid in planWaves and of a forced raid in forceDecide (config.waveChange)")
   T.contains(block(b, "function B.chooseBoss", "function B.count"), "X.rng()")
   T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "X.rng()")
   T.eq(count(h, "X%.rng"), 0, "hooks.lua rolls nothing itself")

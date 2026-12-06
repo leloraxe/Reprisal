@@ -1066,9 +1066,15 @@ return function(X)
     local _, grade = R.parseGroup(group)
     if type(grade) ~= "number" then grade = R.groupGrade(group) end
     local tgroup = R.targetGroup(f.faction, grade)
-    local n = tgroup and X.prep.waves and X.prep.waves[tgroup]
-    X.log(string.format("dev force: %s (%s waves) turns to %s (%s waves), boss %s", tostring(group), tostring(rec.total or "?"),
-      tostring(tgroup or "no group of that grade"), tostring(n or "?"), f.bossId))
+    local own = tgroup and X.prep.waves and X.prep.waves[tgroup]
+    local n, drew = own, nil
+    if own and cfg.waveChange then   -- a tower boss raid has 4 or 5 waves (PK), a forced one too
+      drew = X.rng()
+      n = R.wavePlan(false, own, drew)
+    end
+    X.log(string.format("dev force: %s (%s waves) turns to %s (%s waves), boss %s%s", tostring(group), tostring(rec.total or "?"),
+      tostring(tgroup or "no group of that grade"), tostring(own or "?"), f.bossId,
+      drew and string.format(" | waveChange: %d waves (drew %.3f)", n, drew) or ""))
     if n and rec.total and n ~= rec.total then
       rec.waveTarget = n
       rec.waveState = "pending"
