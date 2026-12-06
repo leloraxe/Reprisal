@@ -109,6 +109,18 @@ function R.firstRows(rows)
 end
 
 -- The group a raid of `faction` is made of at `grade`: the Police have one group, the others one per grade.
+-- The grade number in any raid group name (a raid of Pals has one too: Invader_Group_Monster_Grade4_Sakurajima), or nil.
+function R.groupGrade(name)
+  if type(name) ~= "string" then return nil end
+  local g = name:match("^Invader_Group_[%w]+_Grade(%d+)_")
+  return g and tonumber(g) or nil
+end
+
+-- Two base ids (tables of A, B, C, D) are the same base.
+function R.sameGid(a, b)
+  return type(a) == "table" and type(b) == "table" and a.A == b.A and a.B == b.B and a.C == b.C and a.D == b.D
+end
+
 function R.targetGroup(faction, grade)
   if faction == "Police" then return "Invader_Group_NPC_Police" end
   if type(faction) ~= "string" or not faction:match("^%w+$") or type(grade) ~= "number" then return nil end

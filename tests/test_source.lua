@@ -159,7 +159,8 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     lastNote = "note", clanUsed = "clan", decided = { ['"hit"'] = true, ['"miss"'] = true }, bossRaid = "true", settled = "true", raisedTo = "X.chance.advance(clan)",
     stepAt = "X.chance.step(clan)", counted = "true", synced = "true", preClaimed = "true", preRoll = "p",   -- preRoll: the plain pre-roll table of B.claimPreRoll
     group = "copyGid(group)", clan = "R.clanKey(rec.group)", clanWhy = { ["nil"] = true, gwhy = true },
-    chosenBoss = "pick.id", bossFaction = "pick.faction", alphaPick = "pick",
+    chosenBoss = { ["pick.id"] = true, ["f.bossId"] = true }, bossFaction = { ["pick.faction"] = true, ["f.faction"] = true }, alphaPick = "pick",
+    forced = "f", wavePlanned = "true", bossWave = "n",   -- the dev force (B.claimForce): a plain table of a base id copy, strings and numbers
     alphaGate = "{ keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }",   -- plain values: spawner names set true, a boolean
     turnSkipped = "true", turnGrade = "picked", titleTried = "true", titleRow = "row",
     waveTarget = "n", waveState = { ['"pending"'] = true, ['"failed"'] = true, ['"ok"'] = true },
@@ -172,7 +173,7 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     local ok = want == value or (type(want) == "table" and want[value] == true)
     T.truthy(ok, "rec." .. field .. " = " .. value)
   end
-  T.eq(seen, 34, "the record fields boss.lua writes (two more: the raid's title, B.retitle)")
+  T.eq(seen, 43, "the record fields boss.lua writes (nine more: the dev force, B.claimForce and B.forceDecide)")
   T.contains(b, "rec.gates[id] = { answer = g.answer, online = g.counts.online }")
   T.contains(b, "local function copyGid(g) return g and { A = g.A, B = g.B, C = g.C, D = g.D } or nil end")
   T.contains(b, "local function copyPos(p) return p and { x = p.x, y = p.y, z = p.z } or nil end")

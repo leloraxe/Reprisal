@@ -55,6 +55,7 @@ looked into and patched.
   must be caught by its named test).
 - Developer file interface: off unless `dev = true` in `config.lua`. Then `Scripts/cmd.txt` takes one line
   `<id> <verb> [base]` and `Scripts/reply.txt` answers `<id> OK|ERR <text>`. Verbs: `status`, `bases`, `roster <base>`,
-  `level <base>`, `beaten <base>`, `raid <base>`, `announce <text>`.
+  `level <base>`, `beaten <base>`, `raid <base> [clan]`, `announce <text>`. With a clan (`Ninja`, `Police`...), the next raid
+  at that base becomes that clan's raid with its tower boss, whatever the game drew (no roll, no gate).
 
 Made by leloraxe, with Codex and Claude. See `LICENSE.txt`.

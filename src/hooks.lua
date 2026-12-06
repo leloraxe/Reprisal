@@ -45,7 +45,7 @@ return function(X)
         local n = 0
         for _ in pairs(p.waves) do n = n + 1 end
         X.log(string.format("raid table read: %d rows, %d groups (%s)", #rows, n, how))
-        if cfg.bossChoice == "random" or cfg.waveChange then
+        if cfg.bossChoice == "random" or cfg.waveChange or cfg.dev then   -- dev: the forced raid (`raid <base> <clan>`) turns too
           p.members = R.memberTable(rows)   -- group -> wave -> kinds of member: what a raid turned to another clan is made of
           p.firstRows = R.firstRows(rows)   -- group -> wave-1 row name: the title a turned raid takes (B.retitle)
           local withMembers = 0
@@ -194,10 +194,11 @@ return function(X)
     local group, why = G.rowGroup(row)
     if not group then once("nogroup-" .. key, "wave ignored: " .. tostring(why)); return end
     local faction, notHuman = R.parseGroup(group)
+    local forced = prior ~= nil and prior.forced ~= nil   -- dev `raid <base> <clan>`: claimed at the raid's start, kept by its record
     -- A raid of Pals (config.alphas, at least one alpha kept): it rolls like a human raid, for an alpha instead of a tower boss.
     -- Without alphas it is only counted, as before.
     local alphaRaid = false
-    if not faction then
+    if not faction and not forced then
       if notHuman == "monster" and B.alphasOn() then
         alphaRaid = true
       else
@@ -208,7 +209,7 @@ return function(X)
     end
     -- bossChoice "faction": the raid's own faction decides the boss. "random": every human-faction raid may take any switched-on
     -- boss (chosen at the roll, B.decide), so the boss is not known until then.
-    local random = not alphaRaid and cfg.bossChoice == "random"
+    local random = forced or (not alphaRaid and cfg.bossChoice == "random")
     local bossId = (not random and not alphaRaid) and X.prep.bosses[faction] or nil
     if alphaRaid then
       -- the boss is an alpha, drawn at the roll (B.decide): bossChoice and the tower bosses do not matter here
@@ -242,10 +243,12 @@ return function(X)
     local at = rec.bossWave or total   -- the wave that takes the boss: the last, or wave 4 of an alpha raid
     local isLast = at ~= nil and rec.wave == at
     local mark = ""
-    if total and rec.wave == total then mark = ", LAST WAVE" elseif isLast then mark = ", ALPHA WAVE (the group has " .. total .. ")" end
+    if total and rec.wave == total then mark = ", LAST WAVE"
+    elseif isLast then mark = (rec.alphaRaid and ", ALPHA WAVE" or ", BOSS WAVE") .. " (the group has " .. total .. ")" end
     X.log(string.format("wave %d/%s of %s (%s)%s%s", rec.wave, total and tostring(total) or "?", group, faction or "Pals", mark,
       (rec.wave == 1 and rec.fromInit) and ", prepared at the raid's start" or ""))
     -- an alpha raid decides by its own wave at the latest: a roll after it could say boss with no wave left to place it
+    if rec.forced and not rec.decided then B.forceDecide(key, rec, group) end   -- dev: no roll, the clan's boss
     if not rec.decided and (not rec.bossWave or rec.wave <= rec.bossWave) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
     if rec.decided == "hit" then B.afterHit(key, rec) end   -- the waves of a boss raid (plain values, work queued)
     B.waveGiveUp(rec)

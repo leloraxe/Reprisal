@@ -1,7 +1,7 @@
 -- Reprisal: the developer file interface. Loaded as `return function(X) ... end`, started by main ONLY when
 -- config.dev is true: with dev off this file is not even loaded, no command file is opened and no timer polls.
 -- Protocol (the probe's): Scripts/cmd.txt in, one line `<id> <verb> [args]`; Scripts/reply.txt out, one line
--- `<id> OK|ERR <text>` per command. Verbs: status, bases, roster <base>, level <base>, beaten <base>, raid <base>, announce <text>.
+-- `<id> OK|ERR <text>` per command. Verbs: status, bases, roster <base>, level <base>, beaten <base>, raid <base> [clan], announce <text>.
 return function(X)
   local R, G, B, T, cfg = X.rules, X.game, X.boss, X.text, X.cfg
   local D = {}
@@ -84,9 +84,25 @@ return function(X)
       d.alphaRead or 0, #d.alphaKeys, #d.alphaKeys > 0 and table.concat(d.alphaKeys, ",", 1, math.min(#d.alphaKeys, 80)) or "none")
   end
 
+  -- `raid <base> [<clan>]`: with a clan (Ninja, Police, Labman...), the next raid at that base becomes that clan's raid with
+  -- its tower boss, whatever the game drew (B.forceDecide): no roll, no gate; members, wave count and title follow the clan.
   handlers.raid = function(args)
+    local clan = #args == 2 and args[2] or nil
+    if clan then args = { args[1] } end
     local base, bases = baseArg(args, "raid")
-    if not base then return false, bases end
+    if not base then return false, (bases or "") .. " (raid <base> [<clan>])" end
+    local force
+    if clan then
+      local bossId = X.prep.bosses[clan]
+      if not bossId then
+        local known = {}
+        for f in pairs(X.prep.bosses) do known[#known + 1] = f end
+        table.sort(known)
+        return false, "no boss for clan '" .. clan .. "': " .. table.concat(known, ", ")
+      end
+      if not base.gid then return false, "base " .. base.index .. " has no readable id" end
+      force = { gid = { A = base.gid.A, B = base.gid.B, C = base.gid.C, D = base.gid.D }, index = base.index, faction = clan, bossId = bossId, at = X.now() }
+    end
     for _, inc in ipairs(G.incidents()) do
       local t = G.targetBase(inc, bases)
       if t and t.index == base.index then return false, "refused: a live raid already targets base " .. base.index end
@@ -94,6 +110,10 @@ return function(X)
     local near = G.playersNear(base.pos, cfg.playerRadiusCm)
     if #near < 1 then return false, "refused: no player stands in base " .. base.index .. " (the request only works with a player there)" end
     local ok, text = G.requestRaid(base)
+    if ok and force then
+      X.devForce = force
+      text = text .. " | the next raid at base " .. base.index .. " is forced to " .. clan .. " (" .. force.bossId .. ") for " .. B.FORCE_SECONDS // 60 .. " min"
+    end
     return ok, text
   end
 

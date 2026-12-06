@@ -10,6 +10,7 @@ return function(X)
   -- WithDelay(0, ...) call) and runs on the game thread after the hook returned.
   B.DEFER_MS = 0
   B.RETRY_MS = 3000
+  B.FORCE_SECONDS = 900   -- a forced raid (dev `raid <base> <clan>`) waits this long for its raid, then is dropped
   B.FOLLOW_MS = 15000
 
   -- Plain copies for the raid record: numbers only, never a game object.
@@ -363,6 +364,7 @@ return function(X)
       if not inc then return fail("the raid is not found again") end
       local base = G.targetBase(inc, G.bases())
       if not base then return fail("the raided base could not be found") end
+      if wave == 0 and X.devForce then B.claimForce(rec, base) end
       local level, d = B.computeLevel(base)
       if level and rec.pre and rec.pre.level > level then
         -- the players who stood in the base earlier still count: a reading taken while they fight outside never lowers the boss
@@ -528,6 +530,7 @@ return function(X)
     local n, nwhy = G.memberCount(inc)
     if not n or n < 1 then return skip(n and "the member array is empty" or nwhy) end
     local _, grade = R.parseGroup(group)
+    if type(grade) ~= "number" then grade = R.groupGrade(group) end   -- a raid of Pals has a grade too (a forced raid)
     if target ~= "Police" and not grade then
       grade = rec.turnGrade
       if not grade then
@@ -563,7 +566,8 @@ return function(X)
     local row = X.prep.firstRows and X.prep.firstRows[tgroup]
     if not row then return kept("no wave-1 row of " .. tostring(tgroup) .. " in the raid table") end
     local mine, theirs = X.prep.waves and X.prep.waves[group], X.prep.waves and X.prep.waves[tgroup]
-    if not mine or mine ~= theirs then
+    local live = rec.forced and rec.waveTarget or mine   -- a forced raid's wave count is written to the clan's own
+    if not live or live ~= theirs then
       return kept(string.format("%s has %s waves and %s has %s", tostring(group), tostring(mine or "?"), tgroup, tostring(theirs or "?")))
     end
     local was = rec.row
@@ -995,6 +999,47 @@ return function(X)
     X.log(string.format("waves: wave %d is beyond the group's own %d: its %d members are those of wave %d of %s%s", rec.wave, rec.total, n, plan.wave, group,
       done < n and (" (" .. (n - done) .. " not written)") or ""))
     return done > 0
+  end
+
+  -- DEVELOPER: a forced raid (dev `raid <base> <clan>`). At the raid's start, outside any frame: the pending force is taken by
+  -- the first raid at its base, or dropped when it waited longer than B.FORCE_SECONDS.
+  function B.claimForce(rec, base)
+    local f = X.devForce
+    if X.now() - f.at > B.FORCE_SECONDS then
+      X.devForce = nil
+      X.log("dev force dropped: no raid came at base " .. f.index .. " within " .. B.FORCE_SECONDS // 60 .. " min")
+      return
+    end
+    if not R.sameGid(f.gid, base.gid) then return end
+    X.devForce = nil
+    rec.forced = f
+    X.log("dev force: this raid at base " .. f.index .. " becomes " .. f.faction .. " with " .. f.bossId)
+  end
+
+  -- At the forced raid's first wave (hook frame, plain values): no roll and no gate, the boss is the clan's; the wave count
+  -- becomes that of the clan's group of the raid's grade, written like config.waveChange's (B.writeWaves), so the boss comes in
+  -- the clan's last wave and the title can follow.
+  function B.forceDecide(key, rec, group)
+    local f = rec.forced
+    B.count(rec)
+    rec.decided = "hit"
+    rec.bossRaid = true
+    rec.chosenBoss = f.bossId
+    rec.bossFaction = f.faction
+    -- config.waveChange draws nothing for it: the clan's count is the plan
+    rec.wavePlanned = true
+    local _, grade = R.parseGroup(group)
+    if type(grade) ~= "number" then grade = R.groupGrade(group) end
+    local tgroup = R.targetGroup(f.faction, grade)
+    local n = tgroup and X.prep.waves and X.prep.waves[tgroup]
+    X.log(string.format("dev force: %s (%s waves) turns to %s (%s waves), boss %s", tostring(group), tostring(rec.total or "?"),
+      tostring(tgroup or "no group of that grade"), tostring(n or "?"), f.bossId))
+    if n and rec.total and n ~= rec.total then
+      rec.waveTarget = n
+      rec.waveState = "pending"
+      rec.bossWave = n
+      G.later(B.DEFER_MS, function() B.writeWaves(key, rec) end)
+    end
   end
 
   -- A raid's roll said boss: the waves (the price was set when its negotiator stood).

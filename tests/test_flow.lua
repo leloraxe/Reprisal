@@ -984,6 +984,38 @@ T.test("P8 dev on: raid <base> asks the native route, refused with a raid alread
   T.eq(#w2.managerCalls, 0)
 end)
 
+T.test("P8 dev force: raid <base> <clan> turns the next raid there, a raid of Pals too, into that clan with its boss, its wave count and its title", function()
+  local h, w = devBoot()
+  local info = w.addInvaderInfo({ asManager = true, waveMax = 4 })
+  local ok, text = h.send("raid 1 Ninja")
+  T.truthy(ok, text)
+  T.contains(text, "the next raid at base 1 is forced to Ninja (GYM_MoonQueen) for 15 min")
+  ok, text = h.send("raid 1 Nobody")
+  T.eq(ok, false); T.contains(text, "no boss for clan 'Nobody'")
+  local inc = announced(h, w, "154", M.crowd(9, "LizardMan", 40))   -- the game drew a raid of Pals of 4 waves
+  local seen = {}
+  for i = 1, 3 do
+    if i > 1 then M.refill(inc, M.crowd(9, "LizardMan", 40)) end
+    h.wave(inc)
+    seen[i] = h.members(inc)
+  end
+  T.contains(h.logText(), "dev force: this raid at base 1 becomes Ninja with GYM_MoonQueen")
+  T.contains(h.logText(), "dev force: Invader_Group_Monster_Grade4_Sakurajima (4 waves) turns to Invader_Group_NPC_Grade4_Ninja (3 waves), boss GYM_MoonQueen")
+  T.eq(rawget(info, "_p").WaveMax, 3, "the Ninja's wave count")
+  T.contains(h.logText(), "raid title turned to Invader_Group_NPC_Grade4_Ninja (row 142, was 154)")
+  T.eq(M.str(inc.ChosenInvaderDataRowName), "142")
+  T.eq(#h.linesWith("raid turned to Ninja"), 3, "every wave is the Ninja's")
+  T.truthy(seen[1][1]:match("^Male_Ninja") or seen[1][1]:match("Ninja"), "wave 1 is ninjas: " .. tostring(seen[1][1]))
+  T.truthy(seen[3][1]:match("^GYM_MoonQueen/"), "Saya leads wave 3, the Ninja's last: " .. tostring(seen[3][1]))
+  T.eq(#h.linesWith("alpha raid"), 0, "no alpha in a forced raid")
+  T.eq(#h.linesWith("boss chance"), 0, "no roll")
+  T.eq(#h.linesWith("older record under this raid's key was dropped"), 0)
+  -- the force is used once: the next raid at the base is the game's own
+  local inc2 = announced(h, w, "154", M.crowd(9, "LizardMan", 40), { name = "Second" })
+  h.wave(inc2)
+  T.eq(#h.linesWith("dev force: this raid"), 1, "taken once")
+end)
+
 T.test("P8 dev on: the roster verb names the failing step", function()
   local w = M.newWorld()
   w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, noDirector = true })
