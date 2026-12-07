@@ -45,7 +45,7 @@ return function(X)
         local n = 0
         for _ in pairs(p.waves) do n = n + 1 end
         X.log(string.format("raid table read: %d rows, %d groups (%s)", #rows, n, how))
-        if cfg.bossChoice == "random" or cfg.dev then   -- dev: the forced raid (`raid <base> <clan>`) turns too
+        if cfg.bossChoice == "random" or X.dev then   -- dev: the forced raid (`raid <base> <clan>`) turns too
           p.members = R.memberTable(rows)   -- group -> wave -> kinds of member: what a raid turned to another clan is made of
           p.firstRows = R.firstRows(rows)   -- group -> wave-1 row name: the title a turned raid takes (B.retitle)
           local withMembers = 0
@@ -206,7 +206,7 @@ return function(X)
     local group, why = G.rowGroup(row)
     if not group then once("nogroup-" .. key, "wave ignored: " .. tostring(why)); return end
     local faction, notHuman = R.parseGroup(group)
-    local forced = prior ~= nil and prior.forced ~= nil   -- dev `raid <base> <clan>`: claimed at the raid's start, kept by its record
+    local forced = X.dev and X.dev.forced(prior)   -- dev `raid <base> <clan>`: claimed at the raid's start, kept by its record
     -- A raid of Pals (config.alphas, at least one alpha kept): it rolls like a human raid, for an alpha instead of a tower boss.
     -- Without alphas it is only counted, as before.
     local alphaRaid = false
@@ -260,7 +260,7 @@ return function(X)
     X.log(string.format("wave %d/%s of %s (%s)%s%s", rec.wave, total and tostring(total) or "?", group, faction or "Pals", mark,
       (rec.wave == 1 and rec.fromInit) and ", prepared at the raid's start" or ""))
     -- an alpha raid decides by its own wave at the latest: a roll after it could say boss with no wave left to place it
-    if rec.forced and not rec.decided then B.forceDecide(rec, group) end   -- dev: no roll, the clan's boss
+    if X.dev then X.dev.decide(rec, group) end   -- dev: a forced raid takes no roll, the clan's boss
     if not rec.decided and (not rec.bossWave or rec.wave <= rec.bossWave) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
     at = R.bossWaveOf(rec)
     isLast = at ~= nil and rec.wave == at

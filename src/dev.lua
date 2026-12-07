@@ -84,8 +84,82 @@ return function(X)
       d.alphaRead or 0, #d.alphaKeys, #d.alphaKeys > 0 and table.concat(d.alphaKeys, ",", 1, math.min(#d.alphaKeys, 80)) or "none")
   end
 
+  -- ---------------------------------------------------------------- the forced raid
+
+  D.FORCE_SECONDS = 900   -- a forced raid (`raid <base> <clan>`) waits this long for its raid, then is dropped
+  local pending   -- the force waiting for its raid: set by the raid verb, taken by the first raid at its base (D.claim)
+
+  -- At the raid's start, outside any frame (B.prepareRaid): the pending force is taken by the first raid at its base, or dropped
+  -- when it waited longer than D.FORCE_SECONDS. A raid claimed keeps it in its record (rec.forced).
+  function D.claim(rec, base)
+    local f = pending
+    if not f then return end
+    if X.now() - f.at > D.FORCE_SECONDS then
+      pending = nil
+      X.log("dev force dropped: no raid came at base " .. f.index .. " within " .. D.FORCE_SECONDS // 60 .. " min")
+      return
+    end
+    if not R.sameGid(f.gid, base.gid) then return end
+    pending = nil
+    rec.forced = f
+    X.log("dev force: this raid at base " .. f.index .. " becomes " .. f.faction .. " with " .. f.bossId)
+  end
+
+  -- Hook frame, plain values: is this raid's record one that was claimed? (A raid of Pals claimed turns to the clan too.)
+  function D.forced(rec)
+    return rec ~= nil and rec.forced ~= nil
+  end
+
+  -- At the forced raid's first wave (hook frame, plain values): no roll and no gate, the boss is the clan's. The raid keeps the
+  -- game's own waves: writing PalInvaderInfo.WaveMax cannot add one (the game ends a raid at its table's last wave, whatever the
+  -- count, and sends no other; seen live twice on 2026-12-06), so the mod never writes it. The
+  -- boss comes in that last wave (rec.total) and the members are turned to the clan's own by B.turnRaid, wave by wave.
+  function D.decide(rec, group)
+    local f = rec.forced
+    if not f or rec.decided then return end
+    B.count(rec)
+    rec.decided = "hit"
+    rec.bossRaid = true
+    rec.chosenBoss = f.bossId
+    rec.bossFaction = f.faction
+    local _, grade = R.parseGroup(group)
+    if type(grade) ~= "number" then grade = R.groupGrade(group) end
+    local tgroup = R.targetGroup(f.faction, grade)
+    local own = tgroup and X.prep.waves and X.prep.waves[tgroup]
+    X.log(string.format("dev force: %s (%s waves) turns to %s (%s waves), boss %s in the game's last wave (%s)", tostring(group), tostring(rec.total or "?"),
+      tostring(tgroup or "no group of that grade"), tostring(own or "?"), f.bossId, tostring(rec.total or "?")))
+  end
+
+  -- ---------------------------------------------------------------- the negotiator's seams (log lines only)
+
+  local seamsSeen = {}   -- "<incident key>|<seam>" -> true: one line per seam of a visitor
+
+  -- Hook frame, plain values: a visitor incident reached one of the two seams; the line is queued, with the time of the seam.
+  function D.visitorSeen(key, seam)
+    local id = key .. "|" .. seam
+    if seamsSeen[id] then return end
+    seamsSeen[id] = true
+    local t = X.now()
+    G.later(B.DEFER_MS, function()
+      local inc = G.incidentByKey(key)
+      if not inc then X.log("dev: visitor seam " .. seam .. " at t=" .. t .. ": the incident is not found again"); return end
+      local base = G.targetBase(inc, G.bases())
+      local ids = {}
+      for i = 1, (G.memberCount(inc) or 0) do local m = G.memberInfo(inc, i); ids[#ids + 1] = m and m.id or "?" end
+      X.log(string.format("dev: visitor seam %s at t=%d: base %s, InvaderType %s, members [%s], chosen row %s", seam, t,
+        base and tostring(base.index) or "?", T.fmt(G.readNum(inc, "InvaderType")), table.concat(ids, ","), G.readStr(inc, "ChosenInvaderDataRowName")))
+    end)
+  end
+
+  -- Queued poll (B.watchVisitor): the negotiator stands; what his component says.
+  function D.negotiatorFound(baseText, tries, nz)
+    X.log(string.format("dev: negotiator found at base %s after %d poll(s): InvaderCancelCost=%s DestroyBeforeInvadeSeconds=%s FadeOutDestroyDelaySeconds=%s",
+      baseText, tries, T.fmt(G.readNum(nz.comp, "InvaderCancelCost")), T.fmt(G.readNum(nz.comp, "DestroyBeforeInvadeSeconds")),
+      T.fmt(G.readNum(nz.comp, "FadeOutDestroyDelaySeconds"))))
+  end
+
   -- `raid <base> [<clan>]`: with a clan (Ninja, Police, Labman...), the next raid at that base becomes that clan's raid with
-  -- its tower boss, whatever the game drew (B.forceDecide): no roll, no gate; members and title follow the clan, the waves stay the game's own.
+  -- its tower boss, whatever the game drew (D.decide): no roll, no gate; members and title follow the clan, the waves stay the game's own.
   handlers.raid = function(args)
     local clan = #args == 2 and args[2] or nil
     if clan then args = { args[1] } end
@@ -111,8 +185,8 @@ return function(X)
     if #near < 1 then return false, "refused: no player stands in base " .. base.index .. " (the request only works with a player there)" end
     local ok, text = G.requestRaid(base)
     if ok and force then
-      X.devForce = force
-      text = text .. " | the next raid at base " .. base.index .. " is forced to " .. clan .. " (" .. force.bossId .. ") for " .. B.FORCE_SECONDS // 60 .. " min"
+      pending = force
+      text = text .. " | the next raid at base " .. base.index .. " is forced to " .. clan .. " (" .. force.bossId .. ") for " .. D.FORCE_SECONDS // 60 .. " min"
     end
     return ok, text
   end

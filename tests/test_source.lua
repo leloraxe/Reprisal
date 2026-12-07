@@ -155,7 +155,7 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     T.falsy(s:find("\n  X%.[%w_]+ = G%.[%w_]+%("), f)
     T.falsy(s:find("\n  [%w_]+ = G%.[%w_]+%("), f)
   end
-  -- what boss.lua puts in the raid record: numbers, strings, booleans and plain copies
+  -- what boss.lua and dev.lua put in the raid record: numbers, strings, booleans and plain copies
   local b = code["src/boss.lua"]
   local allowed = {
     bossWritten = "true", bossId = "bossId", bossLevel = "level", baseGid = "gid", basePos = "pos",
@@ -163,19 +163,19 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     stepAt = "X.chance.step(clan)", counted = "true", synced = "true", preClaimed = "true", preRoll = "p",   -- preRoll: the plain pre-roll table of B.claimPreRoll
     group = "copyGid(group)", clan = "R.clanKey(rec.group)", clanWhy = { ["nil"] = true, gwhy = true },
     chosenBoss = { ["pick.id"] = true, ["f.bossId"] = true }, bossFaction = { ["pick.faction"] = true, ["f.faction"] = true }, alphaPick = "pick",
-    forced = "f",   -- the dev force (B.claimForce): a plain table of a base id copy, strings and numbers
+    forced = "f",   -- the dev force (D.claim, dev.lua): a plain table of a base id copy, strings and numbers
     alphaGate = "{ keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }",   -- plain values: spawner names set true, a boolean
     turnSkipped = "true", turnGrade = "picked", titleTried = "true", titleRow = "row",
     pre = "{ level = level, wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }",
   }
   local seen = 0
-  for field, value in b:gmatch("\n%s+rec%.([%w_]+) = ([^\n]+)") do
+  for field, value in (b .. "\n" .. code["src/dev.lua"]):gmatch("\n%s+rec%.([%w_]+) = ([^\n]+)") do
     seen = seen + 1
     local want = allowed[field]
     local ok = want == value or (type(want) == "table" and want[value] == true)
     T.truthy(ok, "rec." .. field .. " = " .. value)
   end
-  T.eq(seen, 35, "the record fields boss.lua writes (one more: the dev force, B.claimForce)")
+  T.eq(seen, 35, "the record fields boss.lua and dev.lua write (the dev force is dev.lua's)")
   T.contains(b, "rec.gates[id] = { answer = g.answer, online = g.counts.online }")
   T.contains(b, "local function copyGid(g) return g and { A = g.A, B = g.B, C = g.C, D = g.D } or nil end")
   T.contains(b, "local function copyPos(p) return p and { x = p.x, y = p.y, z = p.z } or nil end")
@@ -198,7 +198,7 @@ T.test("R4 R3 work that must stay out of a hook frame is queued: the loot grant,
   local place = block(b, "function B.place", "function B.followUp")
   T.eq(count(place, "G%.bases%("), 0); T.eq(count(place, "B%.computeLevel%("), 0)
   T.eq(count(b, "B%.computeLevel%("), 2, "its definition and one call: the queued preparation")
-  T.eq(count(b, "G%.bases%("), 4, "the queued preparation, the loot grant, and the queued negotiator tasks (visitorDiag, watchVisitor)")
+  T.eq(count(b, "G%.bases%("), 3, "the queued preparation, the loot grant, and the queued negotiator task (watchVisitor; the dev log of the seams is in dev.lua)")
   -- a raid is keyed by address and object name
   T.contains(code["src/game.lua"], 'return addr .. "|" .. name, true')
   T.contains(code["src/hooks.lua"], "local key = G.incidentKey(inc)")
@@ -217,6 +217,17 @@ T.test("P8 the dev gate: dev.lua is loaded and started only when config.dev is t
       if f ~= "Scripts/main.lua" then T.notContains(code[f], "LoopInGameThreadWithDelay", f) end
     end
   end
+  -- the dev features meet the normal path in a few seams, all of them `X.dev` (nil with dev off): boss.lua and hooks.lua read no cfg.dev
+  for _, f in ipairs({ "src/boss.lua", "src/hooks.lua" }) do
+    T.notContains(code[f], "cfg.dev", f)
+    T.notContains(code[f], "devForce", f)
+    T.notContains(code[f], "forceDecide", f)
+    T.notContains(code[f], "claimForce", f)
+  end
+  T.eq(count(code["src/boss.lua"], "X%.dev%."), 3, "boss.lua: the force claim and the two negotiator log lines")
+  T.eq(count(code["src/hooks.lua"], "X%.dev%."), 2, "hooks.lua: the forced raid's classification and its decision (and the members table: `or X.dev`)")
+  T.contains(code["src/boss.lua"], "if wave == 0 and X.dev then X.dev.claim(rec, base) end")
+  T.contains(code["src/hooks.lua"], "if X.dev then X.dev.decide(rec, group) end")
   T.contains(code["src/dev.lua"], 'X.scripts .. "cmd.txt"')
   T.eq(count(code["src/dev.lua"], "io%.open%("), 2, "dev.lua opens only the command file and the reply file")
 end)

@@ -1018,6 +1018,30 @@ T.test("P8 dev force: raid <base> <clan> turns the next raid there, a raid of Pa
   T.eq(#h.linesWith("dev force: this raid"), 1, "taken once")
 end)
 
+T.test("P8 dev force: a force is taken by the first raid at ITS base only, and dropped after 15 minutes", function()
+  local h, w = devBoot()
+  w.addInvaderInfo({ asManager = true, waveMax = 4 })
+  h.send("raid 1 Ninja")
+  M.clock = M.clock + 15 * 60 + 1   -- the force waited too long
+  local inc = announced(h, w, "154", M.crowd(9, "LizardMan", 40))
+  h.wave(inc)
+  T.eq(#h.linesWith("dev force: this raid"), 0, "too late: not claimed")
+  T.contains(h.logText(), "dev force dropped: no raid came at base 1 within 15 min")
+  T.eq(#h.linesWith("dev force: Invader_Group"), 0, "no forced decision")
+end)
+
+T.test("P8 dev force: a forced raid decides once, the clan's boss, and its record is kept by the forced marker", function()
+  local h, w = devBoot()
+  w.addInvaderInfo({ asManager = true, waveMax = 4 })
+  h.send("raid 1 Ninja")
+  local inc = announced(h, w, "154", M.crowd(9, "LizardMan", 40))
+  for i = 1, 3 do
+    if i > 1 then M.refill(inc, M.crowd(9, "LizardMan", 40)) end
+    h.wave(inc)
+  end
+  T.eq(#h.linesWith("dev force: Invader_Group"), 1, "the forced decision is made at the first wave, never again")
+end)
+
 T.test("P8 dev on: the roster verb names the failing step", function()
   local w = M.newWorld()
   w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, noDirector = true })
@@ -4766,6 +4790,7 @@ T.test("NP dev: the negotiator's seams are logged only with config.dev, one line
   local h = M.boot({ world = w, config = cfgSource("cfg.dev = true") })
   local v = w.newVisitor({ cost = 5000 })
   stand(h, v)
+  h.wave(v); settle()   -- the same seam again: no second line
   local inc = raid(w); M.refill(inc, M.crowd(5)); h.wave(inc)
   local seams = h.linesWith("dev: visitor seam")
   T.eq(#seams, 2)
@@ -4778,6 +4803,7 @@ T.test("NP dev: the negotiator's seams are logged only with config.dev, one line
   local v2 = w2.newVisitor({ cost = 5000 })
   stand(h2, v2); play3(h2, raid(w2))
   T.eq(#h2.linesWith("dev: visitor seam"), 0); T.eq(#h2.linesWith("dev: negotiator found"), 0)
+  T.eq(#foreseen(h2) + #notForeseen(h2), 1, "dev off: the negotiator is handled all the same, the dev seams are not needed")
 end)
 
 T.test("NP regression: a pre-roll belongs to one raid only: an earlier raid's takes it, the next raid never inherits it", function()
