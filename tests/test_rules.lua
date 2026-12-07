@@ -35,6 +35,13 @@ T.test("P1 faction map: every group name of the real dump", function()
   T.eq(monster, 40, "40 monster groups")
 end)
 
+T.test("P1 raid grade: a faction's group and a raid of Pals have one, the Police and a non-group none", function()
+  T.eq(R.raidGrade("Invader_Group_NPC_Grade3_Ninja"), 3)
+  T.eq(R.raidGrade("Invader_Group_Monster_Grade4_Sakurajima"), 4, "a raid of Pals has a grade too")
+  T.eq(R.raidGrade("Invader_Group_NPC_Police"), nil)
+  T.eq(R.raidGrade("None"), nil); T.eq(R.raidGrade(nil), nil)
+end)
+
 T.test("P1 faction map: the graded and the plain form", function()
   local f, g = R.parseGroup("Invader_Group_NPC_Grade3_Ninja")
   T.eq(f, "Ninja"); T.eq(g, 3)
@@ -863,6 +870,19 @@ T.test("R4 config check: chanceStart and chanceStep, defaults 0% and 7%, bad val
   T.eq(c.chanceStart, 0.0); T.eq(c.chanceStep, 0.07); T.eq(#n, 2)
   local c2 = R.checkConfig({ chanceStart = 0.1, chanceStep = 0 })
   T.eq(c2.chanceStart, 0.1); T.eq(c2.chanceStep, 0)
+end)
+
+T.test("R4 the chance draw: 1 or more is a hit and 0 or less a miss with no draw, else a draw below the chance hits", function()
+  local function rng(v) return function() return v end
+  end
+  local function none() error("no draw may be made") end
+  local hit, draw = R.roll(1, none); T.eq(hit, true); T.eq(draw, nil)
+  hit, draw = R.roll(1.5, none); T.eq(hit, true); T.eq(draw, nil)
+  hit, draw = R.roll(0, none); T.eq(hit, false); T.eq(draw, nil)
+  hit, draw = R.roll(-1, none); T.eq(hit, false); T.eq(draw, nil)
+  hit, draw = R.roll(0.25, rng(0.2)); T.eq(hit, true); T.eq(draw, 0.2)
+  hit, draw = R.roll(0.25, rng(0.25)); T.eq(hit, false, "a draw EQUAL to the chance is a miss: it must be below"); T.eq(draw, 0.25)
+  hit, draw = R.roll(0.25, rng(0.9)); T.eq(hit, false); T.eq(draw, 0.9)
 end)
 
 T.test("R4 the chance steps: 5, 10, 15, 20, 25 ... capped at 1", function()

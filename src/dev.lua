@@ -122,9 +122,7 @@ return function(X)
     rec.bossRaid = true
     rec.chosenBoss = f.bossId
     rec.bossFaction = f.faction
-    local _, grade = R.parseGroup(group)
-    if type(grade) ~= "number" then grade = R.groupGrade(group) end
-    local tgroup = R.targetGroup(f.faction, grade)
+    local tgroup = R.targetGroup(f.faction, R.raidGrade(group))
     local own = tgroup and X.prep.waves and X.prep.waves[tgroup]
     X.log(string.format("dev force: %s (%s waves) turns to %s (%s waves), boss %s in the game's last wave (%s)", tostring(group), tostring(rec.total or "?"),
       tostring(tgroup or "no group of that grade"), tostring(own or "?"), f.bossId, tostring(rec.total or "?")))

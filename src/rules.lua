@@ -116,6 +116,13 @@ function R.groupGrade(name)
   return g and tonumber(g) or nil
 end
 
+-- The grade of a raid's group, whether it is a faction's (Invader_Group_NPC_Grade4_Ninja) or a raid of Pals'; nil for the Police.
+function R.raidGrade(group)
+  local _, grade = R.parseGroup(group)
+  if type(grade) ~= "number" then grade = R.groupGrade(group) end
+  return grade
+end
+
 -- Two base ids (tables of A, B, C, D) are the same base.
 function R.sameGid(a, b)
   return type(a) == "table" and type(b) == "table" and a.A == b.A and a.B == b.B and a.C == b.C and a.D == b.D
@@ -609,6 +616,15 @@ function R.chanceAt(cfg, step)
   if c > 1 then c = 1 end
   if c < 0 then c = 0 end
   return c
+end
+
+-- The chance draw of a raid: true at a chance of 1 or more, false at 0 or less, else one draw from rng() (0 up to 1) that must fall
+-- BELOW the chance. Returns the verdict and the number drawn (nil when no draw was needed). Pure: the generator is the caller's.
+function R.roll(chance, rng)
+  if chance >= 1 then return true end
+  if chance <= 0 then return false end
+  local draw = rng()
+  return draw < chance, draw
 end
 
 -- The step at which the chance reaches 1 (the counter never goes above it). 0 when the step adds nothing.

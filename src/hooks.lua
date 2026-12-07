@@ -384,12 +384,12 @@ return function(X)
     end
   end
 
-  -- Must run on the game thread; main starts it from the first timer tick, never at load.
+  -- Must run on the game thread; main starts it from the first timer tick, never at load. Returns H.tick(): true when nothing is left to do.
   function H.start()
     if started then return end
     started = true
     for _, def in ipairs(H.DEFS) do entries[#entries + 1] = { def = def, status = "pending", errors = 0 } end
-    H.tick()
+    return H.tick()
   end
 
   function H.pendingCount()
@@ -429,9 +429,7 @@ return function(X)
 
   function H.begin()
     G.later(1000, function()
-      H.start()
-      local done = H.pendingCount() == 0 and X.prep.wavesReady and X.prep.bossesChecked and X.prep.alphasChecked and X.prep.alphaDropChecked and X.prep.lootChecked
-      if done then
+      if H.start() then
         X.log("start-up finished: hooks registered, tables checked")
       else
         G.later(5000, chain)

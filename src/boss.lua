@@ -219,6 +219,13 @@ return function(X)
     return pick
   end
 
+  -- A clan's counter key, or, when it could not be read, the shared "unknown clan" counter, with a line that says whose clan and why.
+  local function clanOrUnknown(clan, whose, why)
+    if clan then return clan end
+    X.log(whose .. " cannot be read (" .. tostring(why) .. "): the shared \"unknown clan\" counter is used")
+    return R.UNKNOWN_CLAN
+  end
+
   -- EVERY raid counts (PK, 2026-12-03: "each raid increase it by 5%"): a raid raises its clan's chance one step, ONCE, whatever
   -- it is: a raid of Pals, a faction with no boss, a raid that is not eligible, a roll that missed, a roll that hit. It is the
   -- only place a counter goes up. The step is raised AT ONCE, so a raid that ends early or dies in a server restart has already
@@ -227,11 +234,7 @@ return function(X)
   -- no roll (the roll writes its own). Returns the step the clan stood at BEFORE this raid: the chance this raid rolls at.
   function B.count(rec, why)
     if rec.counted then return rec.stepAt end
-    local clan = rec.clan
-    if not clan then
-      clan = R.UNKNOWN_CLAN
-      X.log("the raided clan cannot be read (" .. tostring(rec.clanWhy or "no clan was read") .. "): the shared \"unknown clan\" counter is used")
-    end
+    local clan = clanOrUnknown(rec.clan, "the raided clan", rec.clanWhy or "no clan was read")
     rec.clanUsed = clan
     rec.stepAt = X.chance.step(clan)
     rec.raisedTo = X.chance.advance(clan)
@@ -242,6 +245,11 @@ return function(X)
         to == from and ("stays at " .. to) or ("rises from " .. from .. " to " .. to), rec.raisedTo))
     end
     return rec.stepAt
+  end
+
+  -- The number drawn, so a log can show the dice: a boss needs a draw BELOW the chance.
+  local function drewText(draw, chance)
+    return string.format("drew %.3f, a boss needs less than %.3f", draw, chance)
   end
 
   -- The chance roll, ONCE per raid, from the moment the raid is known to be eligible and before its last wave is written.
@@ -276,11 +284,11 @@ return function(X)
       step, chance, hit, draw = pre.step, pre.chance, pre.hit, pre.draw
     else
       chance = R.chanceAt(cfg, step)
-      if chance >= 1 then hit = true elseif chance <= 0 then hit = false else draw = X.rng(); hit = draw < chance end
+      hit, draw = R.roll(chance, X.rng)
     end
     local pct = X.chance.percent(step)
-    -- the number drawn, so a log can show the dice: a boss needs a draw BELOW the chance
-    local drew = draw and string.format(" | drew %.3f, a boss needs less than %.3f", draw, chance) or " | no draw, the chance decides alone"
+    -- the number drawn, so a log can show the dice
+    local drew = draw and (" | " .. drewText(draw, chance)) or " | no draw, the chance decides alone"
     local says = pre and "the roll made when the negotiator came says " or "the roll says "
     if hit then
       rec.decided = "hit"
@@ -527,8 +535,7 @@ return function(X)
     end
     local n, nwhy = G.memberCount(inc)
     if not n or n < 1 then return skip(n and "the member array is empty" or nwhy) end
-    local _, grade = R.parseGroup(group)
-    if type(grade) ~= "number" then grade = R.groupGrade(group) end   -- a raid of Pals has a grade too (a forced raid)
+    local grade = R.raidGrade(group)   -- a raid of Pals has a grade too (a forced raid)
     if target ~= "Police" and not grade then
       grade = rec.turnGrade
       if not grade then
@@ -848,21 +855,15 @@ return function(X)
   function B.preRoll(e, base, nz)
     X.world.sync()   -- the world's own chance and price percent, as the raid's preparation does (once per world, a no-op after)
     if not e.baseKey then X.log("boss raid not foreseen: the negotiator's base could not be found"); return end
-    local clan
     local g, gwhy = G.baseGroup(base.model)
-    if g then clan = R.clanKey(copyGid(g)) end
-    if not clan then
-      clan = R.UNKNOWN_CLAN
-      X.log("the negotiator's clan cannot be read (" .. tostring(gwhy or "the guild id is not four numbers") .. "): the shared \"unknown clan\" counter is used")
-    end
+    local clan = clanOrUnknown(g and R.clanKey(copyGid(g)), "the negotiator's clan", gwhy or "the guild id is not four numbers")
     local step = X.chance.step(clan)
     local chance = R.chanceAt(cfg, step)
-    local hit, draw
-    if chance >= 1 then hit = true elseif chance <= 0 then hit = false else draw = X.rng(); hit = draw < chance end
+    local hit, draw = R.roll(chance, X.rng)
     local pre = { at = X.now(), hit = hit, draw = draw, chance = chance, step = step, clan = clan, used = false }
     preRolls[e.baseKey] = pre
     capped(preRolls, 32)
-    local drew = draw and string.format("drew %.3f, a boss needs less than %.3f", draw, chance) or string.format("no draw, the chance (%s) decides alone", X.chance.percent(step))
+    local drew = draw and drewText(draw, chance) or string.format("no draw, the chance (%s) decides alone", X.chance.percent(step))
     if hit then
       X.log(string.format("boss raid foreseen at base %s: %s; %s", baseText(e), drew, B.raisePrice(nz)))
     else

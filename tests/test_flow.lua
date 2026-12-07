@@ -2930,6 +2930,7 @@ T.test("R4 the clan cannot be read: the shared \"unknown clan\" counter is used,
   M.script({ 0.9, 0.9 })
   fullRaid(h, w); fullRaid(h, w)
   T.eq(#h.linesWith("the shared \"unknown clan\" counter is used"), 2)
+  T.eq(#h.linesWith("the raided clan cannot be read ("), 2, "the line names the raid's clan")
   T.contains(chanceLines(h)[2], "step 1, 10%")
   M.runOnce()
   T.contains(fileText(statePath(h)), "reprisal-state v1\nunknown=2\nend\n")
@@ -4023,6 +4024,9 @@ T.test("AB start-up: the alphas are checked against the monster table, the exclu
   T.contains(h.logText(), " alphas=true alphaExclude=BOSS_IceNarwhal,BOSS_IceNarwhal_Fire,BOSS_PoseidonOrca,BOSS_Umihebi dev=")
   T.contains(h.logText(), "alpha drop read: 84 of 84 alpha(s) have a drop row (168 line(s), 89 rows listed): the bonus is a second copy of the alpha's own map drop")
   T.contains(h.logText(), "start-up finished: hooks registered, tables checked")
+  local retries = 0
+  for _, t in ipairs(M.once) do if t.ms == 5000 then retries = retries + 1 end end
+  T.eq(retries, 0, "everything was ready at the first tick: no retry chain is queued")
   T.notContains(h.logText(), "loaded WITH ERRORS")
 end)
 
