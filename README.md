@@ -66,7 +66,7 @@ into the new `config.lua`.
 
 ## Known limits
 
-- Saya, Marcus and Axel have been seen as raiders; Zoe, Lily, Victor and Bjorn not yet. Bjorn's tower key is read from the game's text but has never been seen in a
+- Saya, Marcus, Axel and Victor have been seen as raiders; Zoe, Lily and Bjorn not yet. Bjorn's tower key is read from the game's text but has never been seen in a
   player's progress; if it is wrong, Bjorn never comes.
 - The boss announcement is a system message; who sees it (everyone or the guild) is not confirmed yet.
 
