@@ -90,6 +90,8 @@ def banner():
 def header():
     W, H = 1300, 372
     o = background(W, H)
+    # a big white crown behind the red one, offset up and right, faint (PK, 2026-12-06: "the crown, in white, on the back, offset")
+    o.append('<image href="board-emblem-white.svg" x="850" y="-10" width="340" height="340" opacity="0.10"/>')
     o.append('<image href="board-emblem.svg" x="800" y="76" width="220" height="220"/>')
     o.append('</svg>')
     return "\n".join(o) + "\n"
