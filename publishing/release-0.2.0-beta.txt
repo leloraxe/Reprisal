@@ -1,4 +1,4 @@
-Reprisal 0.2.0-beta — the first public release
+Reprisal - Boss Raids 0.2.0-beta — the first public release
 
 Raids on your bases can now bring a boss.
 - Human raids bring a tower boss with its own clan's men, in the raid's last wave: Zoe, Lily, Axel, Marcus, Victor, Saya or Bjorn. A boss comes only if an online member of the base's guild has beaten its tower.
@@ -23,6 +23,6 @@ Validation
 Seen on a dedicated server with one player, through Wine: tower bosses Saya, Marcus, Axel, Victor and Bjorn placed in a raid's last wave and killed, with their loot in the inventory (Victor at level 64 and Bjorn at level 65 on 6 December 2026); seven different alphas placed in raids of Pals; the boss level kept when the player leaves the base; raiders fighting back and marching on; the World Settings rows in a hosted world, saved and read back. Automated checks: 413 tests under two Lua versions and 586 deliberate breaks, all caught. Not yet seen in game: Zoe and Lily as raiders, Bjorn coming by his tower key (he came in a forced test raid), the Random boss row, the negotiator's raised price on screen, and a world with several players.
 
 We'd love your comments, raid stories and bug reports so we can look into them and improve Reprisal:
-NEXUS-URL?tab=posts
-CURSEFORGE-URL
+https://www.nexusmods.com/palworld/mods/6183?tab=posts
+https://www.curseforge.com/palworld/lua-code-mods/reprisal-boss-raids
 https://github.com/leloraxe/Reprisal/issues

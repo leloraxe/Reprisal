@@ -1,6 +1,6 @@
 # Reprisal - Boss Raids
 
-**In development, not released yet.** A Palworld mod (UE4SS Lua) that runs where the world is hosted: a dedicated
+**Beta, 0.2.0-beta.** A Palworld mod (UE4SS Lua) that runs where the world is hosted: a dedicated
 server, or the game of the player who hosts the world. Players who join need nothing. It needs no PalSchema and writes
 no data table. Tested with Palworld 1.0.5 and the Palworld UE4SS build 2281fa31.
 
@@ -81,8 +81,10 @@ last wave, loot into your inventory, and alphas for raids of Pals.
 
 ## Feedback
 
-Comments, stories of your raids and bug reports are very welcome: leave a comment or a bug report on the mod's Nexus
-Mods or CurseForge page, or open an issue at https://github.com/leloraxe/Reprisal/issues. Please include your
+Comments, stories of your raids and bug reports are very welcome: leave a comment or a bug report on
+[Nexus Mods](https://www.nexusmods.com/palworld/mods/6183) or
+[CurseForge](https://www.curseforge.com/palworld/lua-code-mods/reprisal-boss-raids), or open an issue at
+https://github.com/leloraxe/Reprisal/issues. Please include your
 `reprisal.log` when something goes wrong, so it can be looked into and patched.
 
 ## For developers
