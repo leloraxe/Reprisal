@@ -400,9 +400,9 @@ MUTATIONS = [
     ("a moved selector's bars are not built again", [(N, '      if #list > 0 then lr:SetupSelections(list, lr.Current) end', '      local _ = list')], 'M2 a moved selector gets its bars back'),
     ("a moved button's text is not put back", [(N, '      if e.button ~= nil then\n', '      if false then\n')], 'M2 a moved selector gets its bars back'),
     ('raid bodies are never removed', [(G, "    local ok = pcall(function() actor:SetLifeSpan(seconds + 0.0) end)", "    local ok = true")], 'B1 raid bodies: every dead raider'),
-    ('a body is removed inside the death frame', [(H, '      G.later(B.DEFER_MS, function()\n        if G.removeBodyAfter(actor, seconds) then', '      (function(f) f() end)(function()\n        if G.removeBodyAfter(actor, seconds) then')], 'B1 raid bodies: every dead raider'),
-    ('only the bodies of a tracked raid go', [(H, '    if cfg.bodySeconds > 0 then\n', '    if cfg.bodySeconds > 0 and tracker:get(key) then\n')], 'B1 raid bodies: every dead raider'),
-    ('bodySeconds = 0 still removes bodies', [(H, '    if cfg.bodySeconds > 0 then\n', '    if cfg.bodySeconds >= 0 then\n')], 'B1 raid bodies: bodySeconds = 0'),
+    ('a body is removed inside the death frame', [(H, '    G.later(B.DEFER_MS, function()\n      if G.removeBodyAfter(actor, seconds) then', '    (function(f) f() end)(function()\n      if G.removeBodyAfter(actor, seconds) then')], 'B1 raid bodies: every dead raider'),
+    ('only the bodies of a tracked raid go', [(H, '    if cfg.bodySeconds <= 0 then return end\n', '    if cfg.bodySeconds <= 0 or not tracker:get(key) then return end\n')], 'B1 raid bodies: every dead raider'),
+    ('bodySeconds = 0 still removes bodies', [(H, '    if cfg.bodySeconds <= 0 then return end\n', '    if cfg.bodySeconds < 0 then return end\n')], 'B1 raid bodies: bodySeconds = 0'),
     # FB raiders fight back (src/fight.lua)
     ('only the raider that was hit is woken', [(F, '      if not woken[k] then\n        local act', '      if not woken[k] and m.ctl == ctl then\n        local act')], 'FB one hit on a marching raider wakes the whole wave'),
     ('a raider that does not march is turned too', [(G, 'if G.className(act) ~= "BP_AIAction_invader_March_C" then return nil end', 'if false then return nil end')], 'FB only the marching raiders turn'),

@@ -287,6 +287,19 @@ return function(X)
     end
   end
 
+  -- Every dead raider's body goes after cfg.bodySeconds (0: the bodies stay), from a queued task: the death frame still reads its damage.
+  local function removeBody(actor, key)
+    if cfg.bodySeconds <= 0 then return end
+    local seconds = cfg.bodySeconds
+    G.later(B.DEFER_MS, function()
+      if G.removeBodyAfter(actor, seconds) then
+        once("body-" .. key, "raid bodies: each dead raider of this raid goes " .. seconds .. " s after its death")
+      else
+        once("nobody-" .. key, "raid bodies: a body could not be given its life span, it stays")
+      end
+    end)
+  end
+
   -- A raider died. When it is the boss of a tracked raid and its loot was not given yet, the record is closed and the
   -- loot is queued for the game thread: the grant never runs inside the death processing.
   local function onDead(args)
@@ -298,17 +311,7 @@ return function(X)
     if not okd or di == nil then once("nodead-" .. key, "death ignored: the death info is not readable"); return end
     local actor = G.readObj(di, "SelfActor")
     if not actor then return end
-    -- every dead raider's body goes after cfg.bodySeconds, from a queued task (the death frame still reads its damage)
-    if cfg.bodySeconds > 0 then
-      local seconds = cfg.bodySeconds
-      G.later(B.DEFER_MS, function()
-        if G.removeBodyAfter(actor, seconds) then
-          once("body-" .. key, "raid bodies: each dead raider of this raid goes " .. seconds .. " s after its death")
-        else
-          once("nobody-" .. key, "raid bodies: a body could not be given its life span, it stays")
-        end
-      end)
-    end
+    removeBody(actor, key)
     local rec = tracker:get(key)
     if not rec or not rec.bossWritten or rec.lootGiven then return end
     local id = G.characterId(actor)
