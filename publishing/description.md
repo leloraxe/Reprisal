@@ -1,0 +1,38 @@
+![Reprisal - Tower Boss Raid: the crown, the name and "Your base was raided a hundred times. This time, the boss comes too."](https://raw.githubusercontent.com/leloraxe/Reprisal/COMMIT/assets/showcase/reprisal-banner.png)
+
+Your base has been raided a hundred times by the same men. Now, one day, their boss comes too. Reprisal lets a raid on your base bring a tower boss with its own clan's men, or an alpha in a raid of Pals, at a level that matches your base, and puts the loot straight into your inventory when it falls.
+
+![Bjorn & Bastigor, Jarl of Feybreak, lead the fourth and last wave of a Viking raid on a Sakurajima base: the game's own boss bar and WAVE 4/4.](https://raw.githubusercontent.com/leloraxe/Reprisal/COMMIT/assets/showcase/raid-bjorn-arrives.webp)
+
+**Tower bosses come with their clan.** Zoe, Lily, Axel, Marcus, Victor, Saya and Bjorn can each lead a raid of their own faction, in the raid's last wave, with the game's own boss bar and a "Tower Boss Raid" message. A boss comes only if an online member of your guild has beaten its tower, so a late boss never spoils a player who has not met it yet. By default the raiders of your base's region bring that region's boss; switch on Random and any boss your guild has beaten can come, anywhere, with the whole raid turned to its clan.
+
+**Raids of Pals bring an alpha** of your base's region, in wave 4. It drops what it drops on the map, and Reprisal gives that drop a second time.
+
+**The boss is scaled to you.** Its level follows the players in the base, the strongest third of their Pals and the base level, from 20 up to 100 by default, above the game's own cap of 80. The men of its wave are raised to 15 levels below it. The level never drops during a raid, even when you go out to meet the raiders.
+
+![The fight against Bjorn's wave at the base, the Pals and a Gatling gun against the Vikings.](https://raw.githubusercontent.com/leloraxe/Reprisal/COMMIT/assets/showcase/raid-bjorn-fight.webp)
+
+**A boss is rare at first, then it comes.** Every raid on your guild's bases raises the boss chance by 7%, and a boss brings it back to 0%. The chance is kept across restarts.
+
+**Loot straight into your inventory** for your guild's members in the base or near the boss: gold, Dog Coins, Training Manuals, spheres and Pal Souls, with a chance at work books, a Lotus, skill cards, a Training Crystal and a rare Rankup item. The stronger the boss, the better the loot.
+
+**Also in the mod**, each one optional:
+- Raiders you shoot on their way in stop and fight back, then march on once nobody is near them.
+- Dead raiders' bodies fade after a few seconds; loot bags stay.
+- The negotiator asks three times as much to call off a boss raid.
+
+![The seven World Settings rows with their defaults: boss chance at the first raid 0%, chance gained per raid 7%, highest boss level 100, only bosses you have beaten On, boss raid message On, boss raid cancel price 300%, random boss Off.](https://raw.githubusercontent.com/leloraxe/Reprisal/COMMIT/assets/showcase/reprisal-settings.png)
+
+In a world a player hosts, seven rows named "Reprisal: ..." sit under "Enable Raid Events" in the game's World Settings: the boss chance at the first raid, the chance gained per raid, the highest boss level, only bosses already beaten, the boss raid message, the negotiator's price and Random boss. A dedicated server reads `config.lua`.
+
+## Getting started
+
+Install on the dedicated server, or in the game of the player who hosts the world, with a compatible Palworld UE4SS loader (tested with the Palworld build 2281fa31). Players who join need nothing. Copy the `Reprisal` folder into the loader's `Mods` folder and restart. When updating, keep `world-settings.ini` and `reprisal-state.txt`. Made for Palworld 1.0.5.
+
+[Installation and settings](https://github.com/leloraxe/Reprisal#install) · [Known limits](https://github.com/leloraxe/Reprisal#known-limits)
+
+## Share your experience
+
+Tell us about your raids! Which boss came, how the fight went, what you got: leave a comment, share a clip, or report a bug on the Bugs tab or on [GitHub](https://github.com/leloraxe/Reprisal/issues), with your `reprisal.log` if something went wrong, so we can look into it and patch it.
+
+Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published modifications and reuse require permission.

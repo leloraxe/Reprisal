@@ -1,0 +1,28 @@
+Reprisal 0.2.0-beta — the first public release
+
+Raids on your bases can now bring a boss.
+- Human raids bring a tower boss with its own clan's men, in the raid's last wave: Zoe, Lily, Axel, Marcus, Victor, Saya or Bjorn. A boss comes only if an online member of the base's guild has beaten its tower.
+- Raids of Pals bring an alpha of your base's region, in wave 4 (or the last wave of a shorter raid). It drops what it drops on the map, and Reprisal gives that drop a second time.
+- The boss's level follows the players in the base, the strongest third of their Pals and the base level, from 20 to 100 by default. The other raiders of its wave are raised to 15 levels below it. The level never drops during a raid.
+- Every raid on a guild's bases raises its boss chance by 7%; a boss brings it back to 0%. The chance is kept across restarts.
+- Loot goes straight into the inventory of the guild's members in the base or near the boss: gold, Dog Coins, Training Manuals, spheres, Pal Souls, and a chance at work books, a Lotus, skill cards, a Training Crystal and a rare Rankup item.
+- Regional bosses by default; Random mode lets any boss the guild has beaten come, anywhere, and turns the whole raid to its clan.
+- A tower boss announces itself with a system message. Alphas come as a surprise.
+- Raiders you shoot on their way in stop and fight back, then march on once nobody is near them.
+- Dead raiders' bodies fade after 5 seconds; loot bags stay.
+- The negotiator asks three times as much to call off a boss raid (100% to 1000%), or can be sent away.
+- In a world a player hosts, seven "Reprisal: ..." rows under "Enable Raid Events" in the game's World Settings set the values per world. A dedicated server reads config.lua.
+
+Installing
+Install on the dedicated server, or in the game of the player who hosts the world, with a compatible Palworld UE4SS loader (tested with the Palworld build 2281fa31). Players who join need nothing. Copy the Reprisal folder into the loader's Mods folder and restart. When updating, keep world-settings.ini and reprisal-state.txt. Made for Palworld 1.0.5.
+
+Removing the mod
+Delete the Reprisal folder and restart. Reprisal writes nothing into the world save: loot already given stays in the inventories, and raids go back to the game's own.
+
+Validation
+Seen on a dedicated server with one player, through Wine: tower bosses Saya, Marcus, Axel, Victor and Bjorn placed in a raid's last wave and killed, with their loot in the inventory (Victor at level 64 and Bjorn at level 65 on 6 December 2026); seven different alphas placed in raids of Pals; the boss level kept when the player leaves the base; raiders fighting back and marching on; the World Settings rows in a hosted world, saved and read back. Automated checks: 413 tests under two Lua versions and 586 deliberate breaks, all caught. Not yet seen in game: Zoe and Lily as raiders, Bjorn coming by his tower key (he came in a forced test raid), the Random boss row, the negotiator's raised price on screen, and a world with several players.
+
+We'd love your comments, raid stories and bug reports so we can look into them and improve Reprisal:
+NEXUS-URL?tab=posts
+CURSEFORGE-URL
+https://github.com/leloraxe/Reprisal/issues
