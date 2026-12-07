@@ -59,7 +59,7 @@ def skyline(w, base, color, opacity):
 
 def chip(x, y, label):
     tw = width_of(label)
-    return ['<rect x="%d" y="%d" width="%d" height="52" rx="26" fill="#140406" fill-opacity="0.55" stroke="%s" stroke-opacity="0.55" stroke-width="2"/>'
+    return ['<rect x="%d" y="%d" width="%d" height="52" rx="26" fill="#13040b" fill-opacity="0.55" stroke="%s" stroke-opacity="0.55" stroke-width="2"/>'
             % (x - tw / 2 - 30, y, tw + 60, BOARD["accent"]),
             text(x, y + 35, label, 26, INK, 500, "middle")]
 
@@ -72,7 +72,7 @@ def banner():
              '<radialGradient id="halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ff6b5e" stop-opacity="0.45"/>'
              '<stop offset="1" stop-color="#ff6b5e" stop-opacity="0"/></radialGradient></defs>')
     o.append('<rect width="%d" height="%d" fill="url(#fire)"/>' % (W, H))           # the raid's fire glowing from below
-    o.append(skyline(W, 1080, "#0d0304", 0.9))
+    o.append(skyline(W, 1080, "#0c0307", 0.9))
     o += embers(W, H, 110, 4242, 420, keep_clear=((400, 440, 1520, 770), (270, 785, 1660, 870), (520, 880, 1400, 950)))
     o.append('<image href="board-corners.svg" x="0" y="0" width="%d" height="%d"/>' % (W, H))
     o.append('<circle cx="%d" cy="300" r="260" fill="url(#halo)"/>' % (W // 2))      # the crown's glow

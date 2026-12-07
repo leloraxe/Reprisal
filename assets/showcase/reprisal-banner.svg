@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-<defs><radialGradient id="bg" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#5a1b1f"/><stop offset="0.5" stop-color="#361013"/><stop offset="1" stop-color="#1a0608"/></radialGradient></defs>
+<defs><radialGradient id="bg" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#571a35"/><stop offset="0.5" stop-color="#341021"/><stop offset="1" stop-color="#190611"/></radialGradient></defs>
 <rect width="1920" height="1080" fill="url(#bg)"/>
 <defs><radialGradient id="fire" cx="0.5" cy="1" r="0.75"><stop offset="0" stop-color="#ff5a3c" stop-opacity="0.55"/><stop offset="0.45" stop-color="#b8262a" stop-opacity="0.22"/><stop offset="1" stop-color="#b8262a" stop-opacity="0"/></radialGradient><radialGradient id="halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ff6b5e" stop-opacity="0.45"/><stop offset="1" stop-color="#ff6b5e" stop-opacity="0"/></radialGradient></defs>
 <rect width="1920" height="1080" fill="url(#fire)"/>
-<polygon points="0,1080 0,1042 136,1042 136,1030 136,1010 150,1010 150,1022 164,1022 164,1010 178,1010 178,1030 178,1030 248,1030 248,1000 248,980 262,980 262,992 276,992 276,980 290,980 290,1000 290,1000 350,1000 350,1001 453,1001 453,1050 453,1030 467,1030 467,1042 481,1042 481,1030 495,1030 495,1050 495,1050 605,1050 605,1006 683,1006 683,1055 683,1035 697,1035 697,1047 711,1047 711,1035 725,1035 725,1055 725,1055 790,1055 790,1028 884,1028 884,1036 952,1036 952,1012 1028,1012 1028,997 1109,997 1109,1024 1181,1024 1181,999 1308,999 1308,1005 1308,985 1322,985 1322,997 1336,997 1336,985 1350,985 1350,1005 1350,1005 1475,1005 1475,1006 1623,1006 1623,1002 1749,1002 1749,1046 1837,1046 1837,1039 1974,1039 1920,1080 1920,1080 0,1080" fill="#0d0304" fill-opacity="0.9"/>
+<polygon points="0,1080 0,1042 136,1042 136,1030 136,1010 150,1010 150,1022 164,1022 164,1010 178,1010 178,1030 178,1030 248,1030 248,1000 248,980 262,980 262,992 276,992 276,980 290,980 290,1000 290,1000 350,1000 350,1001 453,1001 453,1050 453,1030 467,1030 467,1042 481,1042 481,1030 495,1030 495,1050 495,1050 605,1050 605,1006 683,1006 683,1055 683,1035 697,1035 697,1047 711,1047 711,1035 725,1035 725,1055 725,1055 790,1055 790,1028 884,1028 884,1036 952,1036 952,1012 1028,1012 1028,997 1109,997 1109,1024 1181,1024 1181,999 1308,999 1308,1005 1308,985 1322,985 1322,997 1336,997 1336,985 1350,985 1350,1005 1350,1005 1475,1005 1475,1006 1623,1006 1623,1002 1749,1002 1749,1046 1837,1046 1837,1039 1974,1039 1920,1080 1920,1080 0,1080" fill="#0c0307" fill-opacity="0.9"/>
 <circle cx="1886" cy="1019" r="3.6" fill="#ff8f84" fill-opacity="0.69"/>
 <circle cx="504" cy="1065" r="3.2" fill="#ff8f84" fill-opacity="0.74"/>
 <circle cx="951" cy="1016" r="2.1" fill="#ff8f84" fill-opacity="0.69"/>
@@ -74,11 +74,11 @@
 <text x="960" y="590" font-family="Fira Sans" font-size="150" font-weight="700" font-style="italic" text-anchor="middle" fill="#ffffff">Reprisal</text>
 <text x="960" y="670" font-family="Fira Sans" font-size="46" font-weight="600" letter-spacing="8" text-anchor="middle" fill="#ffb9b0">TOWER BOSS RAID</text>
 <text x="960" y="745" font-family="Fira Sans" font-size="34" font-weight="400" text-anchor="middle" fill="#ffffff">Your base was raided a hundred times. This time, the boss comes too.</text>
-<rect x="294" y="800" width="291" height="52" rx="26" fill="#140406" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
+<rect x="294" y="800" width="291" height="52" rx="26" fill="#13040b" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
 <text x="440" y="835" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="middle" fill="#ffffff">Scaled to your base</text>
-<rect x="758" y="800" width="402" height="52" rx="26" fill="#140406" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
+<rect x="758" y="800" width="402" height="52" rx="26" fill="#13040b" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
 <text x="960" y="835" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="middle" fill="#ffffff">Only bosses you have beaten</text>
-<rect x="1319" y="800" width="321" height="52" rx="26" fill="#140406" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
+<rect x="1319" y="800" width="321" height="52" rx="26" fill="#13040b" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
 <text x="1480" y="835" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="middle" fill="#ffffff">Loot to your inventory</text>
 <text x="960" y="935" font-family="Fira Sans" font-size="28" font-weight="600" letter-spacing="4" text-anchor="middle" fill="#ffb9b0">ZOE  ·  LILY  ·  AXEL  ·  MARCUS  ·  VICTOR  ·  SAYA  ·  BJORN</text>
 </svg>

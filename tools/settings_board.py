@@ -17,8 +17,8 @@ import subprocess, sys
 from pathlib import Path
 
 W, H = 1280, 720
-INK, MUTED, REST, BAND = "#ffffff", "#d6aaa5", "#a8817d", "#140406"
-BG_IN, BG_MID, BG_OUT = "#5a1b1f", "#361013", "#1a0608"   # dark red (PK, 2026-12-06), was dark blue
+INK, MUTED, REST, BAND = "#ffffff", "#d8aab8", "#a8808e", "#13040b"
+BG_IN, BG_MID, BG_OUT = "#571a35", "#341021", "#190611"   # dark wine red (PK, 2026-12-06: dark red, "a bit more blueish, but not blue"), was dark blue
 
 BOARD = {
     "file": "reprisal-settings",
