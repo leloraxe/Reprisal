@@ -46,13 +46,12 @@ return function(X)
         local n = 0
         for _ in pairs(p.waves) do n = n + 1 end
         X.log(string.format("raid table read: %d rows, %d groups (%s)", #rows, n, how))
-        if cfg.bossChoice == "random" or X.dev then   -- dev: the forced raid (`raid <base> <clan>`) turns too
-          p.members = R.memberTable(rows)   -- group -> wave -> kinds of member: what a raid turned to another clan is made of
-          p.firstRows = R.firstRows(rows)   -- group -> wave-1 row name: the title a turned raid takes (B.retitle)
-          local withMembers = 0
-          for _ in pairs(p.members) do withMembers = withMembers + 1 end
-          X.log(string.format("raid members read: %d of %d groups list their members", withMembers, n))
-        end
+        -- always: any world may switch to Random boss at run time (World Settings), and the dev forced raid turns too
+        p.members = R.memberTable(rows)   -- group -> wave -> kinds of member: what a raid turned to another clan is made of
+        p.firstRows = R.firstRows(rows)   -- group -> wave-1 row name: the title a turned raid takes (B.retitle)
+        local withMembers = 0
+        for _ in pairs(p.members) do withMembers = withMembers + 1 end
+        X.log(string.format("raid members read: %d of %d groups list their members", withMembers, n))
       else
         once("prep-waves", "raid table not ready yet: " .. tostring(how) .. " (retrying)")
       end

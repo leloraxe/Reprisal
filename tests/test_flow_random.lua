@@ -345,8 +345,8 @@ T.test("RB config: bossChoice is checked, logged on the config line, and faction
   local h2 = M.boot({ world = world(), config = cfgSource("cfg.bossChoice = 'faction'") })
   T.contains(h2.logText(), "gateUnreadable=no boss bossChoice=faction lootTo=")
   T.notContains(h2.logText(), "config bossChoice")
-  T.notContains(h2.logText(), "raid members read")
-  T.notContains(h.logText(), "raid members read")
+  T.contains(h2.logText(), "raid members read: ", "the member tables are read in faction mode too: a world can switch to Random at run time")
+  T.contains(h.logText(), "raid members read: ")
   -- faction mode: a Sorajima raid is only counted, a Ninja raid gets Saya and keeps its own goons, no random line anywhere
   local w3 = world()
   local h3 = M.boot({ world = w3, config = cfgSource("cfg.bossChoice = 'faction'") })

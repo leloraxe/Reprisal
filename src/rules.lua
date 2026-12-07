@@ -1095,7 +1095,7 @@ end
 
 -- ---------------------------------------------------------------- the settings of a world (the World Settings page)
 
--- The six settings a world may carry, in the order of the page. A slider holds a whole number from min to max, in steps of
+-- The seven settings a world may carry, in the order of the page. A slider holds a whole number from min to max, in steps of
 -- `step`; a switch holds true or false and is written 1 or 0 in the file. `off` marks a slider whose 0 reads "Off".
 R.WORLD_FIELDS = {
   { key = "chanceStartPercent", kind = "slider", min = 0, max = 100, step = 1, unit = "%" },
@@ -1104,6 +1104,7 @@ R.WORLD_FIELDS = {
   { key = "requireBeaten", kind = "switch" },
   { key = "announce", kind = "switch" },
   { key = "bossCancelPercent", kind = "slider", min = 100, max = 1000, step = 10, unit = "%" },
+  { key = "randomBoss", kind = "switch" },   -- On: bossChoice "random" (any boss the guild has beaten), Off: "faction" (the raid's own region)
 }
 R.WORLDS_HEAD = "; Reprisal: the settings of each world, written by the World Settings page. Keep this file when updating the mod."
 R.MAX_WORLDS = 200
@@ -1136,10 +1137,11 @@ function R.worldDefaults(cfg)
     requireBeaten = cfg.requireBeaten == true,
     announce = cfg.announce == true,
     bossCancelPercent = snap(F[6], cfg.bossCancelPercent or DEFAULTS.bossCancelPercent),
+    randomBoss = cfg.bossChoice == "random",
   }
 end
 
--- One world's six values, each of them valid: a value that is missing or of the wrong kind takes the default.
+-- One world's seven values, each of them valid: a value that is missing or of the wrong kind takes the default.
 function R.worldClean(values, defaults)
   values = type(values) == "table" and values or {}
   local out = {}
@@ -1159,7 +1161,7 @@ function R.worldClean(values, defaults)
 end
 
 -- The file's text -> { [world key] = { key = number } } and the number of worlds. A line that is not a world heading or one of
--- the six keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
+-- the seven keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
 -- reason only when the file holds more worlds than the mod will keep.
 function R.parseWorlds(text)
   if type(text) ~= "string" then return nil, "not a text" end
@@ -1184,7 +1186,7 @@ function R.parseWorlds(text)
   return worlds, n
 end
 
--- { [world key] = the six clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
+-- { [world key] = the seven clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
 function R.worldsText(worlds)
   local ids = {}
   for id in pairs(worlds) do ids[#ids + 1] = id end
@@ -1201,7 +1203,7 @@ function R.worldsText(worlds)
   return table.concat(out, "\n")
 end
 
--- A world's six values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
+-- A world's seven values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
 function R.worldOverlay(base, values)
   return {
     chanceStart = values.chanceStartPercent / 100,
@@ -1210,6 +1212,7 @@ function R.worldOverlay(base, values)
     requireBeaten = values.requireBeaten,
     announce = values.announce,
     bossCancelPercent = values.bossCancelPercent,
+    bossChoice = values.randomBoss and "random" or "faction",
   }
 end
 
@@ -1222,9 +1225,9 @@ end
 
 function R.worldLine(values)
   local F = R.WORLD_FIELDS
-  return string.format("boss chance %s at the first raid, %s gained per raid, highest boss level %s, beaten bosses only %s, boss raid message %s, boss raid cancel price %s",
+  return string.format("boss chance %s at the first raid, %s gained per raid, highest boss level %s, beaten bosses only %s, boss raid message %s, boss raid cancel price %s, random boss %s",
     R.worldShow(F[1], values.chanceStartPercent), R.worldShow(F[2], values.chanceStepPercent), R.worldShow(F[3], values.maxBossLevel),
-    R.worldShow(F[4], values.requireBeaten), R.worldShow(F[5], values.announce), R.worldShow(F[6], values.bossCancelPercent))
+    R.worldShow(F[4], values.requireBeaten), R.worldShow(F[5], values.announce), R.worldShow(F[6], values.bossCancelPercent), R.worldShow(F[7], values.randomBoss))
 end
 
 return R

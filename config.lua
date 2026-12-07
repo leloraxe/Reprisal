@@ -1,7 +1,7 @@
 -- Reprisal 0.2.0-beta: settings. Edit, then restart the server.
 -- This file is plain Lua: a mistake here (a missing comma) leaves the mod idle and says so in reprisal.log.
--- THE WORLD SETTINGS PAGE: in a world a player hosts, six of these values can be set per world in the game's World Settings
--- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, requireBeaten, announce and bossCancelPercent. They are kept in
+-- THE WORLD SETTINGS PAGE: in a world a player hosts, seven of these values can be set per world in the game's World Settings
+-- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, requireBeaten, announce, bossCancelPercent and bossChoice (the row "Random boss"). They are kept in
 -- world-settings.ini beside this file and win over the lines below for that world; a world with none of its own follows this
 -- file. A dedicated server has no such screen: it reads this file, unless world-settings.ini holds a section for its world.
 -- Keep world-settings.ini and reprisal-state.txt when updating the mod.
@@ -112,6 +112,8 @@ return {
   -- stay as the game set them, the number of members too), the boss takes slot 1 in the last wave, and the announcement names the
   -- boss's faction. "faction": a raid can bring only its own faction's boss (Ninja: Saya) and its goons stay its own;
   -- a raid of a faction with no boss in the table below is only counted.
+  -- A world a player hosts can switch it in World Settings ("Reprisal: Random boss", On = "random"); this line is the value of a world
+  -- that has no settings of its own, and the default the row shows.
   bossChoice = "faction",
 
   -- Faction -> boss character id (a row of the monster character table; a missing one is dropped at load).

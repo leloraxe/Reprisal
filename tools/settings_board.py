@@ -26,7 +26,7 @@ BOARD = {
     "emblem": "board-emblem.svg",     # the mod's emblem (its logo without the ground), beside the board; never redrawn
     "accent": "#ff6b5e", "accent_soft": "#ffb9b0",
     "title": "Your raids. Your odds.",
-    "subtitle": "Six controls in World Settings.",
+    "subtitle": "Seven controls in World Settings.",
     "note": ["World Settings for local worlds", "config.lua for dedicated servers"],
     "rows": [
         {"icon": "dice", "name": "Boss chance at the first raid", "value": "0%", "at": 0, "low": 0, "high": 100, "ends": ("0%", "100%")},
@@ -35,11 +35,13 @@ BOARD = {
         {"icon": "trophy", "name": "Only bosses you have beaten", "value": "On", "switch": True, "ends": ("Off", "On")},
         {"icon": "megaphone", "name": "Boss raid message", "value": "On", "switch": True, "ends": ("Off", "On")},
         {"icon": "coin", "name": "Boss raid cancel price", "value": "300%", "at": 300, "low": 100, "high": 1000, "ends": ("100%", "1000%")},
+        {"icon": "shuffle", "name": "Random boss", "value": "Off", "switch": True, "ends": ("Off", "On")},
     ],
 }
 
 # Drawn in a 30 x 30 box as an outline in the mod's accent colour; {c} is that colour, for the few filled dots.
 ICONS = {
+    "shuffle": '<path d="M4 9 H9 C16 9 14 21 21 21 H26"/><polyline points="22.5,17.5 26,21 22.5,24.5"/><path d="M4 21 H9 C16 21 14 9 21 9 H26"/><polyline points="22.5,5.5 26,9 22.5,12.5"/>',
     "dice": '<rect x="3" y="3" width="24" height="24" rx="6"/><circle cx="10" cy="10" r="1.6" fill="{c}"/><circle cx="15" cy="15" r="1.6" fill="{c}"/><circle cx="20" cy="20" r="1.6" fill="{c}"/>',
     "trend": '<polyline points="3,22 11,14 16,19 26,8"/><polyline points="19,8 26,8 26,15"/>',
     "crown": '<path d="M5 21 L4 9 L10.5 15 L15 6 L19.5 15 L26 9 L25 21 Z"/><line x1="6" y1="26" x2="24" y2="26"/>',
