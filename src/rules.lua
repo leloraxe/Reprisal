@@ -516,6 +516,25 @@ end
 
 -- ---------------------------------------------------------------- waves
 
+-- THE RAID RECORD, one plain table per raid (keyed by the incident), shared by hooks.lua, boss.lua, dev.lua and read by fight.lua
+-- (rec.wave only). Plain values only: numbers, strings, booleans and small copies, never a game object. Each field, once:
+--   the tracker (this file): row (chosen row name), wave (waves counted so far), total (waves of the group, nil when unknown),
+--     startedAt/lastAt (seconds), fromInit (made by OnInitialized before wave 1), gates (boss id -> gate answer),
+--     placed (the boss turn was taken; set BEFORE the write, so a second fire places nothing), bossWritten (the write worked),
+--     lootGiven (the loot of its death was granted).
+--   hooks.lua, at the first wave: faction (the clan of the raid's row), alphaRaid/alphaRegion/bossWave (a raid of Pals: its boss
+--     is an alpha; bossWave is the wave it takes, R.alphaWave), wantBoss (what the raid is waiting for: a boss id, "random" or
+--     "alpha"; a request, not yet a choice).
+--   boss.lua, the roll: decided ("hit": the raid is a boss raid; "miss": a normal one), clanUsed/stepAt/raisedTo/counted (the clan
+--     counted once and its chance steps), lastNote (last "not eligible" log), preRoll/preClaimed (the negotiator's roll), synced.
+--   boss.lua, the level and the gate: pre (the boss level with the base id and position it was read at), group/clan/clanWhy
+--     (the raided clan: copies of numbers), alphaGate.
+--   boss.lua, the choice: chosenBoss (the id of the boss drawn in random mode, or the clan's boss of a dev force), alphaPick (the
+--     drawn alpha: id, name, level, spawner), bossFaction (the clan whose boss it is; the raid is turned to it).
+--   boss.lua, turning and placing: turnSkipped/turnGrade/titleTried/titleRow (the raid turned to bossFaction), bossId (the id
+--     really written into member 1: the one the death hook compares), bossLevel (the level written).
+--   dev.lua: forced (a claimed dev force).
+-- Which boss id is which: wantBoss is the ask, chosenBoss/alphaPick.id the choice, bossId the fact once written.
 local Tracker = {}
 Tracker.__index = Tracker
 
@@ -597,7 +616,7 @@ end
 -- marked placed BEFORE the caller writes anything, so a second fire can never place a second boss.
 function R.takeBossTurn(rec)
   local at = R.bossWaveOf(rec)
-  if rec.bossRaid and not rec.placed and at and rec.wave == at then
+  if rec.decided == "hit" and not rec.placed and at and rec.wave == at then
     rec.placed = true
     return true
   end

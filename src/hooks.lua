@@ -268,7 +268,7 @@ return function(X)
     if random and rec.chosenBoss then
       bossId = rec.chosenBoss
       -- from the wave of the choice on, the whole raid is the boss's clan (before the boss is written into slot 1)
-      if rec.bossRaid and total and rec.wave <= total and not rec.bossWritten then B.turnRaid(inc, rec, group) end
+      if rec.decided == "hit" and total and rec.wave <= total and not rec.bossWritten then B.turnRaid(inc, rec, group) end
     end
     if R.takeBossTurn(rec) then
       local ok = B.place(inc, rec, bossId, group, key)

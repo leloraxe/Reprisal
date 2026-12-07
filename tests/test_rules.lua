@@ -108,13 +108,13 @@ T.test("P3 wave counts: highest Wave of each group in the dump", function()
 end)
 
 -- The tracker counts the waves; whether the raid is a boss raid is decided apart (boss.lua decide). Here the decision is played
--- by setting rec.bossRaid, as decide does when the roll says boss (over.hit = false: the roll said no).
+-- by setting rec.decided, as decide does when the roll says boss (over.hit = false: the roll said no).
 local function step(tr, key, over)
   local ctx = { row = "139", now = 1000, resetAfter = 1800, total = 3 }
   for k, v in pairs(over or {}) do ctx[k] = v end
   if over and over.total == false then ctx.total = nil end
   local rec, restart = tr:step(key, ctx)
-  if rec.bossRaid == nil then rec.bossRaid = not (over and over.hit == false) end
+  if rec.decided == nil then rec.decided = (over and over.hit == false) and "miss" or "hit" end
   local action = R.takeBossTurn(rec) and "boss" or "count"
   return rec, action, restart
 end
@@ -824,8 +824,7 @@ end)
 T.test("F7 a tracker record holds plain values only", function()
   local tr = R.newTracker()
   local rec = step(tr, "a", { total = 1 })
-  rec.baseGid = { A = 1, B = 2, C = 3, D = 4 }
-  rec.basePos = { x = 1.0, y = 2.0, z = 3.0 }
+  rec.pre = { level = 10, gid = { A = 1, B = 2, C = 3, D = 4 }, pos = { x = 1.0, y = 2.0, z = 3.0 } }
   local function plain(v, path)
     local t = type(v)
     if t == "table" then
@@ -961,7 +960,7 @@ T.test("R4 takeBossTurn: only a raid whose roll said boss, only at its last wave
   local tr = R.newTracker()
   local function wave(key, total, hit)
     local rec = tr:step(key, { row = "1", now = 1000, resetAfter = 1800, total = total })
-    if hit ~= nil and rec.bossRaid == nil then rec.bossRaid = hit end
+    if hit ~= nil and rec.decided == nil then rec.decided = hit and "hit" or "miss" end
     return rec, R.takeBossTurn(rec)
   end
   local _, a = wave("a", 2, true); T.eq(a, false)
@@ -1349,14 +1348,14 @@ end)
 T.test("AB placement: an alpha raid takes its alpha at wave 4 or at its last wave when the group is shorter, never at wave 5", function()
   T.eq(R.ALPHA_LAST_WAVE, 4)
   local function turns(total)
-    local rec = { bossRaid = true, placed = false, total = total, bossWave = R.alphaWave(total), wave = 0 }
+    local rec = { decided = "hit", placed = false, total = total, bossWave = R.alphaWave(total), wave = 0 }
     local at
     for wave = 1, total do rec.wave = wave; if R.takeBossTurn(rec) then at = at and (at .. "+" .. wave) or wave end end
     return tostring(at)
   end
   T.eq(turns(1), "1"); T.eq(turns(2), "2"); T.eq(turns(3), "3"); T.eq(turns(4), "4"); T.eq(turns(5), "4", "a 5-wave group: wave 4, once")
   -- a tower raid has no bossWave: its last wave, as before
-  local tower = { bossRaid = true, placed = false, total = 5, wave = 4 }
+  local tower = { decided = "hit", placed = false, total = 5, wave = 4 }
   T.falsy(R.takeBossTurn(tower)); tower.wave = 5; T.truthy(R.takeBossTurn(tower)); T.falsy(R.takeBossTurn(tower), "once")
 end)
 
@@ -1429,9 +1428,9 @@ end)
 
 T.test("takeBossTurn: a tower raid takes the boss in the group's last wave, an alpha raid in its own wave; the mod has no wave plan", function()
   T.eq(R.wavePlan, nil, "no function plans or writes a raid's wave count")
-  local rec = { bossRaid = true, placed = false, total = 4, wave = 3 }
+  local rec = { decided = "hit", placed = false, total = 4, wave = 3 }
   T.falsy(R.takeBossTurn(rec), "not before the game's last wave"); rec.wave = 4; T.truthy(R.takeBossTurn(rec)); T.falsy(R.takeBossTurn(rec), "once")
-  local alpha = { bossRaid = true, placed = false, total = 5, bossWave = R.ALPHA_LAST_WAVE, wave = 3 }
+  local alpha = { decided = "hit", placed = false, total = 5, bossWave = R.ALPHA_LAST_WAVE, wave = 3 }
   T.falsy(R.takeBossTurn(alpha)); alpha.wave = R.ALPHA_LAST_WAVE; T.truthy(R.takeBossTurn(alpha))
 end)
 

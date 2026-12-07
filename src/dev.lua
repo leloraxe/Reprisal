@@ -119,7 +119,6 @@ return function(X)
     if not f or rec.decided then return end
     B.count(rec)
     rec.decided = "hit"
-    rec.bossRaid = true
     rec.chosenBoss = f.bossId
     rec.bossFaction = f.faction
     local tgroup = R.targetGroup(f.faction, R.raidGrade(group))

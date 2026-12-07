@@ -158,8 +158,8 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
   -- what boss.lua and dev.lua put in the raid record: numbers, strings, booleans and plain copies
   local b = code["src/boss.lua"]
   local allowed = {
-    bossWritten = "true", bossId = "bossId", bossLevel = "level", baseGid = "gid", basePos = "pos",
-    lastNote = "note", clanUsed = "clan", decided = { ['"hit"'] = true, ['"miss"'] = true }, bossRaid = "true", settled = "true", raisedTo = "X.chance.advance(clan)",
+    bossWritten = "true", bossId = "bossId", bossLevel = "level",
+    lastNote = "note", clanUsed = "clan", decided = { ['"hit"'] = true, ['"miss"'] = true }, raisedTo = "X.chance.advance(clan)",
     stepAt = "X.chance.step(clan)", counted = "true", synced = "true", preClaimed = "true", preRoll = "p",   -- preRoll: the plain pre-roll table of B.claimPreRoll
     group = "copyGid(group)", clan = "R.clanKey(rec.group)", clanWhy = { ["nil"] = true, gwhy = true },
     chosenBoss = { ["pick.id"] = true, ["f.bossId"] = true }, bossFaction = { ["pick.faction"] = true, ["f.faction"] = true }, alphaPick = "pick",
@@ -175,11 +175,11 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     local ok = want == value or (type(want) == "table" and want[value] == true)
     T.truthy(ok, "rec." .. field .. " = " .. value)
   end
-  T.eq(seen, 35, "the record fields boss.lua and dev.lua write (the dev force is dev.lua's)")
+  T.eq(seen, 30, "the record fields boss.lua and dev.lua write (the dev force is dev.lua's)")
   T.contains(b, "rec.gates[id] = { answer = g.answer, online = g.counts.online }")
   T.contains(b, "local function copyGid(g) return g and { A = g.A, B = g.B, C = g.C, D = g.D } or nil end")
   T.contains(b, "local function copyPos(p) return p and { x = p.x, y = p.y, z = p.z } or nil end")
-  T.contains(b, "local level, gid, pos = pre.level, pre.gid, pre.pos")
+  T.contains(b, "local level = pre.level")
 end)
 
 T.test("R4 R3 work that must stay out of a hook frame is queued: the loot grant, the raid preparation, the follow-up", function()

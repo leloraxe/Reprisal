@@ -292,7 +292,6 @@ return function(X)
     local says = pre and "the roll made when the negotiator came says " or "the roll says "
     if hit then
       rec.decided = "hit"
-      rec.bossRaid = true
       -- B.settle puts the clan back to the first step when the boss is placed
       X.log(string.format("boss chance: step %d, %s: %sboss, it comes at %s%s", step, pct, says,
         alpha and ("wave " .. tostring(R.bossWaveOf(rec) or "?")) or "the last wave", drew))
@@ -307,11 +306,10 @@ return function(X)
   end
 
   -- The end of an eligible raid whose roll said boss: the boss was placed (the clan's chance goes back to the start) or it was
-  -- not (the step already raised when the raid counted stays, as for any raid without a boss: nothing more moves). Once per raid.
+  -- not (the step already raised when the raid counted stays, as for any raid without a boss: nothing more moves). Once per raid: B.place is the only caller and R.takeBossTurn lets it run once.
   -- A hit that never reaches this (the raid ends early, a restart) also ends one step up, because B.count raised it.
   function B.settle(rec, placed)
-    if rec.settled or rec.decided ~= "hit" then return end
-    rec.settled = true
+    if rec.decided ~= "hit" then return end
     local clan = rec.clanUsed or R.UNKNOWN_CLAN
     if placed then
       X.chance.reset(clan)
@@ -597,7 +595,7 @@ return function(X)
     local n, why = G.memberCount(inc)
     if not n then X.log("boss NOT placed: " .. tostring(why)); B.settle(rec, false); return false end
     if n < 1 then X.log("boss NOT placed: the member array is empty"); B.settle(rec, false); return false end
-    local level, gid, pos = pre.level, pre.gid, pre.pos
+    local level = pre.level
     for _, note in ipairs(pre.notes) do X.log("level note: " .. note) end
     X.log("boss level: " .. pre.text .. " (prepared at " .. (pre.wave == 0 and "the raid's start" or ("wave " .. pre.wave)) .. ", outside the spawn frame)")
 
@@ -618,8 +616,6 @@ return function(X)
     rec.bossWritten = true
     rec.bossId = bossId
     rec.bossLevel = level
-    rec.baseGid = gid
-    rec.basePos = pos
     X.stats.bosses = X.stats.bosses + 1
     G.later(B.FOLLOW_MS, function() B.followUp(key, bossId) end)
     B.queueAnnounce(bossId, rec.bossFaction or rec.faction, alpha)
@@ -703,9 +699,10 @@ return function(X)
       return
     end
     local pos, base
-    base = G.baseByGuid(G.bases(), rec.baseGid)
+    local pre = rec.pre or {}   -- the base the level was read at: its id and last known position
+    base = G.baseByGuid(G.bases(), pre.gid)
     if base and base.pos then pos = base.pos end
-    pos = pos or rec.basePos
+    pos = pos or pre.pos
     if not pos then X.log(kind .. " died: the raided base has no known position, loot NOT granted"); return end
     local bracket = R.bracketOf(rec.bossLevel or cfg.minLevel)
     local near, all = G.playersNear(pos, cfg.playerRadiusCm, bossPos)
