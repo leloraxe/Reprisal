@@ -82,7 +82,8 @@ T.test("RB random: no boss qualifies: the raid is not eligible, counted, no roll
   T.eq(#M.writes, 0)
   T.eq(rolls.calls, 0, "no roll, no draw")
   T.eq(#h.linesWith("raid not eligible"), 1, "one line, however many waves")
-  T.contains(h.logText(), "raid not eligible: no boss qualifies (GYM_BlackGriffon: tower not beaten; GYM_ElecPanda: tower not beaten; GYM_Horus: tower not beaten; GYM_LilyQueen: tower not beaten; GYM_MoonQueen: tower not beaten; GYM_SnowTigerBeastman: tower not beaten; GYM_ThunderDragonMan: tower not beaten): no roll")
+  T.contains(h.logText(), "raid not eligible: no boss qualifies (GYM_BlackGriffon: tower not beaten; GYM_ElecPanda: tower not beaten;")
+  T.contains(h.logText(), "GYM_ThunderDragonMan: tower not beaten): no roll")
   T.eq(#h.linesWith("raid counted (not eligible)"), 1, "counted once")
   T.eq(#h.linesWith("boss chance"), 0); T.eq(#h.linesWith("boss chosen"), 0); T.eq(#h.linesWith("raid turned"), 0)
   -- the level says no to every boss

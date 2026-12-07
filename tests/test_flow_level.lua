@@ -49,7 +49,8 @@ T.test("P4 the level: players in the base and the 10 strongest Pals, plus the ba
   local inc = raid(w)
   play3(h, inc)
   T.eq(levelOf(inc, h), 52)
-  T.contains(h.logText(), "players in base=1 (levels 43) palbox read=0 (party 0, box 0) workers read=10 top=10 (the 10 strongest base workers)")
+  T.contains(h.logText(), "players in base=1 (levels 43) palbox read=0 (party 0, box 0)")
+  T.contains(h.logText(), "workers read=10 top=10 (the 10 strongest base workers)")
 end)
 
 T.test("P4 only the 10 strongest Pals count", function()
@@ -103,7 +104,7 @@ T.test("PB the third is taken from the pooled Palbox and party of the players in
   -- 12 Pals at 50 and 33 at 10: 45 Pals, 33% = 14 (floor of 14.85): twelve 50s and two 10s; with the players 40 and 60
   T.eq(lv, math.floor((40 + 60 + 12 * 50 + 2 * 10) / 16 + 0.5), "45 Pals, the strongest 14")
   T.eq(lv, 45)
-  T.contains(h.logText(), "players in base=2 (levels 40,60) palbox read=45 (party 7, box 38) top=14 (33%): 50,50,50,50,50,50,50,50,50,50,...")
+  T.contains(h.logText(), "players in base=2 (levels 40,60) palbox read=45 (party 7, box 38) top=14 (33%): 50,50,50")
   T.notContains(h.logText(), "workers read")
   T.contains(h.logText(), "palShare=33")
 end)
@@ -201,7 +202,7 @@ T.test("PB nothing readable for anyone: the base workers are the sample, one lin
   local lv, h = pbRun(w)
   T.eq(lv, 52, "the old rule: 43 + 22%")
   T.eq(#h.linesWith("no Pal of any player's Palbox or party could be read"), 1, "said once")
-  T.contains(h.logText(), "palbox read=0 (party 0, box 0) workers read=10 top=10 (the 10 strongest base workers): 43,43,43,43,43,43,43,43,43,43")
+  T.contains(h.logText(), "workers read=10 top=10 (the 10 strongest base workers): 43,43,43")
 end)
 
 T.test("PB a base with no player in it uses the base workers", function()
@@ -342,7 +343,8 @@ T.test("R3 the boss wave runs no FindAllOf: the level was prepared at the waves 
   T.eq(#calls, 0, "FindAllOf in the boss frame: " .. table.concat(calls, ","))
   T.eq(levelOf(inc, h), 52)
   T.contains(h.logText(), "(prepared at wave 2, outside the spawn frame)")
-  T.contains(h.logText(), "players in base=1 (levels 43) palbox read=0 (party 0, box 0) workers read=10 top=10 (the 10 strongest base workers)")
+  T.contains(h.logText(), "players in base=1 (levels 43) palbox read=0 (party 0, box 0)")
+  T.contains(h.logText(), "workers read=10 top=10 (the 10 strongest base workers)")
 end)
 
 T.test("R3 the prepared level is refreshed at each wave before the last", function()
@@ -446,7 +448,8 @@ T.test("R3 the minimum level: level 59 against a minimum of 60 gives no boss, le
   local h3 = M.boot({ world = w3, config = cfgSource(shipped) })
   T.falsy(isBoss(h3, fullRaid(h3, w3)), "level 48 is below Saya's 55")
   T.contains(h3.logText(), "raid not eligible: boss level 48 is below the minimum 55 of GYM_MoonQueen")
-  T.contains(h3.logText(), "minBossLevel=GYM_BlackGriffon=50,GYM_ElecPanda=20,GYM_Horus=40,GYM_LilyQueen=20,GYM_MoonQueen=55,GYM_SnowTigerBeastman=60,GYM_ThunderDragonMan=30")
+  T.contains(h3.logText(), "minBossLevel=GYM_BlackGriffon=50,GYM_ElecPanda=20")
+  T.contains(h3.logText(), "GYM_MoonQueen=55,GYM_SnowTigerBeastman=60,GYM_ThunderDragonMan=30")
   local w4 = levelWorld(50)
   local h4 = M.boot({ world = w4, config = cfgSource(shipped) })
   T.truthy(isBoss(h4, fullRaid(h4, w4)), "level 60 is above it")

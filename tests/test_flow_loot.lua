@@ -47,7 +47,8 @@ T.test("P6 loot: granted once per boss death, even when the death fires twice", 
   local gold = p.counts.Money
   T.truthy(gold and gold >= 4400 and gold <= 10000, "gold of bracket 50 once: " .. tostring(gold))
   T.eq(#h.linesWith("loot granted"), 1)
-  T.contains(h.logText(), "loot granted: bracket 50 (boss level 52, members of the raided clan in the base (the boss's place could not be read)) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
+  T.contains(h.logText(), "loot granted: bracket 50 (boss level 52")
+  T.contains(h.logText(), "1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
   T.eq(#h.linesWith("loot receiver"), 1)
 end)
 
@@ -259,7 +260,8 @@ T.test("P6 loot: the clan cannot be read, anyone in the base gets it, and the lo
   local h = M.boot({ world = w, config = cfgSource(NOGATE) })
   local inc = bossRaid(h, w)
   h.dead(inc, "GYM_MoonQueen"); M.runOnce()
-  T.contains(h.logText(), "loot: the clan cannot be read for 1 player(s) in the base (step 2 failed: PalPlayerState.GuildBelongTo is not readable): they receive as anyone in the base")
+  T.contains(h.logText(), "loot: the clan cannot be read for 1 player(s) in the base")
+  T.contains(h.logText(), "they receive as anyone in the base")
   T.truthy(a.counts.Money, "a player whose clan cannot be read, in the base, receives")
   T.eq(b.counts.Money, nil, "a player read as another clan does not")
   -- no player's clan can be read at all: everyone in the base

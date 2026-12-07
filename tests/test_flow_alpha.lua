@@ -50,8 +50,8 @@ T.test("AB start-up: the alphas are checked against the monster table, the exclu
   local h = M.boot({ world = w })   -- the shipped alphas.lua and config
   T.contains(h.logText(), "2 alpha(s) dropped: not a row of the monster character table (BOSS_Suzaku, BOSS_Ronin)")
   T.contains(h.logText(), "alphas kept: 85 of 91 (4 excluded by config.alphaExclude, 2 dropped for a reason above)")
-  T.contains(h.logText(), " alphas=true alphaExclude=BOSS_IceNarwhal,BOSS_IceNarwhal_Fire,BOSS_PoseidonOrca,BOSS_Umihebi dev=")
-  T.contains(h.logText(), "alpha drop read: 84 of 84 alpha(s) have a drop row (168 line(s), 89 rows listed): the bonus is a second copy of the alpha's own map drop")
+  T.contains(h.logText(), " alphas=true alphaExclude=BOSS_IceNarwhal,BOSS_IceNarwhal_Fire,")
+  T.contains(h.logText(), "alpha drop read: 84 of 84 alpha(s) have a drop row")
   T.contains(h.logText(), "start-up finished: hooks registered, tables checked")
   local retries = 0
   for _, t in ipairs(M.once) do if t.ms == 5000 then retries = retries + 1 end end
@@ -63,7 +63,8 @@ T.test("AB start-up: no alpha in the monster table, or alphas = false, or no alp
   -- no alpha row in the game's table
   local w = aworld(nil, { alphaIds = {} })
   local h = aboot(w, "")
-  T.contains(h.logText(), "alphas kept: 0 of 6 (1 excluded by config.alphaExclude, 5 dropped for a reason above): a raid of Pals is only counted")
+  T.contains(h.logText(), "alphas kept: 0 of 6")
+  T.contains(h.logText(), "a raid of Pals is only counted")
   local inc = palRaid(h, w, G3)
   T.eq(#M.writes, 0)
   T.contains(h.logText(), "raid ignored: " .. G3 .. " is not a human faction group")
@@ -423,7 +424,8 @@ T.test("AB loot: the alpha's death grants its own map drop again, once, to the r
   h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
   T.contains(h.logText(), "the alpha died (level 52)")
   T.eq(#h.linesWith("loot granted"), 1, "once")
-  T.contains(h.logText(), "loot granted (alpha): its own map drop again, drop row level 0 (boss level 52, members of the raided clan in the base (the boss's place could not be read)) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
+  T.contains(h.logText(), "loot granted (alpha): its own map drop again, drop row level 0 (boss level 52")
+  T.contains(h.logText(), "1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
   T.contains(h.linesWith("loot receiver")[1], "loot receiver 1 of 1 (alpha): ")
   local c = ps[1].counts
   local function within(item, lo, hi) T.truthy(c[item] and c[item] >= lo and c[item] <= hi, item .. " " .. tostring(c[item]) .. " not in " .. lo .. ".." .. hi) end

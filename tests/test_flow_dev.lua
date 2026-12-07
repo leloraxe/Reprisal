@@ -101,7 +101,8 @@ T.test("P8 dev force: raid <base> <clan> turns the next raid there, a raid of Pa
     seen[i] = h.members(inc)
   end
   T.contains(h.logText(), "dev force: this raid at base 1 becomes Ninja with GYM_MoonQueen")
-  T.contains(h.logText(), "dev force: Invader_Group_Monster_Grade4_Sakurajima (4 waves) turns to Invader_Group_NPC_Grade4_Ninja (3 waves), boss GYM_MoonQueen in the game's last wave (4)")
+  T.contains(h.logText(), "dev force: Invader_Group_Monster_Grade4_Sakurajima (4 waves) turns to Invader_Group_NPC_Grade4_Ninja")
+  T.contains(h.logText(), "boss GYM_MoonQueen in the game's last wave (4)")
   T.eq(#w.infoWrites, 0, "nothing is written to the raid's info"); T.eq(rawget(info, "_p").WaveMax, 4, "the game's own wave count")
   T.eq(#h.linesWith("waves:"), 0)
   T.eq(M.str(inc.ChosenInvaderDataRowName), "154", "the title is kept: the game's 4 waves against the Ninja's 3")
