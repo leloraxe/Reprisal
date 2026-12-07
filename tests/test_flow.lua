@@ -2274,7 +2274,7 @@ end
 local function iniOf(id, lines) return "[" .. id .. "]\n" .. table.concat(lines, "\n") .. "\n" end
 local function writeIni(text) return function(dir) local f = assert(io.open(dir .. "/world-settings.ini", "wb")); f:write(text); f:close() end end
 
-T.test("W2 a world with settings of its own: they replace config.lua's five values at the raid's preparation, with one log line", function()
+T.test("W2 a world with settings of its own: they replace config.lua's six values at the raid's preparation, with one log line", function()
   local ini = iniOf(WORLD_ID, { "chanceStartPercent=100", "chanceStepPercent=0", "maxBossLevel=30", "requireBeaten=0", "announce=0" })
   local w = withWorld(gworld({ { towers = {} } }), WORLD_ID)                -- nobody has beaten Saya: config.lua's gate would say no
   local h = M.boot({ world = w, config = cfgSource(CHANCE), prepare = writeIni(ini) })
@@ -2395,7 +2395,7 @@ T.test("W3 saving a world keeps the others, writes clean values, and the running
   T.eq(cfg2.chanceStart, 0.4); T.eq(cfg2.requireBeaten, false); T.eq(cfg2.maxLevel, 100)
 end)
 
-T.test("W3 a world that goes back to config.lua: leaving it for a world with no settings restores config.lua's five values", function()
+T.test("W3 a world that goes back to config.lua: leaving it for a world with no settings restores config.lua's six values", function()
   local dir = freshDir("w3-back")
   local now = WORLD_ID
   local cfg = baseCfg()

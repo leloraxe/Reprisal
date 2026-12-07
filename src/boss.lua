@@ -1,5 +1,7 @@
--- Reprisal: what the mod does to a raid and after it. Loaded as `return function(X) ... end`.
--- computeLevel (the boss level rule on live data), place (rewrite the boss wave), grantLoot (the boss died).
+-- Reprisal: what the mod does to a raid and after it. Loaded as `return function(X) ... end`. In file order: the beaten-boss gate
+-- (evaluateGate), eligibility and the rising chance (eligibility, count, decide, settle), the queued raid preparation (prepareRaid),
+-- the boss level on live data (computeLevel), turning a raid to another clan (turnRaid, retitle), placing the boss (place), the
+-- announcement, and the loot of its death (grantLoot). The negotiator and his pre-roll are in negotiator.lua.
 -- No player name, id or address goes into a log line: players are counted, never named.
 return function(X)
   local R, G = X.rules, X.game
@@ -58,7 +60,7 @@ return function(X)
         else
           bump(fwhy)
         end
-        -- the field alphas this member has defeated (developer verb `beaten` only: the keys are not known yet)
+        -- the field alphas this member has defeated: they feed the alpha gate (d.alphaKeySet, then rec.alphaGate); the developer verb `beaten` lists them
         local alphas, ainfo = G.defeatFlags(e.state, "NormalBossDefeatFlag")
         if alphas then
           d.alphaRead = (d.alphaRead or 0) + 1

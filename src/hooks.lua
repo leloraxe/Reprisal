@@ -1,5 +1,6 @@
--- Reprisal: start-up checks, hook registration, the three hook callbacks. Loaded as `return function(X) ... end`.
--- All the hooks (the fourth, config.fightBack, is a component's) are Blueprint (script) functions: one callback, after the function body. A callback is wrapped in
+-- Reprisal: start-up checks, hook registration and the hook callbacks: three raid hooks (OnInitialized, the wave start, a raider's
+-- death) and, only with config.fightBack, a fourth (a raider was hit). Loaded as `return function(X) ... end`.
+-- All the hooks (the fourth is a component's) are Blueprint (script) functions: one callback, after the function body. A callback is wrapped in
 -- pcall, returns nothing and never throws. Nothing is registered at load: main starts this from the first
 -- game-thread tick, and a function is registered only after StaticFindObject finds it and its flags say it is
 -- not native.

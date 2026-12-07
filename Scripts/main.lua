@@ -1,4 +1,4 @@
--- Reprisal 0.1.0-dev: tower boss raids, server side only. Entry point: load the files, wire them, start the timers.
+-- Reprisal (the version is R.VERSION, src/rules.lua; the "loaded" line says it): tower boss raids, server side only. Entry point: load the files, wire them, start the timers.
 -- Nothing touches the game here: the hooks are registered from the first game-thread tick (src/hooks.lua), never
 -- from this load thread. Timers: ExecuteInGameThreadWithDelay and LoopInGameThreadWithDelay only, integer delays.
 local source = debug.getinfo(1, "S").source:gsub("^@", "")

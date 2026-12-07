@@ -1159,7 +1159,7 @@ function R.worldClean(values, defaults)
 end
 
 -- The file's text -> { [world key] = { key = number } } and the number of worlds. A line that is not a world heading or one of
--- the five keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
+-- the six keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
 -- reason only when the file holds more worlds than the mod will keep.
 function R.parseWorlds(text)
   if type(text) ~= "string" then return nil, "not a text" end
@@ -1184,7 +1184,7 @@ function R.parseWorlds(text)
   return worlds, n
 end
 
--- { [world key] = the five clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
+-- { [world key] = the six clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
 function R.worldsText(worlds)
   local ids = {}
   for id in pairs(worlds) do ids[#ids + 1] = id end
@@ -1201,7 +1201,7 @@ function R.worldsText(worlds)
   return table.concat(out, "\n")
 end
 
--- A world's five values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
+-- A world's six values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
 function R.worldOverlay(base, values)
   return {
     chanceStart = values.chanceStartPercent / 100,
