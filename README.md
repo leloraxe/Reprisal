@@ -72,6 +72,13 @@ into the new `config.lua`.
   the game's text but has never been seen in a player's progress: if it is wrong, Bjorn never comes in a normal raid.
 - The boss announcement is a system message; who sees it (everyone or the guild) is not confirmed yet.
 
+## Inspired by
+
+[Tower Boss Base Raid](https://www.nexusmods.com/palworld/mods/3176) by tedious26 first brought the tower bosses into base raids.
+Reprisal takes the idea its own way: a server-side Lua mod with no PalSchema and no data table written, a boss only once
+your guild has beaten its tower, a level read from your base and your Pals, the boss leading its own clan in the raid's
+last wave, loot into your inventory, and alphas for raids of Pals.
+
 ## Feedback
 
 Comments, stories of your raids and bug reports are very welcome: leave a comment or a bug report on the mod's Nexus
