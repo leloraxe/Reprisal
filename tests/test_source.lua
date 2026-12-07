@@ -187,7 +187,7 @@ T.test("R4 R3 work that must stay out of a hook frame is queued: the loot grant,
   T.eq(count(h, "B%.grantLoot%("), 1, "one call to grantLoot in hooks.lua")
   T.contains(h, "G.later(B.DEFER_MS, function() B.grantLoot(rec, G.actorPos(actor)) end)")
   T.eq(count(b, "B%.followUp%("), 2, "its definition and one queued call")
-  T.contains(b, "G.later(B.FOLLOW_MS, function() B.followUp(key, bossId) end)")
+  T.contains(b, "if X.dev then G.later(B.FOLLOW_MS, function() B.followUp(key, bossId) end) end", "the follow-up probe is queued in dev mode only")
   T.contains(b, "B.DEFER_MS = 0")
   local prep = block(b, "function B.prepareRaid", "function B.computeLevel")
   T.contains(prep, "G.later(attempt == 1 and B.DEFER_MS or B.RETRY_MS, function()")

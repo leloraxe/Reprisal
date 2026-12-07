@@ -587,6 +587,9 @@ return function(X)
     if not pre then X.log("boss NOT placed: no boss level was prepared"); B.settle(rec, false); return false end
     local alpha = rec.alphaPick   -- an alpha raid: the alpha's own map level is its minimum
     local min = alpha and alpha.level or cfg.minBossLevel[bossId] or 0
+    -- A safety net: no flow reaches this today. The level never drops once prepared (B.prepareRaid keeps the higher reading) and
+    -- the roll (B.eligibility) already refuses a level below the minimum; kept so a future change cannot place a
+    -- boss below the minimum.
     if pre.level < min then
       X.log(string.format("boss NOT placed: the boss level %d is below the minimum %d of %s, the raid stays a normal one", pre.level, min, bossId))
       B.settle(rec, false)
@@ -603,13 +606,14 @@ return function(X)
       X.log(string.format("alpha raid: %s (%s, map level %d, spawner %s) leads wave %d of %s%s", bossId, alpha.name, alpha.level, alpha.spawner,
         rec.wave, tostring(rec.total or "?"), (rec.total and rec.wave < rec.total) and ("; the group has " .. rec.total .. " waves, wave " .. (rec.wave + 1) .. " still comes") or ""))
     end
+    -- one line for the write: what slot 1 was, what was written and how each field went, what it is now ("boss AFTER write" is the
+    -- phrase the log is searched for to prove a boss was placed)
     local before = G.memberInfo(inc, 1)
-    X.log(string.format("boss INTENT slot=1 of %d members: %s/L%s -> %s/L%d/no (about to write CharacterID, Level, Otomo)",
-      n, before and before.id or "?", before and X.text.fmt(before.level) or "?", bossId, level))
     local ok, text = G.rewriteMember(inc, 1, bossId, level)
-    X.log("boss write results: " .. text)
     local after = G.memberInfo(inc, 1)
-    X.log(string.format("boss AFTER write: slot 1 is %s/L%s, the array still holds %s members", after and after.id or "?", after and X.text.fmt(after.level) or "?", tostring(G.memberCount(inc))))
+    X.log(string.format("boss AFTER write: slot 1 of %d members is %s/L%s (was %s/L%s; wrote %s/L%d/no: %s), the array still holds %s members",
+      n, after and after.id or "?", after and X.text.fmt(after.level) or "?", before and before.id or "?", before and X.text.fmt(before.level) or "?",
+      bossId, level, text, tostring(G.memberCount(inc))))
     if not ok then B.settle(rec, false); return false end
 
     B.settle(rec, true)
@@ -617,7 +621,7 @@ return function(X)
     rec.bossId = bossId
     rec.bossLevel = level
     X.stats.bosses = X.stats.bosses + 1
-    G.later(B.FOLLOW_MS, function() B.followUp(key, bossId) end)
+    if X.dev then G.later(B.FOLLOW_MS, function() B.followUp(key, bossId) end) end   -- a probe: dev mode only
     B.queueAnnounce(bossId, rec.bossFaction or rec.faction, alpha)
 
     if cfg.raiseGoons then
@@ -662,9 +666,9 @@ return function(X)
     return ok, why
   end
 
-  -- Log only, like the probe's FOLLOWUP: some seconds after the boss write, is the raid still there, how many of its
-  -- members spawned, and does a character with the boss id (or any GYM_ id) exist? Nothing is changed. It is the
-  -- only way to see a boss that never spawned as a raider.
+  -- A probe, queued only in dev mode (X.dev): some seconds after the boss write, is the raid still there, how many of its
+  -- members spawned, and does a character with the boss id (or any GYM_ id) exist? Log only, nothing is changed. It is the
+  -- way to see a boss that never spawned as a raider; kept because several bosses were never seen live.
   function B.followUp(key, bossId)
     local inc = G.incidentByKey(key)
     local scanned, boss, gym = G.scanBoss(bossId)

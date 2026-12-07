@@ -1140,15 +1140,15 @@ T.test("F7 an empty member array is not written", function()
   T.contains(h.logText(), "boss NOT placed: the member array is empty")
 end)
 
-T.test("F7 the boss write is logged before it happens, in order", function()
+T.test("F7 the boss write is logged in one line: what slot 1 was, what was written and how, what it is now", function()
   local w = world()
   local h = M.boot({ world = w })
   local inc = raid(w)
   play3(h, inc)
   local text = h.logText()
-  local a, b, c = text:find("boss INTENT", 1, true), text:find("boss write results", 1, true), text:find("boss AFTER write", 1, true)
-  T.truthy(a and b and c and a < b and b < c)
-  T.contains(text, "boss INTENT slot=1 of 9 members: Male_Ninja01/L39 -> GYM_MoonQueen/L52/no")
+  T.eq(#h.linesWith("boss AFTER write"), 1, "one line for the write")
+  T.eq(#h.linesWith("boss INTENT"), 0); T.eq(#h.linesWith("boss write results"), 0)
+  T.contains(text, "boss AFTER write: slot 1 of 9 members is GYM_MoonQueen/L52 (was Male_Ninja01/L39; wrote GYM_MoonQueen/L52/no: CharacterID=ok Level=ok Otomo=ok), the array still holds 9 members")
 end)
 
 
@@ -1387,9 +1387,17 @@ T.test("R5 the shipped config turns on all seven bosses: an unmapped faction's r
   T.contains(h.logText(), "no boss for faction Sorajima")
 end)
 
-T.test("R5 a follow-up 15 s after the boss write logs what the game made of it, and changes nothing", function()
+T.test("R5 without dev mode no follow-up is queued after the boss write", function()
   local w = world()
   local h = M.boot({ world = w })
+  bossRaid(h, w)
+  for _, ms in ipairs(M.delays) do T.truthy(ms ~= 15000, "no 15000 ms timer") end
+  M.runOnce()
+  T.eq(#h.linesWith("boss FOLLOWUP"), 0)
+end)
+
+T.test("R5 a follow-up 15 s after the boss write (dev mode) logs what the game made of it, and changes nothing", function()
+  local h, w = devBoot()
   local inc = bossRaid(h, w)
   local found = false
   for _, ms in ipairs(M.delays) do if ms == 15000 then found = true end end
@@ -1404,8 +1412,7 @@ T.test("R5 a follow-up 15 s after the boss write logs what the game made of it, 
 end)
 
 T.test("R5 the follow-up says when the boss is not among the live characters, or the raid is gone", function()
-  local w = world()
-  local h = M.boot({ world = w })
+  local h, w = devBoot()
   local inc = bossRaid(h, w)
   rawset(inc, "_alive", false)
   M.runOnce()
@@ -1433,8 +1440,7 @@ T.test("R6 after 5000 ignored raids the boss write is still logged (the old 5000
   local inc = raid(w)
   play3(h, inc)
   T.contains(h.members(inc)[1], "GYM_MoonQueen")
-  T.truthy(#h.linesWith("boss INTENT") > 0, "the INTENT line is in the log")
-  T.truthy(#h.linesWith("boss AFTER write") > 0)
+  T.truthy(#h.linesWith("boss AFTER write") > 0, "the write line is in the log")
 end)
 
 T.test("R6 logMaxKB sets the cap; the first line of a new file says the log rotated; two files at most", function()
@@ -1558,7 +1564,7 @@ T.test("A1 gate no: nobody online has beaten it, the raid stays a normal one, ne
   T.eq(#h.members(inc), 9)
   T.contains(h.logText(), "gate for GYM_MoonQueen: no: online clan members=1 of 1 connected (beaten 0, not beaten 1, unreadable 0)")
   T.contains(h.logText(), "raid not eligible: no online member of the raided clan has beaten GYM_MoonQueen: no roll")
-  T.eq(#h.linesWith("boss INTENT"), 0)
+  T.eq(#h.linesWith("boss AFTER write"), 0)
   T.eq(#h.linesWith("goons:"), 0)
 end)
 
@@ -4098,7 +4104,7 @@ T.test("AB placement: the alpha takes member 1 of wave 3 of 3, wave 4 of 4, wave
       T.contains(h.logText(), "the group has 5 waves, wave 5 still comes")
       T.contains(h.logText(), "wave 4/5 of " .. G5 .. " (Pals), ALPHA WAVE (the group has 5)")
       T.contains(h.logText(), "wave 5/5 of " .. G5 .. " (Pals), LAST WAVE")
-      T.eq(#h.linesWith("boss INTENT"), 1, "wave 5 writes nothing")
+      T.eq(#h.linesWith("boss AFTER write"), 1, "wave 5 writes nothing")
     else
       T.notContains(h.logText(), "still comes")
     end
@@ -4931,7 +4937,7 @@ T.test("NW a tower boss raid: the boss in the group's own last wave, no draw, no
   T.falsy(seen[2][1]:match("^GYM_"), "no boss before the last wave")
   T.eq(seen[3][1], "GYM_MoonQueen/52/no")
   T.eq(#h.linesWith("waves:"), 0)
-  T.eq(#h.linesWith("boss INTENT"), 1)
+  T.eq(#h.linesWith("boss AFTER write"), 1)
 end)
 
 T.test("NW a random-mode boss raid: turned to the boss's clan through the game's last wave, which takes the boss; nothing written to the raid's info", function()
