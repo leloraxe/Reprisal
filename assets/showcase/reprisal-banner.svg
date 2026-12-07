@@ -6,7 +6,7 @@
 <text x="104" y="590" font-family="Fira Sans" font-size="168" font-weight="800" font-style="italic" text-anchor="start" fill="#ffffff">REPRISAL</text>
 <text x="110" y="680" font-family="Fira Sans" font-size="56" font-weight="500" font-style="italic" text-anchor="start" fill="#ffb9b0">Your base was raided.</text>
 <text x="110" y="750" font-family="Fira Sans" font-size="56" font-weight="500" font-style="italic" text-anchor="start" fill="#ffb9b0">Now the boss comes too.</text>
-<rect x="1000" y="202" width="840" height="630" fill="#13040b"/>
-<image href="banner-shot.png" x="1000" y="202" width="840" height="630" preserveAspectRatio="xMidYMid slice"/>
-<rect x="1001.00" y="203.00" width="838.0" height="628.0" fill="none" stroke="#ffb9b0" stroke-opacity="0.5" stroke-width="2"/>
+<rect x="935" y="202" width="840" height="630" fill="#13040b"/>
+<image href="banner-shot.png" x="935" y="202" width="840" height="630" preserveAspectRatio="xMidYMid slice"/>
+<rect x="936.00" y="203.00" width="838.0" height="628.0" fill="none" stroke="#ffb9b0" stroke-opacity="0.5" stroke-width="2"/>
 </svg>

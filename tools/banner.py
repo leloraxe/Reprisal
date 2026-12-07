@@ -30,7 +30,7 @@ def banner():
     o.append(text(104, 590, "REPRISAL", 168, INK, 800, italic=True))
     o.append(text(110, 680, "Your base was raided.", 56, ACCENT_SOFT, 500, italic=True))
     o.append(text(110, 750, "Now the boss comes too.", 56, ACCENT_SOFT, 500, italic=True))
-    x, y, w, h = 1000, 202, 840, 630   # 4:3, as the shot
+    x, y, w, h = 935, 202, 840, 630   # 4:3, as the shot; centred between the lettering and the right edge
     o.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#13040b"/>' % (x, y, w, h))
     o.append('<image href="banner-shot.png" x="%d" y="%d" width="%d" height="%d" preserveAspectRatio="xMidYMid slice"/>' % (x, y, w, h))
     o.append('<rect x="%.2f" y="%.2f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-opacity="0.5" stroke-width="2"/>'
@@ -43,7 +43,7 @@ def header():
     W, H = 1300, 372
     o = background(W, H)
     # a big white crown behind the red one, offset up and right, faint (PK, 2026-12-06: "the crown, in white, on the back, offset")
-    o.append('<image href="board-emblem-white.svg" x="862" y="122" width="200" height="200" opacity="0.10"/>')
+    o.append('<image href="board-emblem-white.svg" x="862" y="98" width="200" height="200" opacity="0.10"/>')
     o.append('<image href="board-emblem.svg" x="800" y="76" width="220" height="220"/>')
     o.append('</svg>')
     return "\n".join(o) + "\n"
