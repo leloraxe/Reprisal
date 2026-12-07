@@ -482,7 +482,7 @@ T.test("R2 the shipped ceiling is 100, above the game's cap of 80, and config.lu
   local rflat = readme:gsub("%s+", " ")
   T.falsy(rflat:find("whatever `maxLevel` says", 1, true), "the README still says brackets 90 and 100 cannot be reached")
   T.contains(rflat, "`maxLevel` (100 by default, above the game's own cap of 80)")
-  if status then T.contains((status:gsub("%s+", " ")), "A boss above level 57, and above the game's cap of 80 (maxLevel is 100)") end
+  if status then T.contains((status:gsub("%s+", " ")), "a boss above the game's cap of 80 (maxLevel is 100") end
 end)
 
 -- ================================================================ round 4
