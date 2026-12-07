@@ -11,3 +11,4 @@ Scripts/reply.txt
 .env
 .env.*
 **/__pycache__/
+build/
