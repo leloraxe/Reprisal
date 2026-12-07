@@ -47,8 +47,9 @@ out = ["""-- Reprisal 0.2.0-beta: the alpha Pals of the map, the bosses a RAID O
 --   spawner  the spawner's name: the key of the player's NormalBossDefeatFlag once the alpha is beaten (a spawner that holds
 --            two alphas unlocks both)
 --   region   the raid region it belongs to (the end of the game's raid-of-Pals group name: Basic = Meadow, Desert, Forest,
---            Sakurajima, Snow, Volcano, Sorajima, Yamishima); with bossChoice "faction" a raid brings only an alpha of its own
---            region. No region (World Tree, the sanctuaries, the ocean, the small islands): it comes only in random mode.
+--            Sakurajima, Snow, Volcano, Sorajima, Yamishima); with alphasAnyRegion = false (and bossChoice "faction") a raid
+--            brings only an alpha of its own region. No region (World Tree, the sanctuaries, the ocean, the small islands):
+--            it comes only when any region may come.
 return {"""]
 for cid, name, lv, sp, rg in rows:
     tail = ', region = "%s"' % rg if rg else ''

@@ -184,7 +184,8 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
   -- what boss.lua and dev.lua put in the raid record: numbers, strings, booleans and plain copies
   local b = code["src/boss.lua"]
   local allowed = {
-    bossWritten = "true", bossId = "bossId", bossLevel = "level",
+    bossWritten = "true", bossId = "rec.bossId or bossId", bossLevel = "level",
+    bosses = "rec.bosses or {}", alphaNext = "(rec.alphaNext or 0) + per",   -- the bosses written: ids, the alpha picks (plain), booleans
     lastNote = "note", clanUsed = "clan", decided = { ['"hit"'] = true, ['"miss"'] = true }, raisedTo = "X.chance.advance(clan)",
     stepAt = "X.chance.step(clan)", counted = "true", synced = "true", preClaimed = "true", preRoll = "p",   -- preRoll: the plain pre-roll table of B.claimPreRoll
     group = "copyGid(group)", clan = "R.clanKey(rec.group)", clanWhy = { ["nil"] = true, gwhy = true },
@@ -211,7 +212,7 @@ end)
 T.test("R4 R3 work that must stay out of a hook frame is queued: the loot grant, the raid preparation, the follow-up", function()
   local h, b = code["src/hooks.lua"], code["src/boss.lua"]
   T.eq(#everyLine(h, "B%.grantLoot%(", "G.later("), 0, "hooks.lua calls grantLoot only from a queued task")
-  T.contains(h, "G.later(B.DEFER_MS, function() B.grantLoot(rec, G.actorPos(actor)) end)")
+  T.contains(h, "G.later(B.DEFER_MS, function() B.grantLoot(rec, G.actorPos(actor), entry) end)")
   T.eq(#everyLine(without(b, "function B.followUp"), "B%.followUp%(", "G.later("), 0, "the follow-up is called only from a queued task")
   T.contains(b, "if X.dev then G.later(B.FOLLOW_MS, function() B.followUp(key, bossId) end) end", "the follow-up probe is queued in dev mode only")
   T.contains(b, "B.DEFER_MS = 0")
@@ -357,7 +358,7 @@ T.test("R4 the chance: one roll in decide, only for an eligible raid, the counte
   -- the draws that pick (a boss, an alpha) are in chooseAlpha and chooseBoss; the chance roll is R.roll, called with X.rng by decide and by the negotiator's pre-roll; no draw for a raid's wave count
   T.falsy(without(b, block(b, "function B.chooseAlpha", "function B.count")):find("X%.rng%("), "boss.lua draws only in chooseAlpha and chooseBoss, and through R.roll")
   T.contains(block(b, "function B.chooseBoss", "function B.count"), "X.rng()")
-  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "X.rng()")
+  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.pickAlphas(eligible, waves * per, X.rng)")
   T.eq(count(h, "X%.rng"), 0, "hooks.lua rolls nothing itself")
   local dec = block(b, "function B.decide", "function B.settle")
   T.contains(dec, "R.roll(chance, X.rng)")
@@ -454,7 +455,7 @@ T.test("A2 loot lines come only from loot.lua: no item id in the code, the flat 
   T.contains(code["src/hooks.lua"], "R.checkLootTable(X.lootRaw, G.itemExists)")
   -- every roll is per receiving player, inside the loop over the receivers
   local loop = block(code["src/boss.lua"], "for i, e in ipairs(receivers) do", "X.stats.loots")
-  T.contains(loop, "R.rollBracket(plan, rec.bossId, bracket, X.rng)")
+  T.contains(loop, "R.rollBracket(plan, bossId, bracket, X.rng)")
   T.falsy(without(code["src/boss.lua"], loop):find("R%.rollBracket%("), "no loot roll outside the loop over the receivers")
 end)
 

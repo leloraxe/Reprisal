@@ -10,8 +10,9 @@
 --   spawner  the spawner's name: the key of the player's NormalBossDefeatFlag once the alpha is beaten (a spawner that holds
 --            two alphas unlocks both)
 --   region   the raid region it belongs to (the end of the game's raid-of-Pals group name: Basic = Meadow, Desert, Forest,
---            Sakurajima, Snow, Volcano, Sorajima, Yamishima); with bossChoice "faction" a raid brings only an alpha of its own
---            region. No region (World Tree, the sanctuaries, the ocean, the small islands): it comes only in random mode.
+--            Sakurajima, Snow, Volcano, Sorajima, Yamishima); with alphasAnyRegion = false (and bossChoice "faction") a raid
+--            brings only an alpha of its own region. No region (World Tree, the sanctuaries, the ocean, the small islands):
+--            it comes only when any region may come.
 return {
   { id = "BOSS_DarkScorpion", name = "Menasting", level = 44, spawner = "81_2_dessert_FBOSS_3", region = "Desert" },
   { id = "BOSS_Suzaku", name = "Suzaku", level = 45, spawner = "81_2_dessert_FBOSS_1", region = "Desert" },

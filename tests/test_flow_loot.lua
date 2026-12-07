@@ -111,6 +111,18 @@ T.test("P6 loot: each receiving player gets his own rolls", function()
   T.eq(#h.linesWith("loot receiver"), 2); T.contains(h.logText(), "2 receiving player(s)")
 end)
 
+T.test("P6 loot: the loot bonus grows every amount, never the chances (lootBonus = 50)", function()
+  local w, base, p1 = lworld()
+  local h = M.boot({ world = w, config = cfgSource("cfg.lootBonus = 50") })
+  local inc = bossRaid(h, w)
+  M.script({ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 })                   -- the same draws as above: every line at its bottom
+  h.dead(inc, "GYM_MoonQueen"); M.runOnce()
+  T.eq(p1.counts.Money, 6600, "4400 +50%"); T.eq(p1.counts.PalUpgradeStone2, 8, "5 +50% = 7.5, rounded"); T.eq(p1.counts.LvUP_01, 2, "1 +50% = 1.5, rounded")
+  T.eq(p1.counts.SkillCard_AirBlade, 2); T.eq(p1.counts.WorkSuitability_AddTicket_Handcraft, 2)
+  T.contains(h.logText(), "loot bonus +50%")
+  T.contains(h.logText(), "lootBonus=50")
+end)
+
 T.test("P6 loot: the loot follows the boss level, not the boss: bracket 100 and bracket 20", function()
   local w = M.newWorld({ items = ITEMS, cap = 120 })
   w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 90, 90, 90, 90, 90, 90, 90, 90, 90, 90 } })

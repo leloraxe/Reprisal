@@ -53,6 +53,14 @@ T.test("P4 the level: players in the base and the 10 strongest Pals, plus the ba
   T.contains(h.logText(), "workers read=10 top=10 (the 10 strongest base workers)")
 end)
 
+T.test("P4 the boss level bonus (levelBonus) raises the level before the clamp; the log says the bonus", function()
+  local lv, h = pbRun((world()), "cfg.levelBonus = 50")
+  T.eq(lv, 79, "52.46 +50% = 78.69, rounds to 79"); T.contains(h.logText(), "bonus=+50%")
+  T.eq((pbRun((world()), "cfg.levelBonus = 100")), 100, "104.92 is clamped to the ceiling, 100")
+  local lv0, h0 = pbRun((world()))
+  T.eq(lv0, 52, "no bonus: as before"); T.contains(h0.logText(), "bonus=+0%")
+end)
+
 T.test("P4 only the 10 strongest Pals count", function()
   local w = M.newWorld()
   w.addBase({ level = 0, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 1, 1, 1, 1, 1 } })

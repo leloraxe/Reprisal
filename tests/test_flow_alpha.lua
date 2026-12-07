@@ -18,7 +18,7 @@ local REGION_LUA = [[return {
   { id = "BOSS_AlphaThree", name = "Alpha Three", level = 45, spawner = "sp_three" },
 }]]
 
-T.test("AB regional: in faction mode a raid of Pals brings only an alpha of its own region; random mode, any; no region, random only", function()
+T.test("AB regions: any region by default; with alphasAnyRegion false, only the raid's own region in faction mode, any in random mode", function()
   local all = { sp_one = true, sp_shared = true, sp_three = true }
   local function run(extra)
     local w = aworld({ { alphas = all } })
@@ -27,16 +27,19 @@ T.test("AB regional: in faction mode a raid of Pals brings only an alpha of its 
     for _ = 1, 3 do M.refill(inc, M.crowd(5)); h.wave(inc) end
     return h, inc
   end
-  local h1, inc1 = run("cfg.chanceStart = 1.0")
+  local h0, inc0 = run("cfg.chanceStart = 1.0")
+  T.truthy(h0.members(inc0)[1]:find("^BOSS_Alpha"), "the default (PK, 2026-12-07): any region")
+  T.notContains(h0.logText(), "in region")
+  local h1, inc1 = run("cfg.chanceStart = 1.0\ncfg.alphasAnyRegion = false")
   T.eq(h1.members(inc1)[1], "BOSS_AlphaOne/52/no", "faction mode: only the Basic alpha")
   T.contains(h1.logText(), "1 of 3 alpha(s) qualify at boss level 52 in region Basic")
   local w2 = aworld({ { alphas = { sp_shared = true, sp_three = true } } })
-  local h2 = aboot(w2, "cfg.chanceStart = 1.0", { alphasLua = REGION_LUA })
+  local h2 = aboot(w2, "cfg.chanceStart = 1.0\ncfg.alphasAnyRegion = false", { alphasLua = REGION_LUA })
   local inc2 = w2.newIncident({ row = rowOf(w2, G3), members = M.crowd(5) })
   for _ = 1, 3 do M.refill(inc2, M.crowd(5)); h2.wave(inc2) end
   T.falsy(h2.members(inc2)[1]:find("^BOSS_"), "the clan beat only alphas of other regions: no alpha, a normal raid")
   T.contains(h2.logText(), "no alpha qualifies (boss level 52: 0 above it, 1 spawner(s) not beaten, 0 gate unreadable, 2 of another region than Basic)")
-  local h3, inc3 = run("cfg.chanceStart = 1.0\ncfg.bossChoice = 'random'")
+  local h3, inc3 = run("cfg.chanceStart = 1.0\ncfg.alphasAnyRegion = false\ncfg.bossChoice = 'random'")
   T.contains(h3.logText(), "3 of 3 alpha(s) qualify at boss level 52")
   T.notContains(h3.logText(), "in region")
   T.truthy(h3.members(inc3)[1]:find("^BOSS_Alpha"), "random mode: one of the three, the regionless one included")
@@ -134,6 +137,61 @@ T.test("AB placement: the alpha takes member 1 of wave 3 of 3, wave 4 of 4, wave
     end
     T.eq(#h.linesWith("boss placed"), 1)
   end
+end)
+
+T.test("AB several alphas: alphaWaves 2, alphasPerWave 2: waves 3 and 4 of 4 each bring two, each drawn on its own; one roll, one reset; each death its own loot", function()
+  local w, ps = aworld()
+  local h = aboot(w, "cfg.alphaWaves = 2\ncfg.alphasPerWave = 2")
+  M.script({ 0.34, 0.0, 0.99, 0.6 })   -- each among the four on its own: Two, One, Five, Four
+  local inc, seen = palRaid(h, w, G4)
+  for i = 1, 2 do for s = 1, #seen[i] do T.eq(seen[i][s], "LizardMan/20/no", "wave " .. i .. " is the game's own") end end
+  T.eq(seen[3][1], "BOSS_AlphaTwo/52/no"); T.eq(seen[3][2], "BOSS_AlphaOne/52/no")
+  T.eq(seen[4][1], "BOSS_AlphaFive/52/no"); T.eq(seen[4][2], "BOSS_AlphaFour/52/no")
+  for _, i in ipairs({ 3, 4 }) do
+    for s = 3, #seen[i] do T.eq(seen[i][s], "LizardMan/37/no", "wave " .. i .. " goon " .. s .. " raised to boss - 15") end
+    T.eq(#seen[i], 4 + i, "the array keeps its length")
+  end
+  T.eq(h.arrayGrew(inc), 0)
+  T.contains(h.logText(), "alphas chosen: 4 among 4, 2 per wave from wave 3 to 4: BOSS_AlphaTwo (Alpha Two), BOSS_AlphaOne (Alpha One), BOSS_AlphaFive (Alpha Five), BOSS_AlphaFour (Alpha Four)")
+  T.eq(#h.linesWith("boss AFTER write"), 4)
+  T.eq(#h.linesWith("boss placed"), 1, "the clan's chance goes back to the start once")
+  T.eq(#chanceLines(h), 1, "one roll for the raid")
+  T.contains(h.logText(), "goons: 5 of 5 raised to 37 (boss level 52 - 15), none lowered")
+  h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
+  h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
+  T.eq(#h.linesWith("loot granted (alpha)"), 1, "a second death of the same id is no alpha of this raid")
+  h.dead(inc, "LizardMan"); M.runOnce()
+  for _, id in ipairs({ "BOSS_AlphaOne", "BOSS_AlphaFive", "BOSS_AlphaFour" }) do h.dead(inc, id); M.runOnce() end
+  T.eq(#h.linesWith("the alpha died (level 52)"), 4)
+  T.eq(#h.linesWith("loot granted (alpha)"), 4, "each alpha its own loot")
+  T.truthy(ps[1].counts.PalCrystal_Ex and ps[1].counts.PalCrystal_Ex >= 4 * 3, "four drops")
+end)
+
+T.test("AB several alphas: alphaWaves 4 on a 2-wave group brings one in each wave; Off brings none; a wave smaller than its alphas takes what it holds", function()
+  local w = aworld()
+  local h = aboot(w, "cfg.alphaWaves = 4")
+  M.script({ 0.34, 0.0 })
+  local inc, seen = palRaid(h, w, G2)
+  T.eq(seen[1][1], "BOSS_AlphaTwo/52/no", "wave 1 of 2"); T.eq(seen[2][1], "BOSS_AlphaOne/52/no", "wave 2 of 2")
+  local w4 = aworld()
+  local h4 = aboot(w4, "cfg.alphaWaves = 2")
+  M.script({ 0.34, 0.34 })
+  local _, seen4 = palRaid(h4, w4, G4)
+  T.eq(seen4[3][1], TWO); T.eq(seen4[4][1], TWO, "the same alpha twice when the dice say so (PK, 2026-12-07)")
+  T.eq(#h.linesWith("boss AFTER write"), 2)
+  local w2 = aworld()
+  local h2 = aboot(w2, "cfg.alphaWaves = 0")
+  palRaid(h2, w2, G3)
+  T.eq(#h2.linesWith("boss AFTER write"), 0, "Off: a raid of Pals is only counted")
+  T.eq(#h2.linesWith("alpha chosen"), 0)
+  T.contains(h2.logText(), "raid counted (a raid of Pals)")
+  local w3 = aworld()
+  local h3 = aboot(w3, "cfg.alphasPerWave = 3")
+  M.script({ 0.34, 0.0, 0.99 })
+  local inc3 = F.playAnnounced(h3, w3, rowOf(w3, G1), { 2 }, "LizardMan", 20)
+  T.contains(h3.logText(), "alphas: the wave holds 2 member(s), 2 of 3 alpha(s) written")
+  T.eq(#h3.linesWith("boss AFTER write"), 2)
+  T.eq(h3.arrayGrew(inc3), 0, "never more members than the game made")
 end)
 
 T.test("AB roll: the chance, the clan's counter and the reset are the tower's: every raid counts once, a placed alpha resets it", function()

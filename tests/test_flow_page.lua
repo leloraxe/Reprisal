@@ -1,4 +1,4 @@
--- test_flow_page: the World Settings page (the seven rows).
+-- test_flow_page: the World Settings page (the sixteen rows).
 -- Needs REPRISAL_MOD and REPRISAL_TEST_TMP. Run under lua5.4 and lua. The shared setup is in flow_lib.lua.
 local here = debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
@@ -25,7 +25,7 @@ end
 
 local function optionOf(r) return rawget(r.obj, "_p").OptionType end
 
--- the list in order: g1, g2... for the game's rows, R for Enable Raid Events, C for its caution text, m1..m7 for ours
+-- the list in order: g1, g2... for the game's rows, R for Enable Raid Events, C for its caution text, m1..m16 for ours
 local function order(s)
   local out = {}
   for _, r in ipairs(s.children) do
@@ -57,41 +57,53 @@ T.test("M1 the screen is watched for from the first tick; its nine hooks are reg
   T.eq(#h.linesWith("World Settings"), 0, "nothing to say until a world is shown")
 end)
 
-T.test("M2 a world with no settings of its own: seven rows under Enable Raid Events, showing config.lua's values", function()
+T.test("M2 a world with no settings of its own: sixteen rows under Enable Raid Events, showing config.lua's values", function()
   local h, s = page()
   local res = s.open(WORLD_ID, false)
   T.eq(res.n, 0, "the hook callback returns nothing")
   local rows = s.rows()
-  T.eq(#rows, 7); T.eq(s.created, 7)
-  T.eq(#s.children, 12)
-  T.eq(order(s), "g1 g2 R m1 m2 m3 m4 m5 m6 m7 g3 g4", "under Enable Raid Events, the game's rows in their order")
-  local titles = { "Reprisal: Boss chance at the first raid", "Reprisal: Chance gained per raid", "Reprisal: Highest boss level",
-    "Reprisal: Only bosses you have beaten", "Reprisal: Boss raid message", "Reprisal: Boss raid cancel price", "Reprisal: Random boss" }
+  T.eq(#rows, 16); T.eq(s.created, 16)
+  T.eq(#s.children, 21)
+  T.eq(order(s), "g1 g2 R m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 g3 g4", "under Enable Raid Events, the game's rows in their order")
+  local titles = { "Reprisal: Boss chance after a boss raid", "Reprisal: Chance gained per raid", "Reprisal: Highest boss level",
+    "Reprisal: Boss level bonus", "Reprisal: Only bosses you have beaten", "Reprisal: Boss raid message", "Reprisal: Boss raid cancel price", "Reprisal: Random boss",
+    "Reprisal: Alpha waves", "Reprisal: Alphas per wave", "Reprisal: Alphas from any region", "Reprisal: Escort follows the boss", "Reprisal: Escort level gap", "Reprisal: Raiders fight back", "Reprisal: Dead raiders vanish after", "Reprisal: Loot bonus" }
   for i, t in ipairs(titles) do
     T.eq(rows[i].title.text, t)
     T.truthy(type(rows[i].tip) == "string" and #rows[i].tip > 20, "row " .. i .. " has a tooltip")
     T.eq(rows[i].padding.Left, 8); T.eq(rows[i].padding.Top, 4)
   end
   T.eq(rows[1].value.text, "5%"); T.eq(rows[2].value.text, "5%"); T.eq(rows[3].value.text, "100")
-  T.eq(rows[6].value.text, "300%", "the sixth row: the cancel price of a boss raid, 300% by default")
-  T.eq(table.concat(rows[6].setups[1], ","), "300,100,1000"); T.eq(rawget(rows[6].obj, "_p").OverrideSliderStepValue, 10)
-  T.truthy(rows[6].tip:find("100%-1000%%") and rows[6].tip:find("300%%"), "its tooltip names the range and the default")
-  T.eq(table.concat(rows[1].setups[1], ","), "5,0,100"); T.eq(table.concat(rows[2].setups[1], ","), "5,0,25"); T.eq(table.concat(rows[3].setups[1], ","), "100,20,100")
-  for _, i in ipairs({ 1, 2, 3, 6 }) do
+  T.eq(rows[7].value.text, "300%", "the seventh row: the cancel price of a boss raid, 300% by default")
+  T.eq(table.concat(rows[7].setups[1], ","), "300,100,1000"); T.eq(rawget(rows[7].obj, "_p").OverrideSliderStepValue, 10)
+  T.truthy(rows[7].tip:find("100%-1000%%") and rows[7].tip:find("300%%"), "its tooltip names the range and the default")
+  T.eq(table.concat(rows[1].setups[1], ","), "5,0,100"); T.eq(table.concat(rows[2].setups[1], ","), "5,0,40"); T.eq(table.concat(rows[3].setups[1], ","), "100,20,120")
+  T.eq(rows[4].value.text, "+0%", "the fourth row: the boss level bonus, +0% by default")
+  T.eq(table.concat(rows[4].setups[1], ","), "0,0,100"); T.eq(rawget(rows[4].obj, "_p").OverrideSliderStepValue, 5)
+  T.truthy(rows[4].tip:find("+0% to +100%", 1, true) and rows[4].tip:find("default: +0%", 1, true), "its tooltip names the range and the default")
+  for _, i in ipairs({ 1, 2, 3, 4, 7 }) do
     T.eq(optionOf(rows[i]), M.OPTION_SLIDER, "a slider takes the option type of the game's slider row")
     T.eq(rawget(rows[i].obj, "_p").IsOverrideSliderStep, true)
     T.eq(#rows[i].onoffs, 0)
   end
   T.eq(rawget(rows[1].obj, "_p").OverrideSliderStepValue, 1); T.eq(rawget(rows[3].obj, "_p").OverrideSliderStepValue, 5)
-  for _, i in ipairs({ 4, 5, 7 }) do
+  for _, i in ipairs({ 5, 6, 8 }) do
     T.eq(optionOf(rows[i]), M.OPTION_SWITCH, "a switch takes the option type of the game's On/Off row")
     T.eq(#rows[i].setups, 0); T.eq(rawget(rows[i].obj, "_p").IsOverrideSliderStep, nil)
   end
-  T.eq(rows[4].onoffs[1], true, "config.lua: only beaten bosses"); T.eq(rows[5].onoffs[1], true, "config.lua: the message is on")
-  T.eq(rows[7].onoffs[1], false, "config.lua: bossChoice is faction (regional), so Random boss reads Off")
-  T.eq(rows[7].title.text, "Reprisal: Random boss"); T.truthy(rows[7].tip:find("Off: the raid brings its own region", 1, true), "its tooltip says what Off does")
+  T.eq(rows[5].onoffs[1], true, "config.lua: only beaten bosses"); T.eq(rows[6].onoffs[1], true, "config.lua: the message is on")
+  T.eq(rows[8].onoffs[1], false, "config.lua: bossChoice is faction (regional), so Random boss reads Off")
+  T.eq(rows[9].value.text, "1", "one alpha wave by default"); T.eq(table.concat(rows[9].setups[1], ","), "1,0,4")
+  T.eq(rows[10].value.text, "1", "one alpha per wave by default"); T.eq(table.concat(rows[10].setups[1], ","), "1,1,3")
+  T.eq(rows[11].onoffs[1], true, "config.lua: alphas from any region")
+  T.eq(rows[12].onoffs[1], true, "config.lua: the escort follows the boss")
+  T.eq(rows[13].value.text, "15", "the escort gap: config.lua's 15"); T.eq(table.concat(rows[13].setups[1], ","), "15,0,30")
+  T.eq(rows[14].onoffs[1], true, "config.lua: raiders fight back")
+  T.eq(rows[15].value.text, "5 s", "bodies: config.lua's 5 s"); T.eq(table.concat(rows[15].setups[1], ","), "5,0,60")
+  T.eq(rows[16].value.text, "+0%", "no loot bonus by default"); T.eq(table.concat(rows[16].setups[1], ","), "0,0,200")
+  T.eq(rows[8].title.text, "Reprisal: Random boss"); T.truthy(rows[8].tip:find("Off: the raid brings its own region", 1, true), "its tooltip says what Off does")
   T.falsy(s.edited(), "showing the draft is not an edit: the set-up calls' own events are not the player's")
-  T.eq(#h.linesWith("World Settings: Reprisal's seven rows are in place (config.lua's values)"), 1)
+  T.eq(#h.linesWith("World Settings: Reprisal's sixteen rows are in place (config.lua's values)"), 1)
   T.eq(fileText(iniPath(h)), nil, "nothing is written by looking")
   T.eq(#s.own[1].setups, 0, "the game's own rows are never set up by the mod")
 end)
@@ -101,7 +113,7 @@ T.test("M2 placed under Enable Raid Events: the game's rows below keep their ord
   local before = {}
   for i = 3, 4 do local r = s.own[i]; before[i] = { r.padding.Left, r.padding.Top, r.padding.Right, r.padding.Bottom, r.horizontal, r.vertical } end
   s.open(WORLD_ID, false)
-  T.eq(order(s), "g1 g2 R C m1 m2 m3 m4 m5 m6 m7 g3 g4", "the caution text stays with its setting")
+  T.eq(order(s), "g1 g2 R C m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 g3 g4", "the caution text stays with its setting")
   for i = 3, 4 do
     local r = s.own[i]
     T.eq(table.concat({ r.padding.Left, r.padding.Top, r.padding.Right, r.padding.Bottom, r.horizontal, r.vertical }, ","),
@@ -111,14 +123,14 @@ T.test("M2 placed under Enable Raid Events: the game's rows below keep their ord
   local moves = s.moves
   s.open(WORLD_ID, false)
   T.eq(s.moves, moves, "the screen set up again finds the rows in place and moves nothing")
-  T.eq(order(s), "g1 g2 R C m1 m2 m3 m4 m5 m6 m7 g3 g4")
+  T.eq(order(s), "g1 g2 R C m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 g3 g4")
   T.eq(#h.linesWith("Reprisal's rows stay at its end"), 0); T.eq(#h.linesWith("could not be moved"), 0)
 end)
 
 T.test("M2 a moved game row keeps its lit or greyed look (Random Pal Mode of a new world), also when it is built again", function()
   local h, s = page({ screen = { greyed = { [4] = true } } })
   s.open(WORLD_ID, true)
-  T.eq(order(s), "g1 g2 R m1 m2 m3 m4 m5 m6 m7 g3 g4")
+  T.eq(order(s), "g1 g2 R m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 g3 g4")
   T.eq(s.own[3].look, true, "a lit row below the anchor is lit again after the move")
   T.eq(s.own[4].look, false, "a greyed row stays greyed")
   T.eq(rawget(s.own[3].obj, "_p").NowEnabled, true); T.eq(rawget(s.own[4].obj, "_p").NowEnabled, false)
@@ -134,7 +146,7 @@ end)
 T.test("M2 a moved selector gets its bars back and a moved button keeps its text (Random Pal Mode and its Seed, 2026-12-05)", function()
   local _, s = page({ screen = { selector = { [3] = { { "No Randomization", "By Region", "Completely Random" }, 0 } }, button = { [4] = "" } } })
   s.open(WORLD_ID, true)
-  T.eq(order(s), "g1 g2 R m1 m2 m3 m4 m5 m6 m7 g3 g4")
+  T.eq(order(s), "g1 g2 R m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 g3 g4")
   local lr = s.own[3].lr
   T.eq(lr.bars, 3, "the bars are built again from the same choices")
   T.eq(lr.current, 0, "at the same index"); T.eq(lr.choices[3], "Completely Random")
@@ -147,20 +159,20 @@ end)
 T.test("M2 every row below the anchor keeps its order; without Enable Raid Events the rows stay at the end, with one line", function()
   local _, s = page({ screen = { raidAt = 1 } })   -- Enable Raid Events under the first row: three of the game's rows below
   s.open(WORLD_ID, false)
-  T.eq(order(s), "g1 R m1 m2 m3 m4 m5 m6 m7 g2 g3 g4")
+  T.eq(order(s), "g1 R m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 g2 g3 g4")
   local h2, s2 = page({ screen = { raidAt = false } })
   s2.open(WORLD_ID, false)
-  T.eq(order(s2), "g1 g2 g3 g4 m1 m2 m3 m4 m5 m6 m7")
+  T.eq(order(s2), "g1 g2 g3 g4 m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16")
   T.eq(#h2.linesWith("World Settings: Enable Raid Events is not in the list; Reprisal's rows stay at its end"), 1)
-  T.eq(#h2.linesWith("World Settings: Reprisal's seven rows are in place (config.lua's values)"), 1, "the rows still work")
+  T.eq(#h2.linesWith("World Settings: Reprisal's sixteen rows are in place (config.lua's values)"), 1, "the rows still work")
 end)
 
 T.test("M2 the echo of a set-up call is not the player's hand: each row is set up once and nothing counts as an edit", function()
   local h, s = page({ screen = { echo = 0.4 } })              -- the game's slider answers 5.4 when it is given 5
   s.open(WORLD_ID, false)
   local rows = s.rows()
-  for _, i in ipairs({ 1, 2, 3, 6 }) do T.eq(#rows[i].setups, 1, "slider " .. i .. " was set up once") end
-  for i = 4, 5 do T.eq(#rows[i].onoffs, 1, "switch " .. i .. " was set up once") end
+  for _, i in ipairs({ 1, 2, 3, 4, 7 }) do T.eq(#rows[i].setups, 1, "slider " .. i .. " was set up once") end
+  for i = 5, 6 do T.eq(#rows[i].onoffs, 1, "switch " .. i .. " was set up once") end
   T.falsy(s.edited())
   T.eq(rows[1].value.text, "5%")
   s.save(true); M.runOnce(0)
@@ -180,7 +192,7 @@ T.test("M3 the player's hand: the draft follows, the value reads with its unit, 
   local before = #rows[3].setups
   s.move(3, 57.4)
   T.eq(rows[3].value.text, "55"); T.eq(#rows[3].setups, before + 1, "the slider is put on the step")
-  T.eq(table.concat(rows[3].setups[#rows[3].setups], ","), "55,20,100")
+  T.eq(table.concat(rows[3].setups[#rows[3].setups], ","), "55,20,120")
   s.move(3, 55.0)
   T.eq(#rows[3].setups, before + 1, "a value already on its step is left alone")
   s.move(3, 0 / 0)
@@ -204,7 +216,7 @@ T.test("M4 kept only when the game says it saved, from a queued timer; the world
   local w = withWorld(gworld({ { towers = {} } }), WORLD_ID)             -- nobody has beaten the boss: config.lua's gate says no
   local h, s = page({ world = w })
   s.open(WORLD_ID, false)
-  s.move(1, 100.0); s.move(4, false); s.move(3, 30.0)
+  s.move(1, 100.0); s.move(5, false); s.move(3, 30.0)
   s.save(false); M.runOnce(0)
   T.eq(fileText(iniPath(h)), nil, "the game did not save: nothing kept")
   local opened = #M.opened
@@ -212,9 +224,9 @@ T.test("M4 kept only when the game says it saved, from a queued timer; the world
   for i = opened + 1, #M.opened do T.falsy(M.opened[i].path:find("world%-settings"), "the save frame opened " .. M.opened[i].path) end
   T.eq(fileText(iniPath(h)), nil, "nothing is written inside the hook frame")
   M.runOnce(0)
-  T.contains(fileText(iniPath(h)), "[" .. WORLD_ID .. "]\nchanceStartPercent=100\nchanceStepPercent=5\nmaxBossLevel=30\nrequireBeaten=0\nannounce=1\n")
+  T.contains(fileText(iniPath(h)), "[" .. WORLD_ID .. "]\nchanceStartPercent=100\nchanceStepPercent=5\nmaxBossLevel=30\nbossLevelBonus=0\nrequireBeaten=0\nannounce=1\n")
   T.eq(#h.linesWith("World Settings: Reprisal's values are kept for the selected world"), 1)
-  T.contains(h.logText(), "boss chance 100% at the first raid")
+  T.contains(h.logText(), "boss chance after a boss raid 100%")
   s.save(true); M.runOnce(0)
   T.eq(#h.linesWith("values are kept"), 1, "nothing changed since: nothing written again")
   T.notContains(h.logText(), WORLD_ID)
@@ -227,7 +239,7 @@ T.test("M4 a cancelled edit keeps nothing: the screen set up again shows the kep
   s.open(WORLD_ID, false)
   s.move(1, 60.0)
   s.open(WORLD_ID, false)                                     -- the player left without saving and came back
-  T.eq(s.created, 7, "the same seven rows")
+  T.eq(s.created, 16, "the same sixteen rows")
   T.eq(s.row(1).value.text, "5%", "the draft is gone")
   s.save(true); M.runOnce(0)
   T.eq(fileText(iniPath(h)), nil)
@@ -239,15 +251,15 @@ T.test("M5 a new world: its values wait until the game names it, then are kept u
   w.add("PalGameInstance", M.newObject("PalGameInstance", { GetSelectedWorldSaveDirectoryName = function() return now end }))
   local h, s = page({ world = w })
   s.open("", true)                                            -- a world about to be made has no folder
-  T.eq(#s.rows(), 7)
-  T.eq(#h.linesWith("World Settings: Reprisal's seven rows are in place (a new world)"), 1)
-  s.move(2, 10.0); s.move(5, true)
+  T.eq(#s.rows(), 16)
+  T.eq(#h.linesWith("World Settings: Reprisal's sixteen rows are in place (a new world)"), 1)
+  s.move(2, 10.0); s.move(6, true)
   T.eq(s.start().n, 0)
   M.runOnce()
   T.eq(fileText(iniPath(h)), nil, "still the old world's name: nothing kept yet")
   now = WORLD_ID
   M.runOnce()
-  T.contains(fileText(iniPath(h)), "[" .. WORLD_ID .. "]\nchanceStartPercent=5\nchanceStepPercent=10\nmaxBossLevel=100\nrequireBeaten=1\nannounce=1\n")
+  T.contains(fileText(iniPath(h)), "[" .. WORLD_ID .. "]\nchanceStartPercent=5\nchanceStepPercent=10\nmaxBossLevel=100\nbossLevelBonus=0\nrequireBeaten=1\nannounce=1\n")
   T.notContains(fileText(iniPath(h)), OTHER_ID)
   T.eq(#h.linesWith("World Settings: Reprisal's values are kept for the new world"), 1)
   T.eq(M.runOnce(), 0, "no timer is left running")
@@ -279,12 +291,12 @@ T.test("M6 the screen shown for another world reuses its rows and shows that wor
   s.open(WORLD_ID, false)
   s.move(1, 70.0)
   s.open(OTHER_ID, false)
-  T.eq(s.created, 7, "no second set of rows"); T.eq(#s.children, 12)
-  T.eq(order(s), "g1 g2 R m1 m2 m3 m4 m5 m6 m7 g3 g4", "the rows stay under Enable Raid Events")
+  T.eq(s.created, 16, "no second set of rows"); T.eq(#s.children, 21)
+  T.eq(order(s), "g1 g2 R m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 g3 g4", "the rows stay under Enable Raid Events")
   local rows = s.rows()
   T.eq(rows[1].value.text, "40%"); T.eq(rows[2].value.text, "Off"); T.eq(rows[3].value.text, "60")
-  T.eq(rows[4].onoffs[#rows[4].onoffs], false); T.eq(rows[5].onoffs[#rows[5].onoffs], true)
-  T.eq(#h.linesWith("World Settings: Reprisal's seven rows are in place (this world's own values)"), 1)
+  T.eq(rows[5].onoffs[#rows[5].onoffs], false); T.eq(rows[6].onoffs[#rows[6].onoffs], true)
+  T.eq(#h.linesWith("World Settings: Reprisal's sixteen rows are in place (this world's own values)"), 1)
   s.save(true); M.runOnce(0)
   T.eq(fileText(iniPath(h)), ini, "the first world's unsaved edit went nowhere, the file is as it was")
   s.open("not a world folder", false)
@@ -302,8 +314,8 @@ T.test("M7 the game's own rows can come a few frames late: the rows are added th
   T.eq(#s.rows(), 0)
   s.ready()
   M.runOnce()
-  T.eq(#s.rows(), 7)
-  T.eq(#h.linesWith("World Settings: Reprisal's seven rows are in place"), 1)
+  T.eq(#s.rows(), 16)
+  T.eq(#h.linesWith("World Settings: Reprisal's sixteen rows are in place"), 1)
   local h2, s2 = page({ screen = { notReady = true } })
   s2.open(WORLD_ID, false)
   for i = 1, 30 do M.runOnce() end
@@ -347,14 +359,14 @@ end)
 T.test("M4 the Random boss row: a switch like the others, kept in the file and shown again", function()
   local h, s = page()
   s.open(WORLD_ID, false)
-  T.eq(s.row(7).onoffs[1], false, "config.lua is regional: Off")
-  s.move(7, true)
-  T.truthy(s.edited(), "a move of the seventh row is an edit")
+  T.eq(s.row(8).onoffs[1], false, "config.lua is regional: Off")
+  s.move(8, true)
+  T.truthy(s.edited(), "a move of the eighth row is an edit")
   s.save(true); M.runOnce(0)
   T.contains(fileText(iniPath(h)), "announce=1\nbossCancelPercent=300\nrandomBoss=1\n")
   s.open(WORLD_ID, false)
-  T.eq(s.row(7).onoffs[#s.row(7).onoffs], true, "shown again as On")
-  T.eq(#s.rows(), 7)
+  T.eq(s.row(8).onoffs[#s.row(8).onoffs], true, "shown again as On")
+  T.eq(#s.rows(), 16)
 end)
 
 T.finish("test_flow_page")

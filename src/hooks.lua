@@ -261,7 +261,8 @@ return function(X)
     if alphaRaid then
       rec.alphaRaid = true
       rec.alphaRegion = R.monsterRegion(group)
-      rec.bossWave = R.alphaWave(total)   -- "3 to 4 waves, not 5": a 5-wave group takes it at wave 4
+      -- "3 to 4 waves, not 5": a 5-wave group's last alpha wave is wave 4; config.alphaWaves counts back from it (set once a raid)
+      if rec.bossWave == nil then rec.bossWave, rec.alphaLast = R.alphaSpan(total, cfg.alphaWaves) end
     end
     X.stats.waves = X.stats.waves + 1
     if restart then X.log("an older record under this raid's key was dropped (" .. restart .. "): this is a new raid, the count starts again") end
@@ -274,7 +275,7 @@ return function(X)
       (rec.wave == 1 and rec.fromInit) and ", prepared at the raid's start" or ""))
     -- an alpha raid decides by its own wave at the latest: a roll after it could say boss with no wave left to place it
     if X.dev then X.dev.decide(rec, group) end   -- dev: a forced raid takes no roll, the clan's boss
-    if not rec.decided and (not rec.bossWave or rec.wave <= rec.bossWave) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
+    if not rec.decided and (not rec.bossWave or rec.wave <= R.lastBossWave(rec)) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
     at = R.bossWaveOf(rec)
     isLast = at ~= nil and rec.wave == at
     if alphaRaid and rec.alphaPick then bossId = rec.alphaPick.id end
@@ -284,14 +285,16 @@ return function(X)
       if rec.decided == "hit" and total and rec.wave <= total and not rec.bossWritten then B.turnRaid(inc, rec, group) end
     end
     if R.takeBossTurn(rec) then
-      local ok = B.place(inc, rec, bossId, group, key)
+      local ok
+      if alphaRaid then ok = B.place(inc, rec, nil, group, key, B.alphasForWave(rec))
+      else ok = B.place(inc, rec, bossId, group, key) end
       if not ok then X.log("boss raid goes on without its boss") end
     else
       if isLast and not rec.decided then
         X.log("no boss: the raid reached its last wave with no eligibility answer or none eligible, it stays a normal one")
         B.count(rec, "no answer by its last wave")
       end
-      if (not rec.decided or rec.decided == "hit") and at and rec.wave < at then
+      if (not rec.decided or rec.decided == "hit") and at and rec.wave < R.lastBossWave(rec) then
         local ids = { bossId }
         if alphaRaid then ids = {} end   -- no tower gate for a raid of Pals: the alpha gate is read on its own
         if random then ids = B.bossIds() end   -- the boss is not known yet: the gate answers for every one
@@ -326,21 +329,36 @@ return function(X)
     if not actor then return end
     removeBody(actor, key)
     local rec = tracker:get(key)
-    if not rec or not rec.bossWritten or rec.lootGiven then return end
+    if not rec or not rec.bossWritten then return end
     local id = G.characterId(actor)
-    if not id or id:lower() ~= tostring(rec.bossId):lower() then return end
+    if not id then return end
+    -- one of the raid's bosses still alive with this id (a raid of Pals may bring several alphas); a death counted once per actor
+    -- (its address and object name, as a raid is keyed)
+    local addr = G.incidentKey(actor)
+    rec.deadActors = rec.deadActors or {}
+    if addr and rec.deadActors[addr] then return end
+    local entry
+    for _, e in ipairs(rec.bosses or {}) do
+      if not e.dead and e.id:lower() == id:lower() then entry = e; break end
+    end
+    if not entry then return end
+    entry.dead = true
+    if addr then rec.deadActors[addr] = true end
     rec.lootGiven = true
-    X.log("the " .. (rec.alphaPick and "alpha" or "boss") .. " died (level " .. tostring(rec.bossLevel) .. ")")
-    -- the raid is over for this mod once no wave of it is left: then the same key can never carry its count into another
-    -- raid. A wave still to come (wave 5 of a 5-wave raid whose alpha came at wave 4) keeps the record, so it is not taken for
-    -- a new raid that counts and rolls again (review of 2026-12-05); lootGiven blocks a second loot.
+    X.log("the " .. (entry.alpha and "alpha" or "boss") .. " died (level " .. tostring(rec.bossLevel) .. ")")
+    -- the raid is over for this mod once no wave of it is left and none of its bosses lives: then the same key can never carry
+    -- its count into another raid. A wave still to come (wave 5 of a 5-wave raid whose alpha came at wave 4) or a boss still
+    -- alive keeps the record, so it is not taken for a new raid that counts and rolls again (review of 2026-12-05).
+    local alive = false
+    for _, e in ipairs(rec.bosses) do if not e.dead then alive = true end end
     local last = rec.total
-    if not last or rec.wave >= last then tracker:drop(key) end
-    if not G.later(B.DEFER_MS, function() B.grantLoot(rec, G.actorPos(actor)) end) then X.log("loot NOT granted: the game-thread timer could not be set") end
+    if (not last or rec.wave >= last) and not alive then tracker:drop(key) end
+    if not G.later(B.DEFER_MS, function() B.grantLoot(rec, G.actorPos(actor), entry) end) then X.log("loot NOT granted: the game-thread timer could not be set") end
   end
 
   -- A raider was hit (config.fightBack): the frame names the controller and queues the work (src/fight.lua); it reads nothing else.
   local function onHit(args)
+    if not cfg.fightBack then return end   -- a world that turned it off (the hook stays set for the game's life)
     local comp = contextObject(args)
     if comp then X.fight.onHit(comp) end
   end
@@ -350,8 +368,9 @@ return function(X)
     { name = "wave", path = BASE .. ":DummyActorSetLoaction", fn = onWave },
     { name = "dead", path = ENEMY .. ":OnDeadEnemy", fn = onDead },
   }
+  local HIT_DEF = { name = "hit", path = HIT .. ":OnEachDamage", fn = onHit }
   if cfg.fightBack then   -- false: the game's own behaviour, the hook is not even set
-    H.DEFS[#H.DEFS + 1] = { name = "hit", path = HIT .. ":OnEachDamage", fn = onHit }
+    H.DEFS[#H.DEFS + 1] = HIT_DEF
   end
 
   -- ---------------------------------------------------------------- registration
@@ -406,6 +425,18 @@ return function(X)
     started = true
     for _, def in ipairs(H.DEFS) do entries[#entries + 1] = { def = def, status = "pending", errors = 0 } end
     return H.tick()
+  end
+
+  -- A world's own settings turned fightBack on while config.lua has it off: the hook is set now, from the raid's preparation
+  -- (a queued task on the game thread, never a hook frame). Once is enough: onHit reads cfg.fightBack at each hit.
+  function H.wantHit()
+    for _, d in ipairs(H.DEFS) do if d == HIT_DEF then return end end
+    H.DEFS[#H.DEFS + 1] = HIT_DEF
+    if not started then return end   -- H.start takes it with the others
+    local e = { def = HIT_DEF, status = "pending", errors = 0 }
+    entries[#entries + 1] = e
+    local ok, err = pcall(tryRegister, e)
+    if not ok then pcall(X.log, "hook hit register crashed: " .. tostring(err)) end
   end
 
   function H.pendingCount()

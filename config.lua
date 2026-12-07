@@ -1,7 +1,7 @@
 -- Reprisal 0.2.0-beta: settings. Edit, then restart the server.
 -- This file is plain Lua: a mistake here (a missing comma) leaves the mod idle and says so in reprisal.log.
--- THE WORLD SETTINGS PAGE: in a world a player hosts, seven of these values can be set per world in the game's World Settings
--- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, requireBeaten, announce, bossCancelPercent and bossChoice (the row "Random boss"). They are kept in
+-- THE WORLD SETTINGS PAGE: in a world a player hosts, sixteen of these values can be set per world in the game's World Settings
+-- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, levelBonus (the row "Boss level bonus"), requireBeaten, announce, bossCancelPercent, bossChoice (the row "Random boss"), alphaWaves, alphasPerWave, alphasAnyRegion, raiseGoons (the row "Escort follows the boss"), goonLevelOffset (the row "Escort level gap"), fightBack, bodySeconds and lootBonus. They are kept in
 -- world-settings.ini beside this file and win over the lines below for that world; a world with none of its own follows this
 -- file. A dedicated server has no such screen: it reads this file, unless world-settings.ini holds a section for its world.
 -- Keep world-settings.ini and reprisal-state.txt when updating the mod.
@@ -12,7 +12,7 @@ return {
 
   -- THE RISING CHANCE (PK: "it start at 5% chance of occurence, then jump to 10, 15, 20, 25.. and if it pops into a raid, it goes
   -- back to 5"; 2026-12-03: "each raid increase it by 5%, if its too much we will do 4%"; 2026-12-05: "after beating a boss,
-  -- the next raid is at 0%, not 7%" and "i'd increase the jump to 7% per raid"). EVERY raid of a clan's bases counts,
+  -- the next raid is at 0%, not 7%" and "i'd increase the jump to 7% per raid"; 2026-12-07: "upgrade it to 10%"). EVERY raid of a clan's bases counts,
   -- a raid of Pals too: each one raises the clan's chance by chanceStep (never above 1), once. Only an ELIGIBLE raid can roll:
   -- the faction has a switched-on boss (bossChoice "random": any switched-on boss will do), the boss level reaches that boss's
   -- minimum (minBossLevel below) and the beaten-boss gate says yes. It is rolled once, at the chance the clan had before this raid; when a boss is placed the chance goes back to
@@ -20,7 +20,7 @@ return {
   -- a raid. The counters are kept in reprisal-state.txt in the mod folder, so a server restart does not reset them. When the
   -- clan cannot be read, one shared counter ("unknown clan") is used and the log says so.
   chanceStart = 0.0,
-  chanceStep = 0.07,
+  chanceStep = 0.10,
 
   -- THE GATE (PK's rule): a raid takes its boss only when an online member of the raided clan has beaten that tower boss.
   -- "Clan" = the guild that owns the raided base. "Online member" = a connected player of that guild, wherever he stands.
@@ -62,6 +62,11 @@ return {
   -- cap reads 80 on a server). 0 = the game's own cap, read at run time from PalGameSetting.CharacterMaxLevel.
   -- Seen: a boss up to level 57 as a raider (Saya, real server, 2026-11-28); a boss of level 58 to 100 is a first test.
   maxLevel = 100,
+  -- THE BOSS LEVEL BONUS (PK, 2026-12-07: the difficulty slider raises the boss level, "abstract +0% to +100%"). The level above,
+  -- before the clamp, gets this much more: 0 to 100 (percent), 0 = as computed, 20 = a level-50 boss comes at 60. The goons of
+  -- the boss wave and the loot bracket follow the boss level, so they follow it too; the minimum per boss (minBossLevel below)
+  -- is checked on the raised level.
+  levelBonus = 0,
   -- THE PALS THE BOSS LEVEL COUNTS (PK, 2026-12-05: "the 10 wasnt doing any better ... most players lag at 30+ pals on base ... take 1/3
   -- of all the palbox of the player rather than a fixed 10"). For each player in the base, his Palbox and his party are read (not the
   -- Dimensional Pal Storage, and not the base's worker Pals), pooled across those players, and the strongest palShare percent are
@@ -92,7 +97,8 @@ return {
   playerRadiusCm = 7000,
 
   -- The boss wave's other members (goons): one below (boss level - goonLevelOffset) is raised to it.
-  -- A goon is never lowered. A proposal, not confirmed: raiseGoons = false turns it off.
+  -- A goon is never lowered. raiseGoons = false: the goons keep the game's level, whatever the boss's (PK, 2026-12-07: "Goon level and
+  -- boss level separated with a checkmark": the row "Reprisal: Escort follows the boss").
   raiseGoons = true,
   goonLevelOffset = 15,
 
@@ -139,13 +145,25 @@ return {
   -- raid's boss level (the same level rule as the towers) and, with requireBeaten on, an online member of the raided clan has
   -- beaten it (the key of the player's NormalBossDefeatFlag is the alpha's spawner name; a spawner that holds two alphas unlocks
   -- both); when that flag cannot be read, gateUnreadable decides, as for a tower. No alpha eligible: the raid is counted, no roll.
-  -- On a hit one eligible alpha is drawn at random and placed in member 1 of wave 4 of the raid, or of its last wave when the
-  -- group has fewer than 4 ("3 to 4 waves, not 5": a 5-wave group still sends its wave 5); the goons of that wave are raised as
-  -- for a tower boss and the Pals of the raid stay their own. The alpha drops what it drops on the map (through the game), and
+  -- On a hit, alphas are drawn at random among the eligible (any region by default, alphasAnyRegion below) and placed in the
+  -- first members of wave 4 of the raid, or of its last wave when the group has fewer than 4 ("3 to 4 waves, not 5": a 5-wave
+  -- group still sends its wave 5), and of the waves before it that alphaWaves adds; the goons of those waves are raised as for
+  -- a tower boss and the Pals of the raid stay their own. The alpha drops what it drops on the map (through the game), and
   -- Reprisal gives a second copy of that drop (read from the game's DT_PalDropItem), not the tower boss loot. An alpha raid is a SURPRISE (PK, 2026-12-05): it is never
   -- announced, whatever announce says.
-  -- bossChoice only concerns human raids. true (default): on. false: a raid of Pals is only counted, as before.
+  -- bossChoice only concerns human raids (and, with alphasAnyRegion false, lets every region's alphas come). true (default): on.
+  -- false: a raid of Pals is only counted, as before.
   alphas = true,
+  -- SEVERAL ALPHAS (PK, 2026-12-07). alphaWaves: how many waves of a raid of Pals bring alphas, counting back from wave 4 (or the
+  -- group's last when it has fewer): 1 to 4, 0 = none (as alphas = false, but the table stays loaded for the World Settings
+  -- page). alphasPerWave: how many alphas each of those waves brings, 1 to 3. One roll per raid; each alpha drops its own loot.
+  alphaWaves = 1,
+  alphasPerWave = 1,
+  -- ALPHAS OF ANY REGION (PK, 2026-12-07: "id like if its random region. It can be the two same boss, if the odds bring it to be").
+  -- true (the default): a raid of Pals can bring any alpha of the map the guild has beaten, each alpha drawn on its own (the same
+  -- one can come twice). false: only alphas of the raided base's region (the region of the game's raid-of-Pals group, set by the
+  -- base's biome), unless bossChoice is "random".
+  alphasAnyRegion = true,
   -- Alphas that never come, by CharacterID. The swimmers are left out until one is seen walking on land: Whalaska
   -- (BOSS_IceNarwhal), Whalaska Ignis (BOSS_IceNarwhal_Fire), Neptilius (BOSS_PoseidonOrca), Jormuntide (BOSS_Umihebi).
   -- An empty list { } excludes none; a line you take out is an alpha that can come.
@@ -183,6 +201,10 @@ return {
   -- game's own behaviour (bodies stay). The drop on the ground is a separate object and stays. The removal is the engine's
   -- (the actor's life span), sent to every player; the game has no fade of its own for it.
   bodySeconds = 5,
+
+  -- THE LOOT BONUS (PK, 2026-12-07). Every amount of the loot Reprisal gives at a boss's or an alpha's death grows by this percent,
+  -- rounded, never below what was rolled: 0 to 200, 0 = the table of loot.lua as it is. The chance of each line stays the same.
+  lootBonus = 0,
 
   -- THE NEGOTIATOR (PK, 2026-12-05). Before a raid the game sends a negotiator who sells its cancellation. "on" (the default; PK:
   -- "by default, on for the nego"): the game's own negotiator, and Reprisal rolls the boss chance of the raid that follows when he

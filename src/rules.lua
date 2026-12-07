@@ -7,13 +7,13 @@ R.TOP_PALS = 10          -- the base-worker sample, used only when no Palbox can
 R.PALBOX_SLOTS = 960     -- slots read per player, party first (a full Palbox)
 
 local DEFAULTS = {
-  dev = false, chanceStart = 0.0, chanceStep = 0.07, minLevel = 20, maxLevel = 100, fallbackMaxLevel = 65, playerRadiusCm = 7000,
+  dev = false, chanceStart = 0.0, chanceStep = 0.10, minLevel = 20, maxLevel = 100, fallbackMaxLevel = 65, playerRadiusCm = 7000,
   raiseGoons = true, goonLevelOffset = 15, raidIdleResetSeconds = 1800, logMaxKB = 512,
   requireBeaten = true, gateUnreadable = "no boss", lootTo = "clan in base", announce = true, bodySeconds = 5,
   bossChoice = "faction",
   alphas = true,
   fightBack = true,
-  bossCancelPercent = 300, negotiator = "on", palShare = 33,
+  bossCancelPercent = 300, negotiator = "on", palShare = 33, levelBonus = 0, lootBonus = 0, alphaWaves = 1, alphasPerWave = 1, alphasAnyRegion = true,
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
 }
 
@@ -295,6 +295,19 @@ function R.checkConfig(raw)
   cfg.bossCancelPercent = integer(raw.bossCancelPercent, 100, 1000, DEFAULTS.bossCancelPercent, "bossCancelPercent", notes)
   -- the share of the raiding players' Pals (Palbox + party) the boss level counts: a whole number from 1 to 100 (percent)
   cfg.palShare = integer(raw.palShare, 1, 100, DEFAULTS.palShare, "palShare", notes)
+  -- the boss level bonus (PK, 2026-12-07: the difficulty slider raises the boss level, "abstract +0% to +100%")
+  cfg.levelBonus = integer(raw.levelBonus, 0, 100, DEFAULTS.levelBonus, "levelBonus", notes)
+  -- the loot bonus (PK, 2026-12-07): every amount of Reprisal's loot grows by this percent, chances stay
+  cfg.lootBonus = integer(raw.lootBonus, 0, 200, DEFAULTS.lootBonus, "lootBonus", notes)
+  -- several alphas in a raid of Pals (PK, 2026-12-07: "Alphas per waves? Number of Boss on activated waves?"): how many of its last
+  -- waves bring alphas (0: none) and how many alphas each of those waves brings
+  cfg.alphaWaves = integer(raw.alphaWaves, 0, 4, DEFAULTS.alphaWaves, "alphaWaves", notes)
+  cfg.alphasPerWave = integer(raw.alphasPerWave, 1, 3, DEFAULTS.alphasPerWave, "alphasPerWave", notes)
+  -- alphas of any region (PK, 2026-12-07: "id like if its random region"), not only the raided base's
+  cfg.alphasAnyRegion = raw.alphasAnyRegion ~= false
+  if raw.alphasAnyRegion ~= nil and type(raw.alphasAnyRegion) ~= "boolean" then
+    notes[#notes + 1] = "config alphasAnyRegion must be true or false, using true"
+  end
   cfg.negotiator = DEFAULTS.negotiator
   if type(raw.negotiator) == "string" and R.NEGOTIATOR[raw.negotiator] then
     cfg.negotiator = raw.negotiator
@@ -392,9 +405,36 @@ function R.alphaWave(total)
   return total and math.min(total, R.ALPHA_LAST_WAVE) or nil
 end
 
--- The wave that takes a raid's boss: its own (rec.bossWave, an alpha raid) or the raid's last (rec.total); nil when neither is known.
+-- The waves of a raid of Pals that bring alphas (config.alphaWaves): the `n` waves that end at R.alphaWave(total), never before
+-- wave 1. Returns the first and the last, or nil when the total is unknown.
+function R.alphaSpan(total, n)
+  local last = R.alphaWave(total)
+  if not last then return nil, nil end
+  return math.max(1, last - math.max(1, n or 1) + 1), last
+end
+
+-- The wave that takes a raid's boss: its own (rec.bossWave, an alpha raid: its FIRST alpha wave) or the raid's last (rec.total);
+-- nil when neither is known.
 function R.bossWaveOf(rec)
   return rec.bossWave or rec.total
+end
+
+-- The last wave that can take a boss: the last alpha wave of a raid of Pals (rec.alphaLast), else R.bossWaveOf.
+function R.lastBossWave(rec)
+  return rec.alphaLast or R.bossWaveOf(rec)
+end
+
+-- The alphas of one raid: n draws among the eligible, each one uniform by rng() and on its own, so the same alpha can come
+-- twice when the dice say so (PK, 2026-12-07: "It can be the two same boss, if the odds bring it to be"); a draw only when
+-- there is a choice (a single alpha draws exactly as before). Returns the list of picks.
+function R.pickAlphas(eligible, n, rng)
+  local out = {}
+  for i = 1, n do
+    local k = 1
+    if #eligible > 1 then k = R.pickIndex(rng(), #eligible) end
+    out[i] = eligible[k]
+  end
+  return out
 end
 
 -- The alpha table of alphas.lua, checked: raw = a list of { id, name, level, spawner }. exists(id) -> true, false or nil (the monster
@@ -522,17 +562,18 @@ end
 --     startedAt/lastAt (seconds), fromInit (made by OnInitialized before wave 1), gates (boss id -> gate answer),
 --     placed (the boss turn was taken; set BEFORE the write, so a second fire places nothing), bossWritten (the write worked),
 --     lootGiven (the loot of its death was granted).
---   hooks.lua, at the first wave: faction (the clan of the raid's row), alphaRaid/alphaRegion/bossWave (a raid of Pals: its boss
---     is an alpha; bossWave is the wave it takes, R.alphaWave), wantBoss (what the raid is waiting for: a boss id, "random" or
+--   hooks.lua, at the first wave: faction (the clan of the raid's row), alphaRaid/alphaRegion/bossWave/alphaLast (a raid of Pals:
+--     its bosses are alphas, brought by the waves bossWave to alphaLast, R.alphaSpan), wantBoss (what the raid is waiting for: a boss id, "random" or
 --     "alpha"; a request, not yet a choice).
 --   boss.lua, the roll: decided ("hit": the raid is a boss raid; "miss": a normal one), clanUsed/stepAt/raisedTo/counted (the clan
 --     counted once and its chance steps), lastNote (last "not eligible" log), preRoll/preClaimed (the negotiator's roll), synced.
 --   boss.lua, the level and the gate: pre (the boss level with the base id and position it was read at), group/clan/clanWhy
 --     (the raided clan: copies of numbers), alphaGate.
---   boss.lua, the choice: chosenBoss (the id of the boss drawn in random mode, or the clan's boss of a dev force), alphaPick (the
---     drawn alpha: id, name, level, spawner), bossFaction (the clan whose boss it is; the raid is turned to it).
---   boss.lua, turning and placing: turnSkipped/turnGrade/titleTried/titleRow (the raid turned to bossFaction), bossId (the id
---     really written into member 1: the one the death hook compares), bossLevel (the level written).
+--   boss.lua, the choice: chosenBoss (the id of the boss drawn in random mode, or the clan's boss of a dev force), alphaPicks (the
+--     drawn alphas: id, name, level, spawner; alphaPick is the first, alphaNext how many were written), bossFaction (the clan whose boss it is; the raid is turned to it).
+--   boss.lua, turning and placing: turnSkipped/turnGrade/titleTried/titleRow (the raid turned to bossFaction), bossId (the first
+--     id really written), bosses (every boss written: { id, alpha = its pick or nil, dead }: what the death hook compares),
+--     placedWaves (wave -> true once its turn was taken), bossLevel (the level written), deadActors (deaths already counted).
 --   dev.lua: forced (a claimed dev force).
 -- Which boss id is which: wantBoss is the ask, chosenBoss/alphaPick.id the choice, bossId the fact once written.
 local Tracker = {}
@@ -612,15 +653,17 @@ function Tracker:step(key, ctx)
   return rec, restart
 end
 
--- True when THIS wave is the boss wave of a raid whose chance roll said "boss" and whose boss was not placed yet. The record is
--- marked placed BEFORE the caller writes anything, so a second fire can never place a second boss.
+-- True when THIS wave is a boss wave (the boss wave, or one of the alpha waves of a raid of Pals) of a raid whose chance roll said
+-- "boss", and its turn was not taken yet. The wave is marked BEFORE the caller writes anything, so a second fire of one wave can
+-- never place a second time.
 function R.takeBossTurn(rec)
-  local at = R.bossWaveOf(rec)
-  if rec.decided == "hit" and not rec.placed and at and rec.wave == at then
-    rec.placed = true
-    return true
-  end
-  return false
+  local at, last = R.bossWaveOf(rec), R.lastBossWave(rec)
+  if rec.decided ~= "hit" or not at or rec.wave < at or rec.wave > last then return false end
+  rec.placedWaves = rec.placedWaves or {}
+  if rec.placedWaves[rec.wave] then return false end
+  rec.placedWaves[rec.wave] = true
+  rec.placed = true
+  return true
 end
 
 -- ---------------------------------------------------------------- the rising chance (one counter per clan)
@@ -720,8 +763,8 @@ end
 
 -- inp: players (levels), pals (levels of the Pals sampled: the pooled Palbox and party of the raiding players, or the base's workers),
 -- palShare (percent of `pals` kept, strongest first; nil = the TOP_PALS strongest, the base-worker sample), baseLevel, minLevel,
--- maxLevel (a number). One pooled average of the players and the sampled Pals, plus the base level as a percentage, rounded to
--- nearest, then clamped. Returns the level and a detail table, or nil and a reason when nothing could be read.
+-- maxLevel (a number), levelBonus (the boss level bonus, percent; nil = 0). One pooled average of the players and the sampled Pals,
+-- plus the base level as a percentage, plus levelBonus percent, rounded to nearest, then clamped. Returns the level and a detail table, or nil and a reason when nothing could be read.
 function R.bossLevel(inp)
   local pool = {}
   local players = topLevels(inp.players, 1000)
@@ -734,12 +777,13 @@ function R.bossLevel(inp)
   for _, l in ipairs(pool) do sum = sum + l end
   local avg = sum / #pool
   local pct = (type(inp.baseLevel) == "number" and inp.baseLevel > 0) and inp.baseLevel or 0
-  local raw = avg * (1 + pct / 100)
+  local bonus = type(inp.levelBonus) == "number" and inp.levelBonus or 0
+  local raw = avg * (1 + pct / 100) * (1 + bonus / 100)
   local level = math.tointeger(math.floor(raw + 0.5))
   local clamped
   if level < inp.minLevel then level, clamped = inp.minLevel, "min" end
   if type(inp.maxLevel) == "number" and inp.maxLevel >= 1 and level > inp.maxLevel then level, clamped = inp.maxLevel, "max" end
-  return level, { average = avg, percent = pct, raw = raw, players = #players, pals = #pals, palTop = pals, clamped = clamped }
+  return level, { average = avg, percent = pct, bonus = bonus, raw = raw, players = #players, pals = #pals, palTop = pals, clamped = clamped }
 end
 
 -- The ceiling: config.maxLevel is honoured as it is, ABOVE the game's own cap too (PK: up to 100). 0 means the game's cap
@@ -752,9 +796,9 @@ end
 
 -- Goons are the members from slot 2 on. levels[i] is the level of slot i (a number, or nil when unreadable).
 -- Returns the list of { slot, from, to } to write: a goon below target is raised, none is lowered.
-function R.goonRaises(levels, count, target)
+function R.goonRaises(levels, count, target, from)
   local out = {}
-  for slot = 2, count do
+  for slot = from or 2, count do
     local l = levels[slot]
     if type(l) == "number" and l < target then out[#out + 1] = { slot = slot, from = l, to = target } end
   end
@@ -1087,6 +1131,16 @@ function R.rollDrop(row, rng)
   return out
 end
 
+-- The loot bonus: every amount times (1 + bonus%), rounded to nearest, never fewer than rolled. Chances were rolled already.
+function R.boostLoot(rolled, bonus)
+  if type(bonus) ~= "number" or bonus <= 0 then return rolled end
+  local out = {}
+  for i, r in ipairs(rolled) do
+    out[i] = { item = r.item, count = math.max(r.count, math.tointeger(math.floor(r.count * (1 + bonus / 100) + 0.5)) or r.count) }
+  end
+  return out
+end
+
 function R.lootText(rolled)
   local t = {}
   for _, r in ipairs(rolled) do t[#t + 1] = r.item .. " x" .. r.count end
@@ -1095,16 +1149,26 @@ end
 
 -- ---------------------------------------------------------------- the settings of a world (the World Settings page)
 
--- The seven settings a world may carry, in the order of the page. A slider holds a whole number from min to max, in steps of
+-- The sixteen settings a world may carry, in the order of the page. A slider holds a whole number from min to max, in steps of
 -- `step`; a switch holds true or false and is written 1 or 0 in the file. `off` marks a slider whose 0 reads "Off".
 R.WORLD_FIELDS = {
   { key = "chanceStartPercent", kind = "slider", min = 0, max = 100, step = 1, unit = "%" },
-  { key = "chanceStepPercent", kind = "slider", min = 0, max = 25, step = 1, unit = "%", off = true },
-  { key = "maxBossLevel", kind = "slider", min = 20, max = 100, step = 5, unit = "" },
+  { key = "chanceStepPercent", kind = "slider", min = 0, max = 40, step = 1, unit = "%", off = true },
+  { key = "maxBossLevel", kind = "slider", min = 20, max = 120, step = 5, unit = "" },
+  { key = "bossLevelBonus", kind = "slider", min = 0, max = 100, step = 5, unit = "%", plus = true },   -- the boss level bonus (cfg.levelBonus)
   { key = "requireBeaten", kind = "switch" },
   { key = "announce", kind = "switch" },
   { key = "bossCancelPercent", kind = "slider", min = 100, max = 1000, step = 10, unit = "%" },
   { key = "randomBoss", kind = "switch" },   -- On: bossChoice "random" (any boss the guild has beaten), Off: "faction" (the raid's own region)
+  -- the raid crew and the loot (PK, 2026-12-07: "Player will fucking love customisations")
+  { key = "alphaWaves", kind = "slider", min = 0, max = 4, step = 1, unit = "", off = true },   -- cfg.alphaWaves; 0 reads Off
+  { key = "alphasPerWave", kind = "slider", min = 1, max = 3, step = 1, unit = "" },   -- cfg.alphasPerWave
+  { key = "alphasAnyRegion", kind = "switch" },   -- cfg.alphasAnyRegion
+  { key = "escortFollowsBoss", kind = "switch" },   -- cfg.raiseGoons (PK: "Goon level and boss level separated with a checkmark")
+  { key = "escortLevelGap", kind = "slider", min = 0, max = 30, step = 1, unit = "" },   -- cfg.goonLevelOffset
+  { key = "fightBack", kind = "switch" },
+  { key = "bodySeconds", kind = "slider", min = 0, max = 60, step = 5, unit = " s", off = true },   -- 0 reads Off: bodies stay
+  { key = "lootBonusPercent", kind = "slider", min = 0, max = 200, step = 10, unit = "%", plus = true },   -- cfg.lootBonus
 }
 R.WORLDS_HEAD = "; Reprisal: the settings of each world, written by the World Settings page. Keep this file when updating the mod."
 R.MAX_WORLDS = 200
@@ -1128,20 +1192,33 @@ end
 
 -- What the page shows for a world that has no settings of its own: the values of config.lua, as the page can hold them.
 -- A ceiling of 0 in config.lua means the game's own cap, which reads 80.
+function R.worldField(key)
+  for _, f in ipairs(R.WORLD_FIELDS) do if f.key == key then return f end end
+end
+
 function R.worldDefaults(cfg)
-  local F = R.WORLD_FIELDS
+  local F = R.worldField
   return {
-    chanceStartPercent = snap(F[1], (cfg.chanceStart or 0) * 100),
-    chanceStepPercent = snap(F[2], (cfg.chanceStep or 0) * 100),
-    maxBossLevel = snap(F[3], (cfg.maxLevel or 0) > 0 and cfg.maxLevel or 80),
+    chanceStartPercent = snap(F("chanceStartPercent"), (cfg.chanceStart or 0) * 100),
+    chanceStepPercent = snap(F("chanceStepPercent"), (cfg.chanceStep or 0) * 100),
+    maxBossLevel = snap(F("maxBossLevel"), (cfg.maxLevel or 0) > 0 and cfg.maxLevel or 80),
+    bossLevelBonus = snap(F("bossLevelBonus"), cfg.levelBonus or DEFAULTS.levelBonus),
     requireBeaten = cfg.requireBeaten == true,
     announce = cfg.announce == true,
-    bossCancelPercent = snap(F[6], cfg.bossCancelPercent or DEFAULTS.bossCancelPercent),
+    bossCancelPercent = snap(F("bossCancelPercent"), cfg.bossCancelPercent or DEFAULTS.bossCancelPercent),
     randomBoss = cfg.bossChoice == "random",
+    alphaWaves = cfg.alphas == false and 0 or snap(F("alphaWaves"), cfg.alphaWaves or DEFAULTS.alphaWaves),
+    alphasPerWave = snap(F("alphasPerWave"), cfg.alphasPerWave or DEFAULTS.alphasPerWave),
+    alphasAnyRegion = cfg.alphasAnyRegion ~= false,
+    escortFollowsBoss = cfg.raiseGoons ~= false,
+    escortLevelGap = snap(F("escortLevelGap"), cfg.goonLevelOffset or DEFAULTS.goonLevelOffset),
+    fightBack = cfg.fightBack ~= false,
+    bodySeconds = snap(F("bodySeconds"), cfg.bodySeconds or DEFAULTS.bodySeconds),
+    lootBonusPercent = snap(F("lootBonusPercent"), cfg.lootBonus or DEFAULTS.lootBonus),
   }
 end
 
--- One world's seven values, each of them valid: a value that is missing or of the wrong kind takes the default.
+-- One world's sixteen values, each of them valid: a value that is missing or of the wrong kind takes the default.
 function R.worldClean(values, defaults)
   values = type(values) == "table" and values or {}
   local out = {}
@@ -1161,7 +1238,7 @@ function R.worldClean(values, defaults)
 end
 
 -- The file's text -> { [world key] = { key = number } } and the number of worlds. A line that is not a world heading or one of
--- the seven keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
+-- the sixteen keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
 -- reason only when the file holds more worlds than the mod will keep.
 function R.parseWorlds(text)
   if type(text) ~= "string" then return nil, "not a text" end
@@ -1186,7 +1263,7 @@ function R.parseWorlds(text)
   return worlds, n
 end
 
--- { [world key] = the seven clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
+-- { [world key] = the sixteen clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
 function R.worldsText(worlds)
   local ids = {}
   for id in pairs(worlds) do ids[#ids + 1] = id end
@@ -1203,31 +1280,42 @@ function R.worldsText(worlds)
   return table.concat(out, "\n")
 end
 
--- A world's seven values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
+-- A world's sixteen values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
 function R.worldOverlay(base, values)
   return {
     chanceStart = values.chanceStartPercent / 100,
     chanceStep = values.chanceStepPercent / 100,
     maxLevel = math.max(values.maxBossLevel, base.minLevel or 0),
+    levelBonus = values.bossLevelBonus,
     requireBeaten = values.requireBeaten,
     announce = values.announce,
     bossCancelPercent = values.bossCancelPercent,
     bossChoice = values.randomBoss and "random" or "faction",
+    alphaWaves = values.alphaWaves,
+    alphasPerWave = values.alphasPerWave,
+    alphasAnyRegion = values.alphasAnyRegion,
+    raiseGoons = values.escortFollowsBoss,
+    goonLevelOffset = values.escortLevelGap,
+    fightBack = values.fightBack,
+    bodySeconds = values.bodySeconds,
+    lootBonus = values.lootBonusPercent,
   }
 end
 
--- How a value reads on the page and in the log: "5%", "100", "Off" for a slider at 0 that can be off, "On" / "Off" for a switch.
+-- How a value reads on the page and in the log: "5%", "100", "+25%" for a bonus, "Off" for a slider at 0 that can be off,
+-- "On" / "Off" for a switch.
 function R.worldShow(f, v)
   if f.kind == "switch" then return v and "On" or "Off" end
   if f.off and v == 0 then return "Off" end
-  return string.format("%d", v) .. f.unit
+  return (f.plus and "+" or "") .. string.format("%d", v) .. f.unit
 end
 
 function R.worldLine(values)
-  local F = R.WORLD_FIELDS
-  return string.format("boss chance %s at the first raid, %s gained per raid, highest boss level %s, beaten bosses only %s, boss raid message %s, boss raid cancel price %s, random boss %s",
-    R.worldShow(F[1], values.chanceStartPercent), R.worldShow(F[2], values.chanceStepPercent), R.worldShow(F[3], values.maxBossLevel),
-    R.worldShow(F[4], values.requireBeaten), R.worldShow(F[5], values.announce), R.worldShow(F[6], values.bossCancelPercent), R.worldShow(F[7], values.randomBoss))
+  local function show(key) return R.worldShow(R.worldField(key), values[key]) end
+  return string.format("boss chance after a boss raid %s, %s gained per raid, highest boss level %s, boss level bonus %s, beaten bosses only %s, boss raid message %s, boss raid cancel price %s, random boss %s, alpha waves %s, alphas per wave %s, alphas from any region %s, escort follows the boss %s, escort level gap %s, raiders fight back %s, dead raiders vanish after %s, loot bonus %s",
+    show("chanceStartPercent"), show("chanceStepPercent"), show("maxBossLevel"), show("bossLevelBonus"),
+    show("requireBeaten"), show("announce"), show("bossCancelPercent"), show("randomBoss"),
+    show("alphaWaves"), show("alphasPerWave"), show("alphasAnyRegion"), show("escortFollowsBoss"), show("escortLevelGap"), show("fightBack"), show("bodySeconds"), show("lootBonusPercent"))
 end
 
 return R

@@ -148,7 +148,7 @@ return function(X)
   -- ALPHAS: can a raid of Pals bring one? The start-up check keeps no alpha at all when config.alphas is false (nothing is even read
   -- then), when alphas.lua is not loaded, or when none of its ids is a row of the game's table.
   function B.alphasOn()
-    return X.prep.alphas ~= nil and #X.prep.alphas > 0
+    return (cfg.alphaWaves or 1) > 0 and X.prep.alphas ~= nil and #X.prep.alphas > 0
   end
 
   -- Is any kind of boss possible at all? (the chance only counts when one could come)
@@ -160,8 +160,8 @@ return function(X)
   -- "yes", a note and the list; "no" and one line that says why; or "pending" and the line.
   function B.alphaEligibility(rec)
     local level = rec.pre and rec.pre.level
-    -- bossChoice "faction" (the default): only an alpha of the raid's own region; "random": any region
-    local region = cfg.bossChoice ~= "random" and (rec.alphaRegion or "?") or nil
+    -- alphasAnyRegion (the default, PK 2026-12-07): any region; off, only an alpha of the raid's own region, unless bossChoice is "random"
+    local region = (not cfg.alphasAnyRegion and cfg.bossChoice ~= "random") and (rec.alphaRegion or "?") or nil
     local state, list, c, guessed = R.alphaEligible(X.prep.alphas, level, cfg.requireBeaten, rec.alphaGate, cfg.gateUnreadable, region)
     if state == "pending" then
       return "pending", level and "the alpha gate has no answer yet" or "the boss level is not prepared yet"
@@ -175,14 +175,38 @@ return function(X)
       guessed and ", the gate being unreadable and config.gateUnreadable \"boss\"" or ""), list
   end
 
-  -- The draw of an alpha raid: one of the eligible alphas, uniformly, by X.rng(); kept in the record.
+  -- The draw of an alpha raid: every alpha its waves will bring (config.alphaWaves x config.alphasPerWave), each one uniform by
+  -- X.rng(), none twice while another is left (R.pickAlphas); kept in the record. One alpha draws exactly as it always did.
   function B.chooseAlpha(rec, eligible)
-    local pick = eligible[1]
-    if #eligible > 1 then pick = eligible[R.pickIndex(X.rng(), #eligible)] end
-    rec.alphaPick = pick
-    X.log(string.format("alpha chosen: %s (%s, map level %d, spawner %s) among %d, it comes at wave %s", pick.id, pick.name, pick.level,
-      pick.spawner, #eligible, tostring(R.bossWaveOf(rec) or "?")))
-    return pick
+    local first, last = R.bossWaveOf(rec), R.lastBossWave(rec)
+    local waves = (first and last) and (last - math.max(first, rec.wave or 1) + 1) or 1
+    if waves < 1 then waves = 1 end
+    local per = cfg.alphasPerWave or 1
+    local picks = R.pickAlphas(eligible, waves * per, X.rng)
+    rec.alphaPicks, rec.alphaPick, rec.alphaNext = picks, picks[1], 0
+    if #picks == 1 then
+      local pick = picks[1]
+      X.log(string.format("alpha chosen: %s (%s, map level %d, spawner %s) among %d, it comes at wave %s", pick.id, pick.name, pick.level,
+        pick.spawner, #eligible, tostring(R.bossWaveOf(rec) or "?")))
+    else
+      local names = {}
+      for i, p in ipairs(picks) do names[i] = p.id .. " (" .. p.name .. ")" end
+      X.log(string.format("alphas chosen: %d among %d, %d per wave from wave %s to %s: %s", #picks, #eligible, per,
+        tostring(first or "?"), tostring(last or "?"), table.concat(names, ", ")))
+    end
+    return picks[1]
+  end
+
+  -- The alphas of the wave now taking its turn: the next config.alphasPerWave picks of the record (from the first again when a
+  -- late roll left more waves than picks).
+  function B.alphasForWave(rec)
+    local picks, per, out = rec.alphaPicks or { rec.alphaPick }, cfg.alphasPerWave or 1, {}
+    for i = 1, per do
+      local k = (rec.alphaNext or 0) + i
+      out[i] = picks[((k - 1) % #picks) + 1]
+    end
+    rec.alphaNext = (rec.alphaNext or 0) + per
+    return out
   end
 
   -- RANDOM MODE (config.bossChoice): the eligible bosses of a raid are every switched-on boss for which B.eligibility says yes.
@@ -488,12 +512,12 @@ return function(X)
     if not cap then d.notes[#d.notes + 1] = tostring(capWhy) end
 
     local level, detail = R.bossLevel({ players = d.playerLevels, pals = d.palLevels, palShare = d.palShare, baseLevel = base.level,
-      minLevel = cfg.minLevel, maxLevel = ceiling })
+      minLevel = cfg.minLevel, maxLevel = ceiling, levelBonus = cfg.levelBonus })
     if not level then
       d.reason = detail
       return nil, d
     end
-    d.level, d.average, d.percent, d.raw, d.clamped = level, detail.average, detail.percent, detail.raw, detail.clamped
+    d.level, d.average, d.percent, d.bonus, d.raw, d.clamped = level, detail.average, detail.percent, detail.bonus, detail.raw, detail.clamped
     d.palTop = detail.palTop
     d.goonTarget = level - cfg.goonLevelOffset
     return level, d
@@ -517,10 +541,10 @@ return function(X)
       sample = string.format("palbox read=%d (party %d, box %d) top=%d (%s%%): %s", pb.party + pb.box, pb.party, pb.box, #top,
         X.text.fmt(d.palShare or cfg.palShare), topText(top))
     end
-    return string.format("players in base=%d (levels %s) %s base level=%s average=%s percent=%s raw=%s min=%d ceiling=%s (%s)%s -> %s",
+    return string.format("players in base=%d (levels %s) %s base level=%s average=%s percent=%s bonus=+%s%% raw=%s min=%d ceiling=%s (%s)%s -> %s",
       d.playersInBase or 0, table.concat(d.playerLevels or {}, ","), sample, X.text.fmt(d.baseLevel),
       d.average and string.format("%.2f", d.average) or "n/a",
-      X.text.fmt(d.percent), d.raw and string.format("%.2f", d.raw) or "n/a", cfg.minLevel, tostring(d.ceiling), tostring(d.ceilingFrom),
+      X.text.fmt(d.percent), X.text.fmt(d.bonus or cfg.levelBonus or 0), d.raw and string.format("%.2f", d.raw) or "n/a", cfg.minLevel, tostring(d.ceiling), tostring(d.ceilingFrom),
       d.clamped and (" clamped to " .. d.clamped) or "", tostring(d.level or d.reason))
   end
 
@@ -591,47 +615,73 @@ return function(X)
   -- boss and raise the goons. `rec` is the raid's record (already marked placed). Never grows the array. The level comes from
   -- rec.pre (prepared outside any frame, refreshed at each wave before the last): nothing is worked out here, and a level
   -- that fell below the boss's minimum since the roll places no boss. Every way out settles the clan's counter once.
-  function B.place(inc, rec, bossId, group, key)
+  -- picks: the alphas of this wave (a raid of Pals; bossId is then nil), written into the first slots. The clan's chance goes back
+  -- to the start at the first write that works (B.settle, once per raid); a later alpha wave settles nothing.
+  function B.place(inc, rec, bossId, group, key, picks)
+    local firstTurn = not rec.bossWritten
+    local function settle(placed) if firstTurn then B.settle(rec, placed) end end
     local pre = rec.pre
-    if not pre then X.log("boss NOT placed: no boss level was prepared"); B.settle(rec, false); return false end
-    local alpha = rec.alphaPick   -- an alpha raid: the alpha's own map level is its minimum
-    local min = alpha and alpha.level or cfg.minBossLevel[bossId] or 0
+    if not pre then X.log("boss NOT placed: no boss level was prepared"); settle(false); return false end
+    local alpha = picks and picks[1] or nil   -- an alpha raid: the alpha's own map level is its minimum
+    local ids = { bossId }
+    if picks then
+      ids = {}
+      for i, p in ipairs(picks) do ids[i] = p.id end
+      bossId = ids[1]
+    end
+    local min = cfg.minBossLevel[bossId] or 0
+    if picks then
+      min = 0
+      for _, p in ipairs(picks) do if p.level > min then min = p.level end end
+    end
     -- A safety net: no flow reaches this today. The level never drops once prepared (B.prepareRaid keeps the higher reading) and
     -- the roll (B.eligibility) already refuses a level below the minimum; kept so a future change cannot place a
     -- boss below the minimum.
     if pre.level < min then
       X.log(string.format("boss NOT placed: the boss level %d is below the minimum %d of %s, the raid stays a normal one", pre.level, min, bossId))
-      B.settle(rec, false)
+      settle(false)
       return false
     end
     local n, why = G.memberCount(inc)
-    if not n then X.log("boss NOT placed: " .. tostring(why)); B.settle(rec, false); return false end
-    if n < 1 then X.log("boss NOT placed: the member array is empty"); B.settle(rec, false); return false end
+    if not n then X.log("boss NOT placed: " .. tostring(why)); settle(false); return false end
+    if n < 1 then X.log("boss NOT placed: the member array is empty"); settle(false); return false end
     local level = pre.level
     for _, note in ipairs(pre.notes) do X.log("level note: " .. note) end
     X.log("boss level: " .. pre.text .. " (prepared at " .. (pre.wave == 0 and "the raid's start" or ("wave " .. pre.wave)) .. ", outside the spawn frame)")
 
-    if alpha then
-      X.log(string.format("alpha raid: %s (%s, map level %d, spawner %s) leads wave %d of %s%s", bossId, alpha.name, alpha.level, alpha.spawner,
-        rec.wave, tostring(rec.total or "?"), (rec.total and rec.wave < rec.total) and ("; the group has " .. rec.total .. " waves, wave " .. (rec.wave + 1) .. " still comes") or ""))
+    if picks then
+      for _, p in ipairs(picks) do
+        X.log(string.format("alpha raid: %s (%s, map level %d, spawner %s) leads wave %d of %s%s", p.id, p.name, p.level, p.spawner,
+          rec.wave, tostring(rec.total or "?"), (rec.total and rec.wave < rec.total) and ("; the group has " .. rec.total .. " waves, wave " .. (rec.wave + 1) .. " still comes") or ""))
+      end
     end
-    -- one line for the write: what slot 1 was, what was written and how each field went, what it is now ("boss AFTER write" is the
-    -- phrase the log is searched for to prove a boss was placed)
-    local before = G.memberInfo(inc, 1)
-    local ok, text = G.rewriteMember(inc, 1, bossId, level)
-    local after = G.memberInfo(inc, 1)
-    X.log(string.format("boss AFTER write: slot 1 of %d members is %s/L%s (was %s/L%s; wrote %s/L%d/no: %s), the array still holds %s members",
-      n, after and after.id or "?", after and X.text.fmt(after.level) or "?", before and before.id or "?", before and X.text.fmt(before.level) or "?",
-      bossId, level, text, tostring(G.memberCount(inc))))
-    if not ok then B.settle(rec, false); return false end
+    -- one line per write: what the slot was, what was written and how each field went, what it is now ("boss AFTER write" is the
+    -- phrase the log is searched for to prove a boss was placed). A wave with fewer members than alphas takes as many as it holds.
+    local written = 0
+    local count = math.min(#ids, n)
+    if count < #ids then X.log(string.format("alphas: the wave holds %d member(s), %d of %d alpha(s) written", n, count, #ids)) end
+    for slot = 1, count do
+      local before = G.memberInfo(inc, slot)
+      local ok, text = G.rewriteMember(inc, slot, ids[slot], level)
+      local after = G.memberInfo(inc, slot)
+      X.log(string.format("boss AFTER write: slot %d of %d members is %s/L%s (was %s/L%s; wrote %s/L%d/no: %s), the array still holds %s members",
+        slot, n, after and after.id or "?", after and X.text.fmt(after.level) or "?", before and before.id or "?", before and X.text.fmt(before.level) or "?",
+        ids[slot], level, text, tostring(G.memberCount(inc))))
+      if ok then
+        written = written + 1
+        rec.bosses = rec.bosses or {}
+        rec.bosses[#rec.bosses + 1] = { id = ids[slot], alpha = picks and picks[slot] or nil, dead = false }
+      end
+    end
+    if written == 0 then settle(false); return false end
 
-    B.settle(rec, true)
+    settle(true)
     rec.bossWritten = true
-    rec.bossId = bossId
+    rec.bossId = rec.bossId or bossId
     rec.bossLevel = level
-    X.stats.bosses = X.stats.bosses + 1
+    X.stats.bosses = X.stats.bosses + written
     if X.dev then G.later(B.FOLLOW_MS, function() B.followUp(key, bossId) end) end   -- a probe: dev mode only
-    B.queueAnnounce(bossId, rec.bossFaction or rec.faction, alpha)
+    if firstTurn then B.queueAnnounce(bossId, rec.bossFaction or rec.faction, alpha) end
 
     if cfg.raiseGoons then
       local levels = {}
@@ -639,12 +689,12 @@ return function(X)
         local m = G.memberInfo(inc, slot)
         levels[slot] = m and m.level or nil
       end
-      local plan = R.goonRaises(levels, n, level - cfg.goonLevelOffset)
+      local plan = R.goonRaises(levels, n, level - cfg.goonLevelOffset, count + 1)
       local done = 0
       for _, p in ipairs(plan) do
         if G.setMemberLevel(inc, p.slot, p.to) then done = done + 1 end
       end
-      X.log(string.format("goons: %d of %d raised to %d (boss level %d - %d), none lowered", done, math.max(n - 1, 0), level - cfg.goonLevelOffset, level, cfg.goonLevelOffset))
+      X.log(string.format("goons: %d of %d raised to %d (boss level %d - %d), none lowered", done, math.max(n - count, 0), level - cfg.goonLevelOffset, level, cfg.goonLevelOffset))
     else
       X.log("goons: left as the game made them (raiseGoons is off)")
     end
@@ -696,15 +746,18 @@ return function(X)
   -- or of the place the boss died (`bossPos`, nil when it could not be read: the raiders fight where they are hit, config.fightBack)
   -- and, with config.lootTo "clan in base", members of its clan. Each receiver has his own rolls. A player whose position is
   -- unknown gets nothing. The log counts receivers; it never names one.
-  function B.grantLoot(rec, bossPos)
-    local alpha = rec.alphaPick ~= nil   -- an alpha's bonus is a second copy of its own map drop (the game gives the first)
+  -- entry: the boss that died, one of rec.bosses ({ id, alpha }); nil = the raid's first boss.
+  function B.grantLoot(rec, bossPos, entry)
+    entry = entry or (rec.bosses and rec.bosses[1]) or { id = rec.bossId, alpha = rec.alphaPick }
+    local bossId = entry.id
+    local alpha = entry.alpha ~= nil   -- an alpha's bonus is a second copy of its own map drop (the game gives the first)
     local plan = X.prep.lootPlan
     local kind = alpha and "alpha" or "boss"
     local drop
     if alpha then
-      drop = R.dropFor(X.prep.alphaDrop, rec.bossId, rec.bossLevel)
+      drop = R.dropFor(X.prep.alphaDrop, bossId, rec.bossLevel)
       if not drop then
-        X.log("alpha died: no drop row of " .. tostring(rec.bossId) .. " was read, nothing of Reprisal's to grant (the game's own drop stays)")
+        X.log("alpha died: no drop row of " .. tostring(bossId) .. " was read, nothing of Reprisal's to grant (the game's own drop stays)")
         return
       end
     elseif not plan or plan.lines == 0 then
@@ -748,7 +801,7 @@ return function(X)
     end
     local granted, failed = 0, 0
     for i, e in ipairs(receivers) do
-      local rolled = alpha and R.rollDrop(drop, X.rng) or R.rollBracket(plan, rec.bossId, bracket, X.rng)
+      local rolled = R.boostLoot(alpha and R.rollDrop(drop, X.rng) or R.rollBracket(plan, bossId, bracket, X.rng), cfg.lootBonus)
       local allOk = e.state ~= nil
       if e.state then
         for _, r in ipairs(rolled) do
@@ -765,8 +818,9 @@ return function(X)
       if allOk then granted = granted + 1 else failed = failed + 1 end
     end
     X.stats.loots = X.stats.loots + 1
-    X.log(string.format("loot granted%s: %s (boss level %s, %s) | %d receiving player(s), %d failed, %d connected player(s) not receiving",
+    X.log(string.format("loot granted%s: %s%s (boss level %s, %s) | %d receiving player(s), %d failed, %d connected player(s) not receiving",
       alpha and " (alpha)" or "", alpha and ("its own map drop again, drop row level " .. drop.level) or ("bracket " .. bracket),
+      (cfg.lootBonus or 0) > 0 and (", loot bonus +" .. cfg.lootBonus .. "%") or "",
       X.text.fmt(rec.bossLevel), how, granted, failed, #all - #receivers))
   end
 
