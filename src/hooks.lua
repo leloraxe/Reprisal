@@ -248,11 +248,11 @@ return function(X)
     if alphaRaid then
       rec.alphaRaid = true
       rec.alphaRegion = R.monsterRegion(group)
-      rec.bossWave = total and math.min(total, R.ALPHA_LAST_WAVE) or nil   -- "3 to 4 waves, not 5": a 5-wave group takes it at wave 4
+      rec.bossWave = R.alphaWave(total)   -- "3 to 4 waves, not 5": a 5-wave group takes it at wave 4
     end
     X.stats.waves = X.stats.waves + 1
     if restart then X.log("an older record under this raid's key was dropped (" .. restart .. "): this is a new raid, the count starts again") end
-    local at = rec.bossWave or total   -- the wave that takes the boss: the last, or wave 4 of an alpha raid
+    local at = R.bossWaveOf(rec)   -- the wave that takes the boss: the last, or wave 4 of an alpha raid
     local isLast = at ~= nil and rec.wave == at
     local mark = ""
     if total and rec.wave == total then mark = ", LAST WAVE"
@@ -262,7 +262,7 @@ return function(X)
     -- an alpha raid decides by its own wave at the latest: a roll after it could say boss with no wave left to place it
     if rec.forced and not rec.decided then B.forceDecide(rec, group) end   -- dev: no roll, the clan's boss
     if not rec.decided and (not rec.bossWave or rec.wave <= rec.bossWave) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
-    at = rec.bossWave or total
+    at = R.bossWaveOf(rec)
     isLast = at ~= nil and rec.wave == at
     if alphaRaid and rec.alphaPick then bossId = rec.alphaPick.id end
     if random and rec.chosenBoss then

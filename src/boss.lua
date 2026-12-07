@@ -180,7 +180,7 @@ return function(X)
     if #eligible > 1 then pick = eligible[R.pickIndex(X.rng(), #eligible)] end
     rec.alphaPick = pick
     X.log(string.format("alpha chosen: %s (%s, map level %d, spawner %s) among %d, it comes at wave %s", pick.id, pick.name, pick.level,
-      pick.spawner, #eligible, tostring(rec.bossWave or rec.total or "?")))
+      pick.spawner, #eligible, tostring(R.bossWaveOf(rec) or "?")))
     return pick
   end
 
@@ -288,7 +288,7 @@ return function(X)
       rec.bossRaid = true
       -- B.settle puts the clan back to the first step when the boss is placed
       X.log(string.format("boss chance: step %d, %s: %sboss, it comes at %s%s", step, pct, says,
-        alpha and ("wave " .. tostring(rec.bossWave or rec.total or "?")) or "the last wave", drew))
+        alpha and ("wave " .. tostring(R.bossWaveOf(rec) or "?")) or "the last wave", drew))
       if alpha then B.chooseAlpha(rec, eligible) elseif random then B.chooseBoss(rec, eligible) end
     else
       rec.decided = "miss"
@@ -407,7 +407,7 @@ return function(X)
       elseif not rec.clan then
         rec.clanWhy = gwhy
       end
-      local last = rec.bossWave or rec.total
+      local last = R.bossWaveOf(rec)
       if rec.wantBoss and not rec.decided and last and rec.wave < last then B.decide(rec, rec.wantBoss) end
     end)
   end

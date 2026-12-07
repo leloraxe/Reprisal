@@ -1319,10 +1319,17 @@ T.test("AB eligibility: a gate that cannot be read follows gateUnreadable, and a
   T.eq(s4, "yes"); T.eq(#g4, 4, "the gate off: nothing is read")
 end)
 
+T.test("AB wave: the wave that takes the boss is the alpha wave, else the raid's last, else unknown", function()
+  T.eq(R.alphaWave(5), 4); T.eq(R.alphaWave(4), 4); T.eq(R.alphaWave(2), 2); T.eq(R.alphaWave(nil), nil)
+  T.eq(R.bossWaveOf({ total = 5, bossWave = 4 }), 4, "an alpha raid: its own wave")
+  T.eq(R.bossWaveOf({ total = 5 }), 5, "a tower raid: its last")
+  T.eq(R.bossWaveOf({}), nil, "no total read: no boss wave")
+end)
+
 T.test("AB placement: an alpha raid takes its alpha at wave 4 or at its last wave when the group is shorter, never at wave 5", function()
   T.eq(R.ALPHA_LAST_WAVE, 4)
   local function turns(total)
-    local rec = { bossRaid = true, placed = false, total = total, bossWave = math.min(total, R.ALPHA_LAST_WAVE), wave = 0 }
+    local rec = { bossRaid = true, placed = false, total = total, bossWave = R.alphaWave(total), wave = 0 }
     local at
     for wave = 1, total do rec.wave = wave; if R.takeBossTurn(rec) then at = at and (at .. "+" .. wave) or wave end end
     return tostring(at)

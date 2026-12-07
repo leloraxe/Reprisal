@@ -379,6 +379,17 @@ end
 -- A raid of Pals takes its alpha boss in this wave, or in its last when the group has fewer (PK: "3 to 4 waves, not 5").
 R.ALPHA_LAST_WAVE = 4
 
+-- The wave an alpha raid takes its alpha in: ALPHA_LAST_WAVE, or the group's last when it has fewer; nil when the total is unknown.
+-- The only value ever written to rec.bossWave (hooks.lua, at the first wave of a raid of Pals).
+function R.alphaWave(total)
+  return total and math.min(total, R.ALPHA_LAST_WAVE) or nil
+end
+
+-- The wave that takes a raid's boss: its own (rec.bossWave, an alpha raid) or the raid's last (rec.total); nil when neither is known.
+function R.bossWaveOf(rec)
+  return rec.bossWave or rec.total
+end
+
 -- The alpha table of alphas.lua, checked: raw = a list of { id, name, level, spawner }. exists(id) -> true, false or nil (the monster
 -- table cannot be read). excludeSet: lower-case ids that never come (config.alphaExclude). An entry that is not well formed, a
 -- repeat of an id and spawner, an excluded id and an id the game's monster table does not confirm are dropped, never the table.
@@ -578,7 +589,7 @@ end
 -- True when THIS wave is the boss wave of a raid whose chance roll said "boss" and whose boss was not placed yet. The record is
 -- marked placed BEFORE the caller writes anything, so a second fire can never place a second boss.
 function R.takeBossTurn(rec)
-  local at = rec.bossWave or rec.total   -- an alpha raid has its own wave (R.ALPHA_LAST_WAVE), a tower raid takes its last
+  local at = R.bossWaveOf(rec)
   if rec.bossRaid and not rec.placed and at and rec.wave == at then
     rec.placed = true
     return true
