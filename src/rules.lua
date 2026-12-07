@@ -2,7 +2,7 @@
 -- Faction parsing, wave decision, boss level, goons, loot roll, config checks.
 local R = {}
 
-R.VERSION = "0.2.0-dev"
+R.VERSION = "0.2.0-beta"
 R.TOP_PALS = 10          -- the base-worker sample, used only when no Palbox can be read
 R.PALBOX_SLOTS = 960     -- slots read per player, party first (a full Palbox)
 

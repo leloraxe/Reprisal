@@ -1,4 +1,4 @@
--- Reprisal 0.2.0-dev: the loot table of a boss death. Plain Lua: a mistake here leaves the table unread and says so in
+-- Reprisal 0.2.0-beta: the loot table of a boss death. Plain Lua: a mistake here leaves the table unread and says so in
 -- reprisal.log (the raid and its boss are not affected). Edit, then restart the server.
 --
 -- Quality follows the BOSS LEVEL, which boss it is only decides the flavour (skill cards, work books).

@@ -236,8 +236,8 @@ MUTATIONS = [
     ('log of an earlier run not counted', [(M, 'if logBytes == nil then logBytes = fileSize() end', 'if logBytes == nil then logBytes = 0 end')], 'R6 a log left by an earlier run'),
     ('player-state fallback lends a level by list index', [(G, '        out = byState\n        withState, fromStates = #out, true', '        local levels = {}\n        for _, e in ipairs(out) do if e.level then levels[#levels + 1] = e.level end end\n        out = byState\n        for i, e in ipairs(out) do e.level = levels[i] end\n        withState, fromStates = #out, true')], 'R7 with no character giving a state'),
     # round 3 (the name, the ceiling, the minimum level, the rising chance, the early hook)
-    ('a source file says the old name', [(C, '-- Reprisal 0.2.0-dev: settings.', '-- ' + OLD + ' 0.2.0-dev: settings.')], 'R1 the name: no file'),
-    ('version line still 0.1.0', [(R, 'R.VERSION = "0.2.0-dev"', 'R.VERSION = "0.1.0-dev"')], 'P7 the log file and the version line'),
+    ('a source file says the old name', [(C, '-- Reprisal 0.2.0-beta: settings.', '-- ' + OLD + ' 0.2.0-beta: settings.')], 'R1 the name: no file'),
+    ('version line still 0.1.0', [(R, 'R.VERSION = "0.2.0-beta"', 'R.VERSION = "0.1.0-dev"')], 'P7 the log file and the version line'),
     ('log file renamed back', [(M, 'local logPath = root .. "reprisal.log"', 'local logPath = root .. "raid.log"')], 'P7 the log file and the version line'),
     ('no minimum level', [(B, 'if rec.pre.level < min then', 'if false then')], 'R3 the minimum level: level 59'),
     ('minimum level tested with <=', [(B, 'if rec.pre.level < min then', 'if rec.pre.level <= min then')], 'R3 the minimum level: level 59'),
