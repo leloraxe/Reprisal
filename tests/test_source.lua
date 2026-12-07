@@ -14,6 +14,15 @@ local function read(path)
   return s
 end
 
+-- STATUS.txt is gitignored: a fresh clone has none, and the checks that read it are skipped then.
+local function readOptional(path)
+  local f = io.open(mod .. "/" .. path, "r")
+  if not f then return nil end
+  local s = f:read("a")
+  f:close()
+  return s
+end
+
 local function strip(s)
   local out = {}
   for line in (s .. "\n"):gmatch("(.-)\n") do
@@ -409,12 +418,14 @@ T.test("R1 the name: no file but the history notes of STATUS.txt says the old na
     "src/boss.lua", "src/negotiator.lua", "src/hooks.lua", "src/dev.lua", "tests/lib.lua", "tests/mock.lua", "tests/test_flow.lua", "tests/test_rules.lua",
     "tests/test_source.lua", "tests/run.sh", "tests/mutations.py", "tests/gen_fixture.py" }
   for _, f in ipairs(list) do T.falsy(read(f):lower():find(old:lower(), 1, true), f .. " still says the old name") end
-  local st = read("STATUS.txt")
-  local first = st:match("^[^\n]*")
-  T.contains(first, "REPRISAL"); T.falsy(first:lower():find(old:lower(), 1, true), "the title of STATUS.txt")
-  -- the old name stays in STATUS.txt only inside the history note
-  for line in st:gmatch("[^\n]+") do
-    if line:lower():find(old:lower(), 1, true) then T.truthy(line:find("HISTORY", 1, true) or line:find("old name", 1, true) or line:find("working name", 1, true), "STATUS.txt line: " .. line:sub(1, 80)) end
+  local st = readOptional("STATUS.txt")
+  if st then
+    local first = st:match("^[^\n]*")
+    T.contains(first, "REPRISAL"); T.falsy(first:lower():find(old:lower(), 1, true), "the title of STATUS.txt")
+    -- the old name stays in STATUS.txt only inside the history note
+    for line in st:gmatch("[^\n]+") do
+      if line:lower():find(old:lower(), 1, true) then T.truthy(line:find("HISTORY", 1, true) or line:find("old name", 1, true) or line:find("working name", 1, true), "STATUS.txt line: " .. line:sub(1, 80)) end
+    end
   end
   T.contains(read("README.md"):match("^[^\n]*"), "Reprisal - Tower Boss Raid")
   local m = code["Scripts/main.lua"]
@@ -452,7 +463,7 @@ T.test("A2 loot.lua is plain data: no function, no file, no loader global", func
 end)
 
 T.test("R2 the shipped ceiling is 100, above the game's cap of 80, and config.lua, the README and STATUS.txt say so", function()
-  local c, readme, status = read("config.lua"), read("README.md"), read("STATUS.txt")
+  local c, readme, status = read("config.lua"), read("README.md"), readOptional("STATUS.txt")
   T.truthy(strip(c):find("\n  maxLevel = 100,", 1, true))
   local R = dofile(mod .. "/src/rules.lua")
   local cfg = R.checkConfig({ maxLevel = 100 })
@@ -467,7 +478,7 @@ T.test("R2 the shipped ceiling is 100, above the game's cap of 80, and config.lu
   local rflat = readme:gsub("%s+", " ")
   T.falsy(rflat:find("whatever `maxLevel` says", 1, true), "the README still says brackets 90 and 100 cannot be reached")
   T.contains(rflat, "`maxLevel` (100 by default, above the game's own cap of 80)")
-  T.contains((status:gsub("%s+", " ")), "A boss above level 57, and above the game's cap of 80 (maxLevel is 100)")
+  if status then T.contains((status:gsub("%s+", " ")), "A boss above level 57, and above the game's cap of 80 (maxLevel is 100)") end
 end)
 
 -- ================================================================ round 4
