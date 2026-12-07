@@ -43,7 +43,7 @@ def header():
     W, H = 1300, 372
     o = background(W, H)
     # a big white crown behind the red one, offset up and right, faint (PK, 2026-12-06: "the crown, in white, on the back, offset")
-    o.append('<image href="board-emblem-white.svg" x="849" y="68" width="255" height="255" opacity="0.10"/>')
+    o.append('<image href="board-emblem-white.svg" x="826" y="45" width="300" height="300" opacity="0.10"/>')
     o.append('<image href="board-emblem.svg" x="770" y="40" width="280" height="280"/>')
     o.append('</svg>')
     return "\n".join(o) + "\n"
