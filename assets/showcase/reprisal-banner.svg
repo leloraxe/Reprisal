@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs><radialGradient id="bg" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#5a1b1f"/><stop offset="0.5" stop-color="#361013"/><stop offset="1" stop-color="#1a0608"/></radialGradient></defs>
+<rect width="1920" height="1080" fill="url(#bg)"/>
+<image href="board-corners.svg" x="0" y="0" width="1920" height="1080"/>
+<image href="board-emblem.svg" x="810" y="250" width="300" height="300"/>
+<text x="960" y="690" font-family="Fira Sans" font-size="150" font-weight="700" font-style="italic" text-anchor="middle" fill="#ffffff">Reprisal</text>
+<text x="960" y="780" font-family="Fira Sans" font-size="46" font-weight="600" letter-spacing="8" text-anchor="middle" fill="#ffb9b0">TOWER BOSS RAID</text>
+<text x="960" y="880" font-family="Fira Sans" font-size="36" font-weight="400" text-anchor="middle" fill="#ffffff">Your base was raided a hundred times. This time, the boss comes too.</text>
+</svg>

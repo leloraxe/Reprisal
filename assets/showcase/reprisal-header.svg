@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="372" viewBox="0 0 1300 372">
+<defs><radialGradient id="bg" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#5a1b1f"/><stop offset="0.5" stop-color="#361013"/><stop offset="1" stop-color="#1a0608"/></radialGradient></defs>
+<rect width="1300" height="372" fill="url(#bg)"/>
+<image href="board-emblem.svg" x="800" y="76" width="220" height="220"/>
+</svg>

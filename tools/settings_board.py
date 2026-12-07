@@ -17,8 +17,8 @@ import subprocess, sys
 from pathlib import Path
 
 W, H = 1280, 720
-INK, MUTED, REST, BAND = "#ffffff", "#9db4c4", "#7f93a1", "#06101a"
-BG_IN, BG_MID, BG_OUT = "#22394b", "#14283a", "#0a1622"
+INK, MUTED, REST, BAND = "#ffffff", "#d6aaa5", "#a8817d", "#140406"
+BG_IN, BG_MID, BG_OUT = "#5a1b1f", "#361013", "#1a0608"   # dark red (PK, 2026-12-06), was dark blue
 
 BOARD = {
     "file": "reprisal-settings",
@@ -26,17 +26,16 @@ BOARD = {
     "emblem": "board-emblem.svg",     # the mod's emblem (its logo without the ground), beside the board; never redrawn
     "accent": "#ff6b5e", "accent_soft": "#ffb9b0",
     "title": "Your raids. Your odds.",
-    "subtitle": "Five controls in World Settings.",
+    "subtitle": "Six controls in World Settings.",
     "note": ["World Settings for local worlds", "config.lua for dedicated servers"],
     "rows": [
-        {"icon": "dice", "name": "Boss chance at the first raid", "value": "5%", "at": 5, "low": 0, "high": 100, "ends": ("0%", "100%")},
-        {"icon": "trend", "name": "Chance gained per raid", "value": "5%", "at": 5, "low": 0, "high": 25, "ends": ("Off", "25%")},
+        {"icon": "dice", "name": "Boss chance at the first raid", "value": "0%", "at": 0, "low": 0, "high": 100, "ends": ("0%", "100%")},
+        {"icon": "trend", "name": "Chance gained per raid", "value": "7%", "at": 7, "low": 0, "high": 25, "ends": ("Off", "25%")},
         {"icon": "crown", "name": "Highest boss level", "value": "100", "at": 100, "low": 20, "high": 100, "ends": ("20", "100")},
         {"icon": "trophy", "name": "Only bosses you have beaten", "value": "On", "switch": True, "ends": ("Off", "On")},
         {"icon": "megaphone", "name": "Boss raid message", "value": "On", "switch": True, "ends": ("Off", "On")},
+        {"icon": "coin", "name": "Boss raid cancel price", "value": "300%", "at": 300, "low": 100, "high": 1000, "ends": ("100%", "1000%")},
     ],
-    "example": {"icon": "chart", "name": "How the chance grows", "bars": [5, 10, 15, 20, 25, 30], "then": 5,
-                "lines": ["+5% at every raid", "a boss: back to 5%"]},
 }
 
 # Drawn in a 30 x 30 box as an outline in the mod's accent colour; {c} is that colour, for the few filled dots.
@@ -50,6 +49,7 @@ ICONS = {
     "range": '<circle cx="15" cy="15" r="3.5"/><circle cx="15" cy="15" r="11" stroke-dasharray="4.2 3.5"/>',
     "radius": '<circle cx="15" cy="15" r="11.5"/><circle cx="15" cy="15" r="5.5" stroke-dasharray="3 2.8"/><circle cx="15" cy="15" r="1.4" fill="{c}"/>',
     "chest": '<path d="M4 14 V10 a4 4 0 0 1 4 -4 H22 a4 4 0 0 1 4 4 V14"/><rect x="4" y="14" width="22" height="11" rx="2"/><line x1="15" y1="12" x2="15" y2="18"/>',
+    "coin": '<circle cx="15" cy="15" r="11"/><circle cx="15" cy="15" r="7" stroke-dasharray="2.6 2.4"/><line x1="15" y1="11" x2="15" y2="19"/>',
     "grid": '<rect x="4" y="4" width="22" height="22" rx="3"/><line x1="11.3" y1="4" x2="11.3" y2="26"/><line x1="18.7" y1="4" x2="18.7" y2="26"/><line x1="4" y1="11.3" x2="26" y2="11.3"/><line x1="4" y1="18.7" x2="26" y2="18.7"/>',
     "torch": '<path d="M15 2.5 C18.5 6.5 20 8.5 20 11.5 a5 5 0 0 1 -10 0 C10 8.5 12 7 15 2.5 Z"/><line x1="9.5" y1="18" x2="20.5" y2="18"/><path d="M11.5 18 L13.5 28 H16.5 L18.5 18"/>',
     "star": '<polygon points="15,3.5 17.9,11.5 26.4,11.8 19.8,17.1 22.1,25.2 15,20.5 7.9,25.2 10.2,17.1 3.6,11.8 12.1,11.5"/>',
