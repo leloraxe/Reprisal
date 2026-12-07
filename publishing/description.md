@@ -1,4 +1,4 @@
-![Reprisal - Boss Raids: the crown, the name and "Your base was raided a hundred times. This time, the boss comes too."](https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/reprisal-banner.png)
+![Reprisal - Boss Raids: the crown, the name and the promise beside Bjorn & Bastigor leading wave 4/4 of a raid](https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/reprisal-banner.png)
 
 Your base has been raided a hundred times by the same men. Now, one day, their boss comes too. Reprisal lets a raid on your base bring a tower boss with its own clan's men, or an alpha in a raid of Pals, at a level that matches your base, and puts the loot straight into your inventory when it falls.
 
