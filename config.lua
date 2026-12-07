@@ -73,8 +73,8 @@ return {
   fallbackMaxLevel = 65,
 
   -- A MINIMUM LEVEL PER BOSS (hard gate, PK: "thats their minimum appearence, if the level reach 59, too bad, no Bjorn & Bastigor").
-  -- A boss comes only when the boss level, AFTER the clamp above, is at or above its minimum; otherwise the raid stays normal and
-  -- the clan's chance does not move. The numbers are the tower levels READ in the 1.0.5 game (BP_PalBossBattleManager, BossInfoMap,
+  -- A boss comes only when the boss level, AFTER the clamp above, is at or above its minimum; otherwise the raid stays normal (it
+  -- still raises the clan's chance, like every raid). The numbers are the tower levels READ in the 1.0.5 game (BP_PalBossBattleManager, BossInfoMap,
   -- normal difficulty; proof .local/core-20261128/results/tower-data-1.0.5/). A boss with no line here has no minimum.
   minBossLevel = {
     GYM_ElecPanda         = 20,   -- Zoe (her tower is 10; minLevel and the lowest loot bracket are 20, so 20 changes nothing)
@@ -140,7 +140,7 @@ return {
   -- On a hit one eligible alpha is drawn at random and placed in member 1 of wave 4 of the raid, or of its last wave when the
   -- group has fewer than 4 ("3 to 4 waves, not 5": a 5-wave group still sends its wave 5); the goons of that wave are raised as
   -- for a tower boss and the Pals of the raid stay their own. The alpha drops what it drops on the map (through the game), and
-  -- Reprisal adds the ALPHA table of loot.lua, smaller than a tower boss's. An alpha raid is a SURPRISE (PK, 2026-12-05): it is never
+  -- Reprisal gives a second copy of that drop (read from the game's DT_PalDropItem), not the tower boss loot. An alpha raid is a SURPRISE (PK, 2026-12-05): it is never
   -- announced, whatever announce says.
   -- bossChoice only concerns human raids. true (default): on. false: a raid of Pals is only counted, as before.
   alphas = true,
@@ -166,7 +166,7 @@ return {
   lootTo = "clan in base",
 
   -- THE ANNOUNCEMENT of a TOWER boss raid (an alpha raid never has one) (PK: the raid should be named "Boss Raid" / "Tower Boss Raid"). The game draws its own raid banner on each
-  -- player's game, which a server-only mod cannot change. What it can do is send one system message to the players when the boss
+  -- player's game; the mod writes no text into it (a random-mode raid may take its new clan's title, see bossChoice). What it can do is send one system message to the players when the boss
   -- wave starts: "Tower Boss Raid: <boss name> leads the <faction> raid", through the game's own UPalUtility.SendSystemAnnounce
   -- (a Blueprint-callable function with a text argument; by its name and a third-party mod's description it shows to every connected
   -- player, not only to the raided clan). The call

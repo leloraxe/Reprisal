@@ -1,32 +1,37 @@
 # Reprisal - Tower Boss Raid
 
-**In development, not released yet.** A Palworld mod (UE4SS Lua, game 1.0.5) that runs where the world is hosted: a
-dedicated server, or the game of the player who hosts the world. It needs no PalSchema and writes no data table.
+**In development, not released yet.** A Palworld mod (UE4SS Lua) that runs where the world is hosted: a dedicated
+server, or the game of the player who hosts the world. Players who join need nothing. It needs no PalSchema and writes
+no data table. Tested with Palworld 1.0.5 and the Palworld UE4SS build 2281fa31.
 
 Raids on your bases can now bring a boss:
 
 - **Human raids bring a tower boss**: Zoe, Lily, Axel, Marcus, Victor, Saya or Bjorn, with their own clan's men.
-- **Raids of Pals bring an alpha**, one of the alphas found on the map. It drops what it drops on the map (Ancient
-  Civilization Parts and a Precious item), and Reprisal gives the same drop again.
-- **The boss is scaled to you.** Its level follows the players in the base, their strongest Pals and the base level,
-  kept between `minLevel` and `maxLevel` (100 by default, above the game's own cap of 80), and its wave is raised to match.
-  It never drops during a raid, even when you go out to meet the raiders.
+- **Raids of Pals bring an alpha** found on the map in your base's region (any region with `bossChoice = "random"`; the
+  sea alphas are left out, `alphaExclude`). It drops what it drops on the map (Ancient Civilization Parts and a Precious
+  item), and Reprisal gives the same drop again.
+- **The boss is scaled to you.** Its level follows the players in the base, the strongest third of their Pals and the
+  base level, kept between `minLevel` (20) and `maxLevel` (100 by default, above the game's own cap of 80). The other
+  raiders of its wave are raised to 15 levels below it (`goonLevelOffset`), never lowered. The level never drops during a
+  raid, even when you go out to meet the raiders.
 - **Only bosses your guild has beaten.** A tower boss comes only if an online guild member has beaten its tower; an
   alpha only if one has defeated it on the map, and only once your boss level reaches its map level.
 - **Loot straight into your inventory** when the boss dies, for your guild's members in the base or near the boss: gold,
-  Dog Coins, Training Manuals, spheres, Pal Souls, and a chance at work books, a Lotus, a Training Crystal and skill cards.
-  An alpha gives a second copy of its own map drop instead.
+  Dog Coins, Training Manuals, spheres and Pal Souls, with a chance at work books, a Lotus and a rare Rankup item;
+  skill cards from boss level 40, and a Training Crystal that becomes certain from level 70. An alpha gives a second copy
+  of its own map drop instead.
 
 ## How a boss comes
 
+- A raid needs a player in the base: the game sends none to an empty base.
 - Every raid on a guild's bases raises that guild's boss chance by 7% (`chanceStep`). The first raid after a boss is at
   0% (`chanceStart`). The chance is kept across restarts.
 - **Regional** by default (`bossChoice = "faction"`): the game picks the raiders from your base's region, and they bring
   that region's boss. **Random** (`bossChoice = "random"`): any boss your guild has beaten can come, anywhere, and the
-  whole raid becomes that boss's clan, the raid's title on your screen included (when both raids have the same number of
-  waves).
-- A tower boss comes in the last wave of the raid. An alpha comes in wave 3 or 4, never 5. The waves are always the game's
-  own: Reprisal never adds or cuts one.
+  whole raid becomes that boss's clan. The mod also tries to switch the raid's title (only when the boss is drawn at the
+  first wave and both raids have the same number of waves); that switch is not yet confirmed in game.
+- A tower boss comes in the last wave of the raid. An alpha comes in wave 4, or in the last wave of a shorter raid; a
+  5-wave raid still sends its wave 5 after it. The waves are always the game's own: Reprisal never adds or cuts one.
 - Tower bosses announce themselves with a system message (`announce`). Alphas come as a surprise.
 
 ## Also in the mod
@@ -35,30 +40,50 @@ Raids on your bases can now bring a boss:
   the game as it ships, they ignore your shots until they reach their spot. A raider that fought back marches on to your
   base again once no player has been within 80 m of it for 10 seconds.
 - Dead raiders' bodies disappear a few seconds after death (`bodySeconds`, 5 by default; 0 keeps them). Loot bags stay.
-- The negotiator's price to call off a boss raid is raised (`bossCancelPercent`, 300% by default, up to 1000%). The game sends him before his raid, so the boss roll of that raid is made when he stands: a hit raises his price, and the raid then uses that roll. Still being tested.
-- A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old `"pals off"` is read as `"on"`. Still being tested.
+- The negotiator's price to call off a boss raid is raised (`bossCancelPercent`, 300% by default, up to 1000%). The game
+  sends him before his raid, so the boss roll of that raid is made when he stands: a hit raises his price, and the raid
+  then uses that roll. A raised price does not promise a boss: the raid must still have an eligible one. Still being
+  tested.
+- A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old
+  `"pals off"` is read as `"on"`. Still being tested.
 - In a world a player hosts, six values can be set per world in the game's World Settings screen, as rows named
-  "Reprisal: ..." under "Enable Raid Events". A dedicated server reads `config.lua`.
+  "Reprisal: ..." under "Enable Raid Events". A dedicated server reads `config.lua` (or its own section of
+  `world-settings.ini`, if one was copied there).
 
 ## Install
 
-Copy this folder to `Mods/Reprisal/` of the dedicated server, or of the game of the player who hosts the world (keep
-`enabled.txt`), and restart. Settings are in `config.lua`; the log is `reprisal.log` in the mod folder. Keep
-`world-settings.ini` and `reprisal-state.txt` when updating.
+1. Save and close the game or server, and back up your world.
+2. Install a compatible Palworld UE4SS loader once, on the dedicated server or in the host's game. A Linux dedicated
+   server runs the Windows server under Wine or Proton for UE4SS.
+3. Copy the `Reprisal` folder into the loader's `Mods` folder, as `Mods/Reprisal/` (for a manual install,
+   `Pal/Binaries/Win64/ue4ss/Mods/Reprisal`; use your existing loader's location, never a second loader). The mod needs
+   `enabled.txt`, `config.lua`, `loot.lua`, `alphas.lua`, `Scripts/` and `src/`; `assets/reprisal-mark.png` is the
+   optional mark before the World Settings rows.
+4. Restart. Settings are in `config.lua`; the log is `reprisal.log` in the mod folder.
+
+When updating, keep `world-settings.ini` and `reprisal-state.txt` (the guilds' boss chances), and copy your own edits
+into the new `config.lua`.
+
+## Known limits
+
+- Saya, Marcus and Axel have been seen as raiders; Zoe, Lily, Victor and Bjorn not yet. Bjorn's tower key is read from the game's text but has never been seen in a
+  player's progress; if it is wrong, Bjorn never comes.
+- The boss announcement is a system message; who sees it (everyone or the guild) is not confirmed yet.
 
 ## Feedback
 
-Comments, stories of your raids and bug reports are very welcome: open an issue at
-https://github.com/leloraxe/Reprisal/issues. Please include your `reprisal.log` when something goes wrong, so it can be
-looked into and patched.
+Comments, stories of your raids and bug reports are very welcome: leave a comment or a bug report on the mod's Nexus
+Mods or CurseForge page, or open an issue at https://github.com/leloraxe/Reprisal/issues. Please include your
+`reprisal.log` when something goes wrong, so it can be looked into and patched.
 
 ## For developers
 
-- Tests: `tests/run.sh` (runs under `lua5.4` and `lua`), and `python3 -I tests/mutations.py` (deliberate breaks, each
-  must be caught by its named test).
+- Tests: `tests/run.sh` (runs every `tests/test_*.lua` under `lua5.4` and `lua`), and `python3 -I tests/mutations.py
+  <work folder>` (deliberate breaks, each must be caught by its named test).
 - Developer file interface: off unless `dev = true` in `config.lua`. Then `Scripts/cmd.txt` takes one line
   `<id> <verb> [base]` and `Scripts/reply.txt` answers `<id> OK|ERR <text>`. Verbs: `status`, `bases`, `roster <base>`,
   `level <base>`, `beaten <base>`, `raid <base> [clan]`, `announce <text>`. With a clan (`Ninja`, `Police`...), the next raid
   at that base becomes that clan's raid with its tower boss, whatever the game drew (no roll, no gate).
 
-Made by leloraxe, with Codex and Claude. See `LICENSE.txt`.
+Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published
+modifications and reuse require permission. See `LICENSE.txt`.
