@@ -431,7 +431,7 @@ T.test("R1 the name: no file but the history notes of STATUS.txt says the old na
       if line:lower():find(old:lower(), 1, true) then T.truthy(line:find("HISTORY", 1, true) or line:find("old name", 1, true) or line:find("working name", 1, true), "STATUS.txt line: " .. line:sub(1, 80)) end
     end
   end
-  T.contains(read("README.md"):match("^[^\n]*"), "Reprisal - Tower Boss Raid")
+  T.contains(read("README.md"):match("^[^\n]*"), "Reprisal - Boss Raids")
   local m = code["Scripts/main.lua"]
   T.contains(m, 'local logPath = root .. "reprisal.log"')
   T.contains(m, '"[Reprisal] "')

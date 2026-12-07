@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<title>Reprisal - Tower Boss Raid</title>
+<title>Reprisal - Boss Raids</title>
 <desc>The mod's logo, PK's choice of 2026-12-03 ("Actually i think i prefer the crown", after a first pick of the crowned gem): the boss's crown, on the slate ground the other mods' logos share. The same drawing without the ground is assets/showcase/board-emblem.svg; its small form is assets/reprisal-mark.svg.</desc>
 <defs><radialGradient id="slate" cx="42%" cy="30%" r="85%"><stop offset="0" stop-color="#49627c"/><stop offset="0.52" stop-color="#293e54"/><stop offset="1" stop-color="#0c1c2b"/></radialGradient></defs><rect width="512" height="512" fill="url(#slate)"/>
 <path d="M96 408 V158 L176 252 L256 112 L336 252 L416 158 V408 Z" fill="#0c1c2b" fill-opacity="0.45"/>

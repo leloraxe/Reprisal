@@ -1,4 +1,4 @@
-# Reprisal - Tower Boss Raid
+# Reprisal - Boss Raids
 
 **In development, not released yet.** A Palworld mod (UE4SS Lua) that runs where the world is hosted: a dedicated
 server, or the game of the player who hosts the world. Players who join need nothing. It needs no PalSchema and writes
