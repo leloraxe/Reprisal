@@ -1,8 +1,8 @@
-![Reprisal - Tower Boss Raid: the crown, the name and "Your base was raided a hundred times. This time, the boss comes too."](https://raw.githubusercontent.com/leloraxe/Reprisal/COMMIT/assets/showcase/reprisal-banner.png)
+![Reprisal - Tower Boss Raid: the crown, the name and "Your base was raided a hundred times. This time, the boss comes too."](https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/reprisal-banner.png)
 
 Your base has been raided a hundred times by the same men. Now, one day, their boss comes too. Reprisal lets a raid on your base bring a tower boss with its own clan's men, or an alpha in a raid of Pals, at a level that matches your base, and puts the loot straight into your inventory when it falls.
 
-![Bjorn & Bastigor, Jarl of Feybreak, lead the fourth and last wave of a Viking raid on a Sakurajima base: the game's own boss bar and WAVE 4/4.](https://raw.githubusercontent.com/leloraxe/Reprisal/COMMIT/assets/showcase/raid-bjorn-arrives.webp)
+![Bjorn & Bastigor, Jarl of Feybreak, lead the fourth and last wave of a Viking raid on a Sakurajima base: the game's own boss bar and WAVE 4/4.](https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/raid-bjorn-arrives.webp)
 
 **Tower bosses come with their clan.** Zoe, Lily, Axel, Marcus, Victor, Saya and Bjorn can each lead a raid of their own faction, in the raid's last wave, with the game's own boss bar and a "Tower Boss Raid" message. A boss comes only if an online member of your guild has beaten its tower, so a late boss never spoils a player who has not met it yet. By default the raiders of your base's region bring that region's boss; switch on Random and any boss your guild has beaten can come, anywhere, with the whole raid turned to its clan.
 
@@ -10,7 +10,7 @@ Your base has been raided a hundred times by the same men. Now, one day, their b
 
 **The boss is scaled to you.** Its level follows the players in the base, the strongest third of their Pals and the base level, from 20 up to 100 by default, above the game's own cap of 80. The men of its wave are raised to 15 levels below it. The level never drops during a raid, even when you go out to meet the raiders.
 
-![The fight against Bjorn's wave at the base, the Pals and a Gatling gun against the Vikings.](https://raw.githubusercontent.com/leloraxe/Reprisal/COMMIT/assets/showcase/raid-bjorn-fight.webp)
+![The fight against Bjorn's wave at the base, the Pals and a Gatling gun against the Vikings.](https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/raid-bjorn-fight.webp)
 
 **A boss is rare at first, then it comes.** Every raid on your guild's bases raises the boss chance by 7%, and a boss brings it back to 0%. The chance is kept across restarts.
 
@@ -21,7 +21,7 @@ Your base has been raided a hundred times by the same men. Now, one day, their b
 - Dead raiders' bodies fade after a few seconds; loot bags stay.
 - The negotiator asks three times as much to call off a boss raid.
 
-![The seven World Settings rows with their defaults: boss chance at the first raid 0%, chance gained per raid 7%, highest boss level 100, only bosses you have beaten On, boss raid message On, boss raid cancel price 300%, random boss Off.](https://raw.githubusercontent.com/leloraxe/Reprisal/COMMIT/assets/showcase/reprisal-settings.png)
+![The seven World Settings rows with their defaults: boss chance at the first raid 0%, chance gained per raid 7%, highest boss level 100, only bosses you have beaten On, boss raid message On, boss raid cancel price 300%, random boss Off.](https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/reprisal-settings.png)
 
 In a world a player hosts, seven rows named "Reprisal: ..." sit under "Enable Raid Events" in the game's World Settings: the boss chance at the first raid, the chance gained per raid, the highest boss level, only bosses already beaten, the boss raid message, the negotiator's price and Random boss. A dedicated server reads `config.lua`.
 
