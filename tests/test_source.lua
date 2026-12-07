@@ -385,7 +385,7 @@ end)
 
 T.test("R5 the early hook reads InvaderType and the key in its frame, queues the rest, and the fallback stays", function()
   local h = code["src/hooks.lua"]
-  local init = block(h, "local function onInit(args)", "local function onWave(args)")
+  local init = block(h, "local function onInit(args)", "local function classify(inc)")
   T.contains(init, 'G.readNum(inc, "InvaderType") ~= 1')
   T.contains(init, "G.incidentKey(inc)")
   T.contains(init, "B.prepareRaid(key, rec, ids)")
@@ -397,7 +397,10 @@ T.test("R5 the early hook reads InvaderType and the key in its frame, queues the
   T.contains(wave, "local ids = { bossId }")
   T.contains(wave, "B.prepareRaid(key, rec, ids)")
   T.contains(wave, "B.decide(rec, bossId)")
-  T.falsy(wave:find("G%.bases") or wave:find("computeLevel") or wave:find("evaluateGate"), "the wave frame works nothing out that needs the game")
+  local frame = block(h, "local function classify(inc)", "local function onDead(args)")   -- the classification and the wave itself
+  T.falsy(frame:find("G%.bases") or frame:find("computeLevel") or frame:find("evaluateGate"), "the wave frame works nothing out that needs the game")
+  T.contains(wave, "local c = classify(inc)")
+  T.falsy(wave:find("G%.readNum") or wave:find("G%.readStr"), "onWave itself reads nothing: classify holds the in-frame reads")
 end)
 
 T.test("R1 the name: no file but the history notes of STATUS.txt says the old name, and the new one is where it belongs", function()

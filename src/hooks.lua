@@ -169,23 +169,17 @@ return function(X)
     B.count(rec, why)
   end
 
-  -- Wave start of a raid: the Blueprint function runs after the member count is read and before the first
-  -- member is spawned, once per wave, for a raid and for a negotiator visit.
-  -- A raid is found by its key (address + the incident's own object name). Two signs say a fire is not what it
-  -- seems: SpawnedCount above 0 (members already spawn: a second fire inside one wave, never counted) and an empty
-  -- IndividualHandleList (the first wave of a raid: the real log shows 0 there and a positive number at every
-  -- later wave, so a record found under this key is an older raid and is dropped).
-  -- Here the faction is known, so the raid's eligibility and its chance roll are decided from the plain values prepared outside
-  -- the frame (B.decide reads no game object). Nothing is worked out here that needs the game: what is missing at the raid's
-  -- last wave means no boss.
-  local function onWave(args)
-    local inc = contextObject(args)
-    if not inc or not G.isInvaderIncident(inc) then return end
+  -- What kind of fire this is, from the incident itself, in the frame's own reads (no new read): returns nil when the fire is not a wave
+  -- start of a raid this mod handles (a negotiator visit, a second fire inside one wave, no address, an unknown or non-human group, no
+  -- boss switched on for it; each logs its own line once and counts the raid where it should), else its plain values: key, row (the
+  -- game's own row, even when the title is ours), ours (the row is our title row), group, faction (nil for a raid of Pals), alphaRaid,
+  -- random (any switched-on boss may come: the roll chooses) and bossId (the faction's boss, nil in random mode and for an alpha).
+  local function classify(inc)
     if G.readNum(inc, "InvaderType") ~= 1 then
       X.stats.visits = X.stats.visits + 1
       local vkey = G.incidentKey(inc)
       if vkey then X.negotiator.visitorSeen(vkey, "wave") end
-      return
+      return nil
     end
     local key = G.incidentKey(inc)
     if not key then once("noaddr", "wave ignored: the raid has no address to be tracked by"); return end
@@ -195,7 +189,7 @@ return function(X)
     elseif spawned ~= 0 then
       X.stats.dupFires = X.stats.dupFires + 1
       once("spawned-" .. key, "wave fire ignored: SpawnedCount is " .. X.text.fmt(spawned) .. ", members are already spawning (not a wave start)")
-      return
+      return nil
     end
     local row = G.readStr(inc, "ChosenInvaderDataRowName")
     local prior = tracker:get(key)
@@ -216,7 +210,7 @@ return function(X)
       else
         once("notnpc-" .. key, "raid ignored: " .. group .. " is not a human faction group")
         countPlain(key, "a raid of Pals")
-        return
+        return nil
       end
     end
     -- bossChoice "faction": the raid's own faction decides the boss. "random": every human-faction raid may take any switched-on
@@ -229,13 +223,32 @@ return function(X)
       if #B.bossIds() == 0 then
         once("noboss-" .. key, "raid ignored: no boss is switched on" .. (X.prep.bossesChecked and "" or " (boss ids not checked yet)"))
         countPlain(key, "no boss is switched on")
-        return
+        return nil
       end
     elseif not bossId then
       once("noboss-" .. key, "raid ignored: no boss for faction " .. faction .. (X.prep.bossesChecked and "" or " (boss ids not checked yet)"))
       countPlain(key, "no boss for its faction")
-      return
+      return nil
     end
+    return { key = key, row = row, ours = ours, group = group, faction = faction, alphaRaid = alphaRaid, random = random, bossId = bossId }
+  end
+
+  -- Wave start of a raid: the Blueprint function runs after the member count is read and before the first
+  -- member is spawned, once per wave, for a raid and for a negotiator visit.
+  -- A raid is found by its key (address + the incident's own object name). Two signs say a fire is not what it
+  -- seems: SpawnedCount above 0 (members already spawn: a second fire inside one wave, never counted) and an empty
+  -- IndividualHandleList (the first wave of a raid: the real log shows 0 there and a positive number at every
+  -- later wave, so a record found under this key is an older raid and is dropped).
+  -- Here the faction is known, so the raid's eligibility and its chance roll are decided from the plain values prepared outside
+  -- the frame (B.decide reads no game object). Nothing is worked out here that needs the game: what is missing at the raid's
+  -- last wave means no boss.
+  local function onWave(args)
+    local inc = contextObject(args)
+    if not inc or not G.isInvaderIncident(inc) then return end
+    local c = classify(inc)
+    if not c then return end
+    local key, row, ours, group, faction = c.key, c.row, c.ours, c.group, c.faction
+    local alphaRaid, random, bossId = c.alphaRaid, c.random, c.bossId
     local total = X.prep.waves and X.prep.waves[group] or nil
     if not total then once("nototal-" .. group, "waves of " .. group .. " unknown (raid table not read): no boss for it") end
     local handles = G.handleCount(inc)
