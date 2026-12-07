@@ -623,8 +623,8 @@ def run_suite(mod, tmp, only=None):
     if only:
         env['REPRISAL_ONLY'] = only   # only the tests whose name holds this text: the guard the break is meant to trip
     out, passed = '', True
-    for suite in ('test_rules.lua', 'test_flow.lua', 'test_fight.lua', 'test_source.lua'):
-        r = subprocess.run(['nice', '-n', '19', 'lua5.4', str(HERE / suite)], env=env, capture_output=True, text=True, timeout=1500)
+    for suite in sorted(HERE.glob('test_*.lua')):   # every suite: test_rules, test_flow_*, test_fight, test_source
+        r = subprocess.run(['nice', '-n', '19', 'lua5.4', str(suite)], env=env, capture_output=True, text=True, timeout=1500)
         out += r.stdout + r.stderr
         passed = passed and r.returncode == 0
     return passed, out

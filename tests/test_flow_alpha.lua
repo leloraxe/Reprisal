@@ -1,0 +1,520 @@
+-- test_flow_alpha: alpha bosses of a raid of Pals.
+-- Needs REPRISAL_MOD and REPRISAL_TEST_TMP. Run under lua5.4 and lua. The shared setup is in flow_lib.lua.
+local here = debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)/[^/]*$") or "."
+package.path = here .. "/?.lua;" .. package.path
+local T = require("lib")
+local M = require("mock")
+local mod = assert(os.getenv("REPRISAL_MOD"), "REPRISAL_MOD not set")
+local F = require("flow_lib")
+local rowOf, world, ALL7, NOGATE, NINJA, bossWrites = F.rowOf, F.world, F.ALL7, F.NOGATE, F.NINJA, F.bossWrites
+local announced, ITEMS, chanceLines, isBoss, RANDOM, ALPHA_IDS = F.announced, F.ITEMS, F.chanceLines, F.isBoss, F.RANDOM, F.ALPHA_IDS
+local ALL_BEATEN, G1, G2, G3, G4, G5 = F.ALL_BEATEN, F.G1, F.G2, F.G3, F.G4, F.G5
+local aworld, aboot, waveTotal, palRaid, TWO = F.aworld, F.aboot, F.waveTotal, F.palRaid, F.TWO
+
+-- regional alphas (PK, 2026-12-05: "of course" to "only alphas of the base's region come" by default; random = any region)
+local REGION_LUA = [[return {
+  { id = "BOSS_AlphaOne",   name = "Alpha One",   level = 30, spawner = "sp_one",   region = "Basic" },
+  { id = "BOSS_AlphaTwo",   name = "Alpha Two",   level = 40, spawner = "sp_shared", region = "Snow" },
+  { id = "BOSS_AlphaThree", name = "Alpha Three", level = 45, spawner = "sp_three" },
+}]]
+
+T.test("AB regional: in faction mode a raid of Pals brings only an alpha of its own region; random mode, any; no region, random only", function()
+  local all = { sp_one = true, sp_shared = true, sp_three = true }
+  local function run(extra)
+    local w = aworld({ { alphas = all } })
+    local h = aboot(w, extra, { alphasLua = REGION_LUA })
+    local inc = w.newIncident({ row = rowOf(w, G3), members = M.crowd(5) })
+    for _ = 1, 3 do M.refill(inc, M.crowd(5)); h.wave(inc) end
+    return h, inc
+  end
+  local h1, inc1 = run("cfg.chanceStart = 1.0")
+  T.eq(h1.members(inc1)[1], "BOSS_AlphaOne/52/no", "faction mode: only the Basic alpha")
+  T.contains(h1.logText(), "1 of 3 alpha(s) qualify at boss level 52 in region Basic")
+  local w2 = aworld({ { alphas = { sp_shared = true, sp_three = true } } })
+  local h2 = aboot(w2, "cfg.chanceStart = 1.0", { alphasLua = REGION_LUA })
+  local inc2 = w2.newIncident({ row = rowOf(w2, G3), members = M.crowd(5) })
+  for _ = 1, 3 do M.refill(inc2, M.crowd(5)); h2.wave(inc2) end
+  T.falsy(h2.members(inc2)[1]:find("^BOSS_"), "the clan beat only alphas of other regions: no alpha, a normal raid")
+  T.contains(h2.logText(), "no alpha qualifies (boss level 52: 0 above it, 1 spawner(s) not beaten, 0 gate unreadable, 2 of another region than Basic)")
+  local h3, inc3 = run("cfg.chanceStart = 1.0\ncfg.bossChoice = 'random'")
+  T.contains(h3.logText(), "3 of 3 alpha(s) qualify at boss level 52")
+  T.notContains(h3.logText(), "in region")
+  T.truthy(h3.members(inc3)[1]:find("^BOSS_Alpha"), "random mode: one of the three, the regionless one included")
+end)
+
+T.test("AB start-up: the alphas are checked against the monster table, the excluded ones counted, the config line says it", function()
+  local real = dofile(mod .. "/alphas.lua")
+  local ids = {}
+  for _, a in ipairs(real) do if a.id ~= "BOSS_Suzaku" and a.id ~= "BOSS_Ronin" then ids[#ids + 1] = a.id end end
+  local w = aworld(nil, { alphaIds = ids })
+  local h = M.boot({ world = w })   -- the shipped alphas.lua and config
+  T.contains(h.logText(), "2 alpha(s) dropped: not a row of the monster character table (BOSS_Suzaku, BOSS_Ronin)")
+  T.contains(h.logText(), "alphas kept: 85 of 91 (4 excluded by config.alphaExclude, 2 dropped for a reason above)")
+  T.contains(h.logText(), " alphas=true alphaExclude=BOSS_IceNarwhal,BOSS_IceNarwhal_Fire,BOSS_PoseidonOrca,BOSS_Umihebi dev=")
+  T.contains(h.logText(), "alpha drop read: 84 of 84 alpha(s) have a drop row (168 line(s), 89 rows listed): the bonus is a second copy of the alpha's own map drop")
+  T.contains(h.logText(), "start-up finished: hooks registered, tables checked")
+  local retries = 0
+  for _, t in ipairs(M.once) do if t.ms == 5000 then retries = retries + 1 end end
+  T.eq(retries, 0, "everything was ready at the first tick: no retry chain is queued")
+  T.notContains(h.logText(), "loaded WITH ERRORS")
+end)
+
+T.test("AB start-up: no alpha in the monster table, or alphas = false, or no alphas.lua: a raid of Pals is only counted, as before", function()
+  -- no alpha row in the game's table
+  local w = aworld(nil, { alphaIds = {} })
+  local h = aboot(w, "")
+  T.contains(h.logText(), "alphas kept: 0 of 6 (1 excluded by config.alphaExclude, 5 dropped for a reason above): a raid of Pals is only counted")
+  local inc = palRaid(h, w, G3)
+  T.eq(#M.writes, 0)
+  T.contains(h.logText(), "raid ignored: " .. G3 .. " is not a human faction group")
+  T.contains(h.logText(), "raid counted (a raid of Pals)")
+  -- switched off
+  local w2 = aworld()
+  local h2 = aboot(w2, "cfg.alphas = false")
+  T.contains(h2.logText(), "alphas: switched off (config.alphas is false), a raid of Pals is only counted")
+  T.contains(h2.logText(), " alphas=false alphaExclude=")
+  palRaid(h2, w2, G3)
+  T.eq(#M.writes, 0)
+  T.eq(#h2.linesWith("alpha chosen"), 0)
+  T.eq(#h2.linesWith("alpha gate"), 0, "no alpha gate is read")
+  T.contains(h2.logText(), "raid ignored: " .. G3 .. " is not a human faction group")
+  T.contains(h2.logText(), "raid counted (a raid of Pals)")
+  -- alphas.lua that does not load
+  local w3 = aworld()
+  local h3 = aboot(w3, "", { alphasLua = "this is not lua" })
+  T.contains(h3.logText(), "alphas.lua could not be loaded")
+  T.contains(h3.logText(), "loaded WITH ERRORS: alphas.lua could not be loaded (a raid of Pals is only counted)")
+  T.contains(h3.logText(), "alphas: alphas.lua is not loaded, a raid of Pals is only counted")
+  palRaid(h3, w3, G3)
+  T.eq(#M.writes, 0)
+end)
+
+T.test("AB config: a bad alphas or alphaExclude is said at start-up and the default is used", function()
+  local w = aworld()
+  local h = aboot(w, "cfg.alphas = 'yes'\ncfg.alphaExclude = 'x'")
+  T.contains(h.logText(), "config alphas must be true or false, using true")
+  T.contains(h.logText(), "config alphaExclude must be a list of boss ids, using the default list")
+  T.contains(h.logText(), " alphas=true alphaExclude=BOSS_IceNarwhal,")
+  local w2 = aworld()
+  local h2 = aboot(w2, "cfg.alphaExclude = {}")
+  T.contains(h2.logText(), "alphaExclude=none")
+  T.contains(h2.logText(), "alphas kept: 6 of 6 (0 excluded")
+end)
+
+T.test("AB placement: the alpha takes member 1 of wave 3 of 3, wave 4 of 4, wave 4 of 5 (wave 5 still comes), wave 2 of 2, wave 1 of 1; the goons of that wave are raised", function()
+  local cases = { { G1, 1 }, { G2, 2 }, { G3, 3 }, { G4, 4 }, { G5, 4 } }
+  for _, c in ipairs(cases) do
+    local group, at = c[1], c[2]
+    local w = aworld()
+    local h = aboot(w, "")
+    M.script({ 0.34 })   -- one draw: the pick among One, Two, Four, Five (the chance is 1: no roll draw)
+    local inc, seen = palRaid(h, w, group)
+    local total = waveTotal(group)
+    for i = 1, total do
+      if i == at then
+        T.eq(seen[i][1], TWO, group .. " wave " .. i .. ": the alpha at the boss level")
+        for s = 2, #seen[i] do T.eq(seen[i][s], "LizardMan/37/no", group .. " goon " .. s .. " raised to boss - 15, still a Lizardman") end
+        T.eq(#seen[i], 4 + i, "the array keeps its length")
+      else
+        for s = 1, #seen[i] do T.eq(seen[i][s], "LizardMan/20/no", group .. " wave " .. i .. " is the game's own") end
+      end
+    end
+    T.eq(h.arrayGrew(inc), 0)
+    T.eq(bossWrites(), 0, "no tower boss in a raid of Pals")
+    T.eq(#h.linesWith("alpha raid: BOSS_AlphaTwo (Alpha Two, map level 52, spawner sp_shared) leads wave " .. at .. " of " .. total), 1)
+    T.contains(h.logText(), string.format("goons: %d of %d raised to 37 (boss level 52 - 15), none lowered", 4 + at - 1, 4 + at - 1))
+    if total == 5 then
+      T.contains(h.logText(), "the group has 5 waves, wave 5 still comes")
+      T.contains(h.logText(), "wave 4/5 of " .. G5 .. " (Pals), ALPHA WAVE (the group has 5)")
+      T.contains(h.logText(), "wave 5/5 of " .. G5 .. " (Pals), LAST WAVE")
+      T.eq(#h.linesWith("boss AFTER write"), 1, "wave 5 writes nothing")
+    else
+      T.notContains(h.logText(), "still comes")
+    end
+    T.eq(#h.linesWith("boss placed"), 1)
+  end
+end)
+
+T.test("AB roll: the chance, the clan's counter and the reset are the tower's: every raid counts once, a placed alpha resets it", function()
+  local w = aworld()
+  -- chance 0 at first, +50% per raid, no gate: a human raid, a Pal raid, a Pal raid
+  local h = aboot(w, "cfg.chanceStart = 0.0\ncfg.chanceStep = 0.5\n" .. NOGATE)
+  M.script({ 0.3, 0.0 })   -- the Pal raid rolls 0.3 (a hit at 50%), then draws the alpha: the first of four
+  local a = announced(h, w, NINJA, M.crowd(5)); h.wave(a)
+  M.refill(a, M.crowd(7)); h.wave(a); M.refill(a, M.crowd(9)); h.wave(a)
+  T.falsy(isBoss(h, a), "a human raid at 0%")
+  T.contains(h.logText(), "boss chance: step 0, 0%: no boss this time, the clan's chance rises to 50% (step 1)")
+  local b = palRaid(h, w, G3)
+  T.eq(h.members(b)[1], "BOSS_AlphaOne/52/no", "the Pal raid rolled at 50%, the human raid's step counted for the same clan")
+  T.contains(h.logText(), "boss chance: step 1, 50%: the roll says boss, it comes at wave 3 | drew 0.300")
+  T.contains(h.logText(), "boss placed: the clan's chance goes back to 0%")
+  local c = palRaid(h, w, G3)
+  T.eq(h.members(c)[1], "LizardMan/20/no", "back at 0%")
+  T.eq(#chanceLines(h), 3, "one roll per raid, three raids")
+  T.contains(chanceLines(h)[3], "step 0, 0%")
+  T.eq(#h.linesWith("raid counted"), 0, "a raid that rolled is not counted twice")
+end)
+
+T.test("AB roll: a missed roll takes no alpha and the pick draw is never made", function()
+  local w = aworld()
+  local h = aboot(w, "cfg.chanceStart = 0.4\ncfg.chanceStep = 0.0\n" .. NOGATE)
+  local rolls = M.script({ 0.9 })
+  local inc, seen = palRaid(h, w, G3)
+  T.eq(rolls.calls, 1, "the roll only")
+  T.eq(#M.writes, 0)
+  T.contains(h.logText(), "no boss this time")
+  T.eq(#h.linesWith("alpha chosen"), 0)
+end)
+
+T.test("AB pick: one of the eligible alphas, by X.rng, uniformly, in the table's order; the higher alpha and the swimmer never", function()
+  local picks = {}
+  for _, draw in ipairs({ 0.0, 0.24, 0.26, 0.5, 0.74, 0.76, 0.999 }) do
+    local w = aworld()
+    local h = aboot(w, "")
+    local rolls = M.script({ draw })
+    local inc, seen = palRaid(h, w, G3)
+    T.eq(rolls.calls, 1, "chance 1 draws nothing; one draw picks the alpha")
+    picks[#picks + 1] = seen[3][1]:match("^([%w_]+)/")
+    T.contains(h.logText(), "raid eligible: 4 of 5 alpha(s) qualify at boss level 52")
+    T.eq(#h.linesWith("alpha chosen"), 1)
+  end
+  T.eq(table.concat(picks, " "), "BOSS_AlphaOne BOSS_AlphaOne BOSS_AlphaTwo BOSS_AlphaFour BOSS_AlphaFour BOSS_AlphaFive BOSS_AlphaFive")
+  -- the line of the choice names it and its place in the raid
+  local w = aworld()
+  local h = aboot(w, "")
+  M.script({ 0.3 })
+  palRaid(h, w, G5)
+  T.contains(h.logText(), "alpha chosen: BOSS_AlphaTwo (Alpha Two, map level 52, spawner sp_shared) among 4, it comes at wave 4")
+  -- a single eligible alpha is no draw at all
+  local w2 = aworld({ { alphas = { sp_four = true } } })
+  local h2 = aboot(w2, "")
+  local rolls = M.script({ 0.99 })
+  local _, seen2 = palRaid(h2, w2, G3)
+  T.eq(seen2[3][1], "BOSS_AlphaFour/52/no")
+  T.eq(rolls.calls, 0)
+end)
+
+T.test("AB eligibility: the gate is the alpha's spawner among the keys set true of an online member; a shared spawner unlocks both, case aside", function()
+  -- a key set true in another case, and a key set false, and a key of another clan's member
+  local w = aworld({ { alphas = { SP_Shared = true, sp_one = false, sp_four = false } }, { guild = 999, alphas = ALL_BEATEN } })
+  local h = aboot(w, "")
+  local inc, seen = palRaid(h, w, G3)
+  T.contains(h.logText(), "raid eligible: 2 of 5 alpha(s) qualify at boss level 52")
+  T.contains(h.logText(), "alpha gate: online clan members=1 of 2 connected, alpha flags read for 1, 1 spawner(s) beaten")
+  local ok = seen[3][1] == TWO or seen[3][1] == "BOSS_AlphaFive/52/no"
+  T.truthy(ok, "Two or Five: one key, both alphas of the spawner: " .. seen[3][1])
+  for _, draw in ipairs({ 0.0, 0.999 }) do
+    local w2 = aworld({ { alphas = { sp_shared = true } } })
+    local h2 = aboot(w2, "")
+    M.script({ draw })
+    local _, s2 = palRaid(h2, w2, G3)
+    T.eq(s2[3][1], draw == 0.0 and "BOSS_AlphaTwo/52/no" or "BOSS_AlphaFive/52/no")
+  end
+  -- a second member of the clan adds his keys
+  local w3 = aworld({ { alphas = { sp_one = true } }, { alphas = { sp_four = true } } })
+  local h3 = aboot(w3, "")
+  M.script({ 0.99 })
+  local _, s3 = palRaid(h3, w3, G3)
+  T.contains(h3.logText(), "raid eligible: 2 of 5 alpha(s) qualify at boss level 52")
+  T.eq(s3[3][1], "BOSS_AlphaFour/52/no", "One and Four")
+end)
+
+T.test("AB eligibility: a level above the boss level is never drawn, a level equal to it is; a level nobody reaches is a counted raid with no roll", function()
+  -- boss level 60 here: Three qualifies, and the draw reaches it
+  local w = M.newWorld({ items = ITEMS, alphaIds = ALPHA_IDS })
+  w.addBase({ level = 0, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = {} })
+  w.addPlayer({ level = 60, pos = { x = 1000.0, y = 1000.0, z = 0.0 }, alphas = ALL_BEATEN })
+  local h = aboot(w, "")
+  M.script({ 0.5 })
+  local _, seen = palRaid(h, w, G3)
+  T.contains(h.logText(), "raid eligible: 5 of 5 alpha(s) qualify at boss level 60")
+  T.eq(seen[3][1], "BOSS_AlphaThree/60/no")
+  -- boss level 20 (the floor): every alpha is above it
+  local w3 = M.newWorld({ items = ITEMS, alphaIds = ALPHA_IDS })
+  w3.addBase({ level = 20, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 10, 10, 10, 10, 10, 10, 10, 10, 10, 10 } })
+  w3.addPlayer({ level = 10, pos = { x = 1000.0, y = 1000.0, z = 0.0 }, alphas = ALL_BEATEN })
+  local h3 = aboot(w3, "")
+  local rolls = M.script({ 0.1 })
+  local _, seen3 = palRaid(h3, w3, G3)
+  T.eq(#M.writes, 0)
+  T.eq(rolls.calls, 0, "no roll, no draw")
+  T.eq(#h3.linesWith("raid not eligible: no alpha qualifies (boss level 20: 5 above it, 0 spawner(s) not beaten, 0 gate unreadable): no roll"), 1, "one line for the whole raid")
+  T.eq(#h3.linesWith("raid counted (not eligible)"), 1, "the raid counts once")
+  T.eq(#chanceLines(h3), 0)
+end)
+
+T.test("AB eligibility: no spawner beaten: the raid is counted, no roll, one compact line", function()
+  local w = aworld({ { alphas = {} } })
+  local h = aboot(w, "cfg.chanceStart = 0.5\ncfg.chanceStep = 0.1")
+  local rolls = M.script({ 0.0 })
+  palRaid(h, w, G3)
+  T.eq(#M.writes, 0)
+  T.eq(rolls.calls, 0)
+  T.eq(#h.linesWith("raid not eligible"), 1)
+  T.contains(h.logText(), "raid not eligible: no alpha qualifies (boss level 52: 1 above it, 4 spawner(s) not beaten, 0 gate unreadable): no roll")
+  T.contains(h.logText(), "raid counted (not eligible): the clan's chance rises from 50% to 60% (step 1)")
+  T.eq(#chanceLines(h), 0)
+  -- the next raid starts from the counted step
+  M.script({ 0.55 })
+  palRaid(h, w, G3)
+  T.contains(h.logText(), "raid counted (not eligible): the clan's chance rises from 60% to 70% (step 2)")
+end)
+
+T.test("AB eligibility: a gate that cannot be read follows gateUnreadable: no boss by default, an alpha with \"boss\"; a key that was read stands", function()
+  local w = aworld({ {} })   -- a member whose NormalBossDefeatFlag cannot be read
+  local h = aboot(w, "")
+  palRaid(h, w, G3)
+  T.eq(#M.writes, 0)
+  T.contains(h.logText(), "raid not eligible: no alpha qualifies (boss level 52: 1 above it, 0 spawner(s) not beaten, 4 gate unreadable): no roll")
+  T.contains(h.logText(), "a step of the read failed")
+  T.eq(#h.linesWith("raid counted (not eligible)"), 1)
+  local w2 = aworld({ {} })
+  local h2 = aboot(w2, "cfg.gateUnreadable = 'boss'")
+  M.script({ 0.99 })
+  local _, seen2 = palRaid(h2, w2, G3)
+  T.eq(seen2[3][1], "BOSS_AlphaFive/52/no")
+  T.contains(h2.logText(), "raid eligible: 4 of 5 alpha(s) qualify at boss level 52, the gate being unreadable and config.gateUnreadable \"boss\"")
+  -- one member has beaten One, the other cannot be read: One qualifies, the rest are unreadable, not a no
+  local w3 = aworld({ { alphas = { sp_one = true } }, {} })
+  local h3 = aboot(w3, "")
+  local _, seen3 = palRaid(h3, w3, G3)
+  T.eq(seen3[3][1], "BOSS_AlphaOne/52/no")
+  T.contains(h3.logText(), "raid eligible: 1 of 5 alpha(s) qualify at boss level 52")
+  -- the clan of the base cannot be read: unreadable too
+  local w4 = aworld({ { alphas = ALL_BEATEN, guild = false } })
+  local h4 = aboot(w4, "")
+  palRaid(h4, w4, G3)
+  T.eq(#M.writes, 0)
+  T.contains(h4.logText(), "4 gate unreadable")
+end)
+
+T.test("AB eligibility: requireBeaten = false reads no alpha flag at all and every alpha that reaches the level can come", function()
+  local w = aworld({ { alphas = {} } })
+  local h = aboot(w, NOGATE)
+  M.watch({ "NormalBossDefeatFlag", "TowerBossDefeatFlag", "GuildBelongTo" })
+  M.script({ 0.0 })
+  local _, seen = palRaid(h, w, G3)
+  local hits = #M.watchHits
+  M.unwatch()
+  T.eq(hits, 0, "no flag and no clan is read")
+  T.eq(seen[3][1], "BOSS_AlphaOne/52/no")
+  T.eq(#h.linesWith("alpha gate"), 0)
+  T.contains(h.logText(), "raid eligible: 4 of 5 alpha(s) qualify at boss level 52")
+end)
+
+T.test("AB eligibility: the excluded swimmers never come, and an own exclude list moves the line", function()
+  -- the swimmer (map level 25) reaches the level and its spawner is beaten: only the exclusion keeps it out
+  local w = aworld()
+  local h = aboot(w, "")
+  T.contains(h.logText(), "alphas kept: 5 of 6 (1 excluded by config.alphaExclude")
+  local ids = {}
+  for _, draw in ipairs({ 0.0, 0.2, 0.4, 0.6, 0.8, 0.99 }) do
+    local wi = aworld()
+    local hi = aboot(wi, "")
+    M.script({ draw })
+    local _, seen = palRaid(hi, wi, G3)
+    T.truthy(seen[3][1]:find("^BOSS_Alpha"), seen[3][1])
+  end
+  -- exclude nothing: Whalaska is in the list, the first by the table's order... (it is the last of six)
+  local w2 = aworld()
+  local h2 = aboot(w2, "cfg.alphaExclude = {}")
+  M.script({ 0.99 })
+  local _, seen2 = palRaid(h2, w2, G3)
+  T.eq(seen2[3][1], "BOSS_IceNarwhal/52/no")
+  T.contains(h2.logText(), "raid eligible: 5 of 6 alpha(s) qualify at boss level 52")
+  -- exclude the others
+  local w3 = aworld()
+  local h3 = aboot(w3, "cfg.alphaExclude = { 'BOSS_AlphaOne', 'boss_alphatwo', 'BOSS_AlphaThree', 'BOSS_AlphaFour', 'BOSS_AlphaFive', 'BOSS_IceNarwhal' }")
+  palRaid(h3, w3, G3)
+  T.eq(#M.writes, 0)
+  T.contains(h3.logText(), "alphas kept: 0 of 6 (6 excluded")
+end)
+
+T.test("AB frame: the alpha gate and the clan are read from a queued task, never inside a hook frame", function()
+  local w = aworld()
+  local h = aboot(w, "")
+  M.script({ 0.0 })
+  local reads = { "NormalBossDefeatFlag", "RecordData", "GuildBelongTo", "GroupIdBelongTo" }
+  local inc = w.newIncident({ row = rowOf(w, G3), members = M.crowd(5, "LizardMan", 20) })
+  M.refill(inc, M.crowd(5, "LizardMan", 20))
+  M.watch(reads)
+  h.fire(M.WAVE_PATH, inc)
+  T.eq(#M.watchHits, 0, "the first-wave frame reads nothing of the gate")
+  M.watchHits = {}
+  M.runOnce(0)
+  T.truthy(#M.watchHits > 0, "the queued task reads them")
+  T.eq(#h.linesWith("alpha gate:"), 1)
+  M.watchHits = {}
+  M.refill(inc, M.crowd(6, "LizardMan", 20)); h.wave(inc)
+  M.refill(inc, M.crowd(7, "LizardMan", 20))
+  M.watchHits = {}
+  h.fire(M.WAVE_PATH, inc)
+  T.eq(#M.watchHits, 0, "the alpha wave's frame reads nothing")
+  M.unwatch()
+  T.eq(h.members(inc)[1], "BOSS_AlphaOne/52/no", "the raid had no OnInitialized: prepared at its first wave, the alpha still comes at wave 3")
+  for _, ms in ipairs(M.delays) do T.eq(math.type(ms), "integer") end
+end)
+
+T.test("AB gate: the alpha gate of a raid is read at the raid's start, in the same pass as the towers' gates, once", function()
+  local w = aworld()
+  local h = aboot(w, "")
+  announced(h, w, rowOf(w, G3), M.crowd(5, "LizardMan", 20))
+  T.eq(#h.linesWith("alpha gate:"), 1)
+  T.contains(h.logText(), "alpha gate: online clan members=1 of 1 connected, alpha flags read for 1, 5 spawner(s) beaten")
+  T.eq(#h.linesWith("gate for GYM_MoonQueen"), 1, "the towers' gates are read in the same pass")
+  -- with the gate off no player is read, and a raid with no alpha kept reads no alpha gate
+  local w2 = aworld(nil, { alphaIds = {} })
+  local h2 = aboot(w2, "")
+  announced(h2, w2, rowOf(w2, G3), M.crowd(5, "LizardMan", 20))
+  T.eq(#h2.linesWith("alpha gate:"), 0)
+end)
+
+T.test("AB placement: a level that falls between the roll and the alpha's wave is not taken: the alpha comes at the earlier level", function()
+  local w = M.newWorld({ items = ITEMS, alphaIds = ALPHA_IDS })
+  w.addBase({ level = 0, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = {} })
+  local p = w.addPlayer({ level = 60, pos = { x = 1000.0, y = 1000.0, z = 0.0 }, alphas = ALL_BEATEN })
+  local h = aboot(w, "cfg.chanceStart = 0.05\ncfg.chanceStep = 0.05")
+  M.script({ 0.01, 0.25 })   -- the roll hits, the pick (of five) is the second: Two
+  local inc = announced(h, w, rowOf(w, G3), M.crowd(5, "LizardMan", 20))
+  h.wave(inc)
+  T.contains(h.logText(), "the roll says boss")
+  rawget(p.char, "_p").CharacterParameterComponent = M.newObject("PalCharacterParameterComponent", { GetLevel = function() return 5 end })
+  M.refill(inc, M.crowd(6, "LizardMan", 20)); h.wave(inc)
+  M.refill(inc, M.crowd(7, "LizardMan", 20)); h.wave(inc)
+  T.truthy(#h.linesWith("boss level kept at ") >= 1)
+  T.eq(#h.linesWith("boss NOT placed"), 0)
+  T.contains(h.logText(), "alpha raid: BOSS_AlphaTwo")
+  T.eq(#h.linesWith("goes back to"), 1)
+end)
+
+T.test("AB announcement: an alpha raid is a surprise: no message at all, announce on or off, in either mode; a raid without an alpha says nothing", function()
+  for _, extra in ipairs({ "cfg.announce = true", "cfg.announce = true\n" .. RANDOM, "cfg.announce = false" }) do
+    local w = aworld({ { alphas = ALL_BEATEN } })
+    local h = aboot(w, extra)
+    M.script({ 0.34 })
+    local _, seen = palRaid(h, w, G3)
+    T.eq(seen[3][1], TWO, "the alpha does come")
+    T.contains(h.logText(), "alpha raid: BOSS_AlphaTwo (Alpha Two, map level 52, spawner sp_shared) leads wave 3 of 3", extra)
+    T.eq(#w.announces, 0, "no announcement for an alpha: " .. extra)
+    T.eq(#h.linesWith("announcement"), 0, "no announcement line, sent or failed")
+  end
+  -- a 5-wave raid: still nothing at wave 4 or wave 5
+  local w2 = aworld({ { alphas = ALL_BEATEN } })
+  local h2 = aboot(w2, "cfg.announce = true")
+  M.script({ 0.34 })
+  local inc2 = announced(h2, w2, rowOf(w2, G5), M.crowd(5, "LizardMan", 20))
+  h2.wave(inc2)
+  for n = 6, 9 do M.refill(inc2, M.crowd(n, "LizardMan", 20)); h2.wave(inc2) end
+  T.eq(#w2.announces, 0)
+  T.contains(h2.logText(), "leads wave 4 of 5", "the alpha is in wave 4 all the same")
+  -- a raid with no alpha eligible announces nothing
+  local w4 = aworld({ { alphas = {} } })
+  local h4 = aboot(w4, "cfg.announce = true")
+  palRaid(h4, w4, G3)
+  T.eq(#w4.announces, 0)
+end)
+
+T.test("AB loot: the alpha's death grants its own map drop again, once, to the receivers of a tower boss; nothing of the tower's table", function()
+  local w, ps = aworld()
+  local h = aboot(w, "")
+  M.script({ 0.34 })
+  local inc = palRaid(h, w, G3)
+  h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
+  h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
+  T.contains(h.logText(), "the alpha died (level 52)")
+  T.eq(#h.linesWith("loot granted"), 1, "once")
+  T.contains(h.logText(), "loot granted (alpha): its own map drop again, drop row level 0 (boss level 52, members of the raided clan in the base (the boss's place could not be read)) | 1 receiving player(s), 0 failed, 0 connected player(s) not receiving")
+  T.contains(h.linesWith("loot receiver")[1], "loot receiver 1 of 1 (alpha): ")
+  local c = ps[1].counts
+  local function within(item, lo, hi) T.truthy(c[item] and c[item] >= lo and c[item] <= hi, item .. " " .. tostring(c[item]) .. " not in " .. lo .. ".." .. hi) end
+  within("PalCrystal_Ex", 3, 5); within("PalItem_ToSell_01", 3, 5)
+  T.eq(c.Meat, nil, "a rate-0 line never drops")
+  local n = 0
+  for _ in pairs(c) do n = n + 1 end
+  T.eq(n, 2, "the Ancient Civilization Parts and the Precious item, nothing else")
+  -- a tower boss's death is still granted the tower table, without the alpha mark
+  local w2, ps2 = aworld()
+  local h2 = aboot(w2, "")
+  local inc2 = announced(h2, w2, NINJA, M.crowd(5)); h2.wave(inc2)
+  M.refill(inc2, M.crowd(7)); h2.wave(inc2); M.refill(inc2, M.crowd(9)); h2.wave(inc2)
+  h2.dead(inc2, "GYM_MoonQueen"); M.runOnce()
+  T.contains(h2.logText(), "the boss died (level 52)")
+  T.contains(h2.logText(), "loot granted: bracket 50")
+  T.notContains(h2.logText(), "(alpha)")
+  T.truthy(ps2[1].counts.Money >= 4400, "the tower's gold")
+  T.eq(ps2[1].counts.PalCrystal_Ex, nil)
+end)
+
+T.test("AB loot: the alpha drop is read at start-up: an unknown item leaves its line, no drop table or no row grants nothing of Reprisal's", function()
+  local w = M.newWorld({ items = ITEMS, alphaIds = ALPHA_IDS, dropRows = { BOSS_AlphaTwo000 = { "BOSS_AlphaTwo", 0, { { "NoSuchItem", 100.0, 1, 1 }, { "PalItem_ToSell_01", 100.0, 2, 2 } } } } })
+  w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43, 43, 43, 43, 43, 43, 43, 43, 43, 43 } })
+  local p = w.addPlayer({ level = 43, pos = { x = 1000.0, y = 1000.0, z = 0.0 }, alphas = ALL_BEATEN })
+  local h = aboot(w, "")
+  T.contains(h.logText(), "alpha drop of BOSS_AlphaTwo: item NoSuchItem is not a row of the item table, left out")
+  M.script({ 0.34 })
+  local inc = palRaid(h, w, G3)
+  h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
+  T.eq(p.counts.PalItem_ToSell_01, 2); T.eq(p.counts.NoSuchItem, nil)
+  -- no drop table at all
+  local w2 = M.newWorld({ items = ITEMS, alphaIds = ALPHA_IDS, noDropTable = true })
+  w2.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43, 43, 43, 43, 43, 43, 43, 43, 43, 43 } })
+  local p2 = w2.addPlayer({ level = 43, pos = { x = 1000.0, y = 1000.0, z = 0.0 }, alphas = ALL_BEATEN })
+  local h2 = aboot(w2, "")
+  T.contains(h2.logText(), "alpha drop: DT_PalDropItem not found: an alpha's death grants nothing of Reprisal's (the game's own drop stays)")
+  T.contains(h2.logText(), "start-up finished")
+  M.script({ 0.34 })
+  local inc2 = palRaid(h2, w2, G3)
+  T.eq(h2.members(inc2)[1], TWO, "the alpha still comes")
+  h2.dead(inc2, "BOSS_AlphaTwo"); M.runOnce()
+  T.contains(h2.logText(), "alpha died: no drop row of BOSS_AlphaTwo was read, nothing of Reprisal's to grant (the game's own drop stays)")
+  T.eq(#w2.grants, 0)
+  T.eq(next(p2.counts or {}), nil)
+end)
+
+T.test("AB human raids: unchanged: the tower boss and its announcement, never an alpha, alphas on", function()
+  local w = aworld()
+  local h = aboot(w, ALL7 .. "\ncfg.announce = true")
+  local inc = announced(h, w, NINJA, M.crowd(5)); h.wave(inc)
+  M.refill(inc, M.crowd(7)); h.wave(inc); M.refill(inc, M.crowd(9)); h.wave(inc)
+  T.eq(h.members(inc)[1], "GYM_MoonQueen/52/no")
+  T.eq(w.announces[1].text, "Tower Boss Raid: Saya leads the Ninja raid")
+  T.eq(#h.linesWith("alpha chosen"), 0)
+  T.eq(#h.linesWith("alpha raid:"), 0)
+  -- the same in random mode: a human raid takes a tower boss from the whole list, a raid of Pals takes an alpha and keeps its Pals
+  local w2 = aworld()
+  local h2 = aboot(w2, ALL7 .. "\n" .. RANDOM .. "\ncfg.announce = true")
+  M.script({ 0.0 })
+  local inc2, seen2 = palRaid(h2, w2, G3)
+  T.eq(seen2[3][1], "BOSS_AlphaOne/52/no", "an alpha, in random mode too")
+  for i = 1, 2 do for s = 1, #seen2[i] do T.eq(seen2[i][s], "LizardMan/20/no") end end
+  for s = 2, #seen2[3] do T.eq(seen2[3][s], "LizardMan/37/no", "the Pals stay Pals") end
+  T.eq(#h2.linesWith("raid turned to"), 0, "a raid of Pals is never turned into another group")
+  T.eq(#h2.linesWith("boss chosen at random"), 0)
+  T.eq(#w2.announces, 0, "the alpha raid says nothing")
+  local inc3 = announced(h2, w2, NINJA, M.crowd(5, "Male_Ninja01", 39)); h2.wave(inc3)
+  M.refill(inc3, M.crowd(7, "Male_Ninja01", 39)); h2.wave(inc3); M.refill(inc3, M.crowd(9, "Male_Ninja01", 39)); h2.wave(inc3)
+  T.truthy(h2.members(inc3)[1]:find("^GYM_"), "a tower boss for the human raid")
+  T.eq(#w2.announces, 1, "and its own message, the tower's")
+  T.contains(w2.announces[1].text, "Tower Boss Raid: ")
+  T.falsy(h2.members(inc3)[1]:find("BOSS_Alpha"))
+  -- a tower raid never carries an alpha id and a Pal raid never a GYM_ id: the writes of all of it
+  for _, wr in ipairs(M.writes) do
+    if wr:find("member.CharacterID=GYM_", 1, true) then T.falsy(wr:find("Alpha"), wr) end
+  end
+end)
+
+T.test("AB death: a goon's death or another alpha's id is not this raid's alpha: nothing is granted until the alpha itself dies", function()
+  local w, ps = aworld()
+  local h = aboot(w, "")
+  M.script({ 0.34 })
+  local inc = palRaid(h, w, G3)
+  h.dead(inc, "LizardMan"); M.runOnce()
+  T.eq(#w.grants, 0, "a goon pays nothing")
+  h.dead(inc, "BOSS_AlphaOne"); M.runOnce()
+  T.eq(#w.grants, 0, "another alpha's id is not this raid's alpha")
+  h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
+  T.truthy(#w.grants > 0)
+  T.eq(#h.linesWith("the alpha died"), 1)
+end)
+
+T.finish("test_flow_alpha")

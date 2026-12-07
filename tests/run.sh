@@ -17,8 +17,8 @@ for LUAC in luac5.4 luac; do
   echo "$LUAC -p: $N files checked"
 done
 for LUA in lua5.4 lua; do
-  for T in test_rules test_flow test_fight test_source; do
-    OUT=$(nice -n 19 "$LUA" "$HERE/$T.lua" 2>&1); RC=$?
+  for F in "$HERE"/test_*.lua; do
+    OUT=$(nice -n 19 "$LUA" "$F" 2>&1); RC=$?
     echo "[$LUA] $OUT"
     [ $RC -eq 0 ] || STATUS=1
   done

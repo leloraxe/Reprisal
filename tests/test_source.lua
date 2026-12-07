@@ -419,7 +419,7 @@ end)
 T.test("R1 the name: no file but the history notes of STATUS.txt says the old name, and the new one is where it belongs", function()
   local old = "Pali" .. "sade"
   local list = { "config.lua", "loot.lua", "README.md", "enabled.txt", "Scripts/main.lua", "src/text.lua", "src/rules.lua", "src/game.lua", "src/state.lua",
-    "src/boss.lua", "src/negotiator.lua", "src/hooks.lua", "src/dev.lua", "tests/lib.lua", "tests/mock.lua", "tests/test_flow.lua", "tests/test_rules.lua",
+    "src/boss.lua", "src/negotiator.lua", "src/hooks.lua", "src/dev.lua", "tests/lib.lua", "tests/mock.lua", "tests/flow_lib.lua", "tests/test_flow_alpha.lua", "tests/test_flow_announce.lua", "tests/test_flow_chance.lua", "tests/test_flow_dev.lua", "tests/test_flow_gate.lua", "tests/test_flow_level.lua", "tests/test_flow_log.lua", "tests/test_flow_loot.lua", "tests/test_flow_negotiator.lua", "tests/test_flow_page.lua", "tests/test_flow_raid.lua", "tests/test_flow_random.lua", "tests/test_flow_waves.lua", "tests/test_flow_world.lua", "tests/test_rules.lua",
     "tests/test_source.lua", "tests/run.sh", "tests/mutations.py", "tests/gen_fixture.py" }
   for _, f in ipairs(list) do T.falsy(read(f):lower():find(old:lower(), 1, true), f .. " still says the old name") end
   local st = readOptional("STATUS.txt")
