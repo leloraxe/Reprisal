@@ -146,8 +146,8 @@ return function(X)
     local inc = contextObject(args)
     if not inc or not G.isInvaderIncident(inc) then return end
     if G.readNum(inc, "InvaderType") ~= 1 then
-      local vkey = G.incidentKey(inc)   -- a visitor (the negotiator): its key only, the rest is queued (B.visitorSeen)
-      if vkey then B.visitorSeen(vkey, "init") end
+      local vkey = G.incidentKey(inc)   -- a visitor (the negotiator): its key only, the rest is queued (negotiator.lua)
+      if vkey then X.negotiator.visitorSeen(vkey, "init") end
       return
     end
     local key = G.incidentKey(inc)
@@ -184,7 +184,7 @@ return function(X)
     if G.readNum(inc, "InvaderType") ~= 1 then
       X.stats.visits = X.stats.visits + 1
       local vkey = G.incidentKey(inc)
-      if vkey then B.visitorSeen(vkey, "wave") end
+      if vkey then X.negotiator.visitorSeen(vkey, "wave") end
       return
     end
     local key = G.incidentKey(inc)

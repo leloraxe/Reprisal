@@ -277,8 +277,8 @@ return function(X)
     end
     if why then X.log("raid eligible: " .. why) end
     local step = B.count(rec)
-    -- the roll made when this raid's negotiator stood, if it has one (B.preRoll): its hit stands in for the draw
-    local pre = B.takePreRoll(rec)
+    -- the roll made when this raid's negotiator stood, if it has one (the negotiator's pre-roll, negotiator.lua): its hit stands in for the draw
+    local pre = X.negotiator.takePreRoll(rec)
     local chance, hit, draw
     if pre then
       step, chance, hit, draw = pre.step, pre.chance, pre.hit, pre.draw
@@ -341,6 +341,42 @@ return function(X)
     return out
   end
 
+  -- The gate and the clan of a raid, read from the base in the queued preparation (B.prepareRaid) and kept as plain values in the
+  -- record: the gate's answer for each boss id of `ids` (rec.gates, asked once per raid and boss), the alpha gate (rec.alphaGate)
+  -- and the raided clan (rec.group, rec.clan, or rec.clanWhy when it could not be read). The alpha gate is read in the same pass as
+  -- the tower gates: the raid's kind (humans or Pals) is not known at its start.
+  local function readGateAndClan(rec, base, ids)
+    local need = {}
+    if cfg.requireBeaten and not rec.decided then
+      for _, id in ipairs(ids) do if rec.gates[id] == nil then need[#need + 1] = id end end
+    end
+    local group, gwhy
+    local needAlpha = B.alphasOn() and cfg.requireBeaten and not rec.decided and rec.alphaGate == nil
+    if #need > 0 or needAlpha then
+      local gd = B.evaluateGate(base, need)
+      group, gwhy = gd.group, gd.groupWhy
+      for _, id in ipairs(need) do
+        local g = gd.byBoss[id]
+        rec.gates[id] = { answer = g.answer, online = g.counts.online }
+        X.log("gate for " .. id .. ": " .. B.gateText(gd, id))
+      end
+      if needAlpha then
+        rec.alphaGate = { keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }
+        X.log("alpha gate: " .. B.alphaGateText(gd))
+      end
+    elseif not rec.clan then
+      local g, w = G.baseGroup(base.model)
+      group, gwhy = g, w
+    end
+    if group then
+      rec.group = copyGid(group)
+      rec.clan = R.clanKey(rec.group)
+      rec.clanWhy = nil
+    elseif not rec.clan then
+      rec.clanWhy = gwhy
+    end
+  end
+
   -- Everything about a raid that reads game objects, worked out OUTSIDE any hook frame from a queued task (delay 0), and kept
   -- as plain values in the raid's record: the boss level (rec.pre), the raided clan (rec.clan, a counter key made of numbers,
   -- never logged) and, with the gate on, the gate's answer for each boss id of `ids` (rec.gates). The raid is looked up again by
@@ -381,37 +417,8 @@ return function(X)
       else
         X.log("level not prepared at " .. when .. ": " .. tostring(d.reason) .. " (tried again at the next wave)")
       end
-      B.claimPreRoll(rec)
-      local need = {}
-      if cfg.requireBeaten and not rec.decided then
-        for _, id in ipairs(ids) do if rec.gates[id] == nil then need[#need + 1] = id end end
-      end
-      local group, gwhy
-      -- the alpha gate is read in the same pass as the tower gates: the raid's kind (humans or Pals) is not known at its start
-      local needAlpha = B.alphasOn() and cfg.requireBeaten and not rec.decided and rec.alphaGate == nil
-      if #need > 0 or needAlpha then
-        local gd = B.evaluateGate(base, need)
-        group, gwhy = gd.group, gd.groupWhy
-        for _, id in ipairs(need) do
-          local g = gd.byBoss[id]
-          rec.gates[id] = { answer = g.answer, online = g.counts.online }
-          X.log("gate for " .. id .. ": " .. B.gateText(gd, id))
-        end
-        if needAlpha then
-          rec.alphaGate = { keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }
-          X.log("alpha gate: " .. B.alphaGateText(gd))
-        end
-      elseif not rec.clan then
-        local g, w = G.baseGroup(base.model)
-        group, gwhy = g, w
-      end
-      if group then
-        rec.group = copyGid(group)
-        rec.clan = R.clanKey(rec.group)
-        rec.clanWhy = nil
-      elseif not rec.clan then
-        rec.clanWhy = gwhy
-      end
+      X.negotiator.claimPreRoll(rec)
+      readGateAndClan(rec, base, ids)
       local last = R.bossWaveOf(rec)
       if rec.wantBoss and not rec.decided and last and rec.wave < last then B.decide(rec, rec.wantBoss) end
     end)
@@ -761,150 +768,8 @@ return function(X)
       X.text.fmt(rec.bossLevel), how, granted, failed, #all - #receivers))
   end
 
-  -- ---------------------------------------------------------------- the negotiator, the cancel price, the waves
-
-  -- The negotiator is the visitor incident's own character (BP_PalIncidentInvaderVisitorNPC); his price is
-  -- PalNegotiatorComponent.InvaderCancelCost, set by the component's own Setup() once every visitor has spawned
-  -- (OnAllCharacterSpawned), so it is read and written only after that, from a queued poll that looks the visitor incident up
-  -- again by its key (no game object is kept). The game sends him BEFORE his raid, and nothing readable while he stands tells the
-  -- raid's kind or whether it will carry a boss (seen live 2026-12-05). So the boss roll of that raid is made HERE, when he
-  -- stands and his price is set: the pre-roll (a plain value per base, preRolls[base key]). A hit raises his price; the raid that
-  -- follows uses the pre-roll instead of a new draw (B.claimPreRoll at its start, B.takePreRoll when it decides). "off": he is
-  -- sent away as soon as he stands.
-  B.NEGO_POLL_MS = 2000
-  B.NEGO_TRIES = 45
-  B.NEGO_DESTROY_MS = 1000
-  B.NEGO_TTL = 1800   -- seconds a pre-roll waits for its raid
-  local visitors, preRolls = {}, {}   -- plain tables: visitors[incident key], preRolls[base key]
-
-  local function capped(t, max)
-    local n, oldestKey, oldest = 0, nil, nil
-    for k, v in pairs(t) do
-      n = n + 1
-      local at = type(v) == "table" and v.at or 0
-      if not oldest or at < oldest then oldestKey, oldest = k, at end
-    end
-    if n > max and oldestKey then t[oldestKey] = nil end
-  end
-
-  local function baseText(e) return e.baseIndex and tostring(e.baseIndex) or "?" end
-
-  -- Hook frame, plain values only: a visitor incident (InvaderType 2, the negotiator) reached one of the two seams.
-  function B.visitorSeen(key, seam)
-    local e = visitors[key]
-    if not e then
-      e = { key = key, at = X.now(), tries = 0 }
-      visitors[key] = e
-      capped(visitors, 16)
-    end
-    if X.dev then X.dev.visitorSeen(key, seam) end   -- dev only: a log line per seam
-    if not e.watching then
-      e.watching = true
-      G.later(B.NEGO_POLL_MS, function() B.watchVisitor(key) end)
-    end
-  end
-
-  -- Queued poll: wait for the negotiator to stand (his pawn and component). "off": send him away. "on": wait for his price to be
-  -- set, then make the pre-roll of his raid (once).
-  function B.watchVisitor(key)
-    local e = visitors[key]
-    if not e or e.done then return end
-    e.tries = e.tries + 1
-    local function again(why)
-      if e.tries >= B.NEGO_TRIES then
-        e.done = true
-        X.log("negotiator not handled: " .. tostring(why) .. " (" .. e.tries .. " tries)")
-        return
-      end
-      G.later(B.NEGO_POLL_MS, function() B.watchVisitor(key) end)
-    end
-    local inc = G.incidentByKey(key)
-    if not inc then e.done = true; return end
-    local nz, why = G.negotiatorOf(inc)
-    if not nz then return again(why) end
-    local base = G.targetBase(inc, G.bases())
-    e.baseKey, e.baseIndex = base and base.gid and G.guidKey(base.gid) or nil, base and base.index or nil
-    if not e.found then
-      e.found = true
-      if X.dev then X.dev.negotiatorFound(baseText(e), e.tries, nz) end   -- dev only: a log line
-    end
-    if R.negotiatorLeaves(cfg.negotiator) then e.done = true; return B.dismissNegotiator(e, inc, nz) end
-    local cost = G.readNum(nz.comp, "InvaderCancelCost")
-    if not (cost and cost > 0) then return again("his price is not set yet") end
-    e.done = true
-    B.preRoll(e, base, nz)
-  end
-
-  function B.dismissNegotiator(e, inc, nz)
-    local okF, errF = G.finishIncident(inc)
-    local actor = nz.actor
-    local who = string.format("negotiator at base %s sent away (negotiator = \"%s\")", baseText(e), cfg.negotiator)
-    G.later(B.NEGO_DESTROY_MS, function()
-      local body
-      if not G.valid(actor) then body = "his body is already gone"
-      else
-        local okD, errD = G.destroyActor(actor)
-        body = okD and "his body removed" or ("his body NOT removed: " .. tostring(errD))
-      end
-      X.log(string.format("%s: his visit ended with Finish (%s), %s", who, okF and "called" or ("FAILED: " .. tostring(errF)), body))
-    end)
-  end
-
-  -- The boss roll of the raid that follows this negotiator, made now (queued context): the clan of the base as the raid's own
-  -- preparation reads it (the unknown-clan counter when it cannot be read, as B.count), the chance of the clan's current step,
-  -- the same draw rule as B.decide. It counts nothing: the raid counts itself when it decides. A hit raises his price.
-  function B.preRoll(e, base, nz)
-    X.world.sync()   -- the world's own chance and price percent, as the raid's preparation does (once per world, a no-op after)
-    if not e.baseKey then X.log("boss raid not foreseen: the negotiator's base could not be found"); return end
-    local g, gwhy = G.baseGroup(base.model)
-    local clan = clanOrUnknown(g and R.clanKey(copyGid(g)), "the negotiator's clan", gwhy or "the guild id is not four numbers")
-    local step = X.chance.step(clan)
-    local chance = R.chanceAt(cfg, step)
-    local hit, draw = R.roll(chance, X.rng)
-    local pre = { at = X.now(), hit = hit, draw = draw, chance = chance, step = step, clan = clan, used = false }
-    preRolls[e.baseKey] = pre
-    capped(preRolls, 32)
-    local drew = draw and drewText(draw, chance) or string.format("no draw, the chance (%s) decides alone", X.chance.percent(step))
-    if hit then
-      X.log(string.format("boss raid foreseen at base %s: %s; %s", baseText(e), drew, B.raisePrice(nz)))
-    else
-      X.log(string.format("no boss foreseen at base %s: %s", baseText(e), drew))
-    end
-  end
-
-  -- The boss raid's price: the game's own, multiplied once (floor(old * percent / 100)), read back. Returns the end of the log line.
-  function B.raisePrice(nz)
-    local pct = cfg.bossCancelPercent
-    local old = math.tointeger(G.readNum(nz.comp, "InvaderCancelCost"))
-    if not old then return "cancel price NOT raised: InvaderCancelCost is not readable" end
-    if pct <= 100 then return string.format("cancel price %d left as it is (100%%)", old) end
-    local new = R.cancelPrice(old, pct)
-    local ok, back, err = G.writeNumber(nz.comp, "InvaderCancelCost", new)
-    if ok and back == new then return string.format("cancel price %d -> %d (%d%%)", old, new, pct) end
-    return string.format("cancel price NOT raised: wanted %d, the write %s and it reads %s", new,
-      ok and "went through" or ("failed (" .. tostring(err) .. ")"), X.text.fmt(back))
-  end
-
-  -- The raid's start (queued context, once per raid, once its base is known): the newest pre-roll of its base, made before the
-  -- raid's record started and not claimed by any raid yet, is this raid's. A pre-roll belongs to the first raid that starts after
-  -- it, whatever that raid is (a raid of Pals with no alpha never uses it): the next raid never inherits it.
-  function B.claimPreRoll(rec)
-    if rec.preClaimed or not (rec.pre and rec.pre.gid) then return end
-    rec.preClaimed = true
-    local p = preRolls[G.guidKey(rec.pre.gid)]
-    if p and not p.claimed and rec.startedAt and p.at <= rec.startedAt then
-      p.claimed = true
-      rec.preRoll = p
-    end
-  end
-
-  -- B.decide, pure: the pre-roll claimed by this raid, once, while it is not older than B.NEGO_TTL; nil: the raid rolls itself.
-  function B.takePreRoll(rec)
-    local p = rec.preRoll
-    if not p or p.used or X.now() - p.at > B.NEGO_TTL then return nil end
-    p.used = true
-    return p
-  end
+  -- what negotiator.lua shares with this file
+  B.clanOrUnknown, B.drewText, B.copyGid = clanOrUnknown, drewText, copyGid
 
   X.boss = B
   return B

@@ -119,8 +119,9 @@ local X = {
 local mGame, mBoss, mHooks, mState, mWorld = load("game"), load("boss"), load("hooks"), load("state"), load("world")
 local mMenu = load("menu")
 local mFight = load("fight")
+local mNego = load("negotiator")
 local mDev = cfg.dev and load("dev") or nil
-if not (mGame and mBoss and mHooks and mState and mWorld and mMenu and mFight) or (cfg.dev and not mDev) then
+if not (mGame and mBoss and mHooks and mState and mWorld and mMenu and mFight and mNego) or (cfg.dev and not mDev) then
   loadedLine("a src file could not be loaded (the mod is idle)")
   return
 end
@@ -130,6 +131,7 @@ local okInit, errInit = pcall(function()
   mState(X)
   mWorld(X)
   mBoss(X)
+  mNego(X)
   mFight(X)
   mHooks(X)
   mMenu(X)

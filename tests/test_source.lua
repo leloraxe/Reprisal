@@ -5,7 +5,7 @@ package.path = here .. "/?.lua;" .. package.path
 local T = require("lib")
 local mod = assert(os.getenv("REPRISAL_MOD"), "REPRISAL_MOD not set")
 
-local FILES = { "Scripts/main.lua", "src/text.lua", "src/rules.lua", "src/game.lua", "src/state.lua", "src/world.lua", "src/boss.lua", "src/fight.lua", "src/hooks.lua", "src/dev.lua" }
+local FILES = { "Scripts/main.lua", "src/text.lua", "src/rules.lua", "src/game.lua", "src/state.lua", "src/world.lua", "src/boss.lua", "src/negotiator.lua", "src/fight.lua", "src/hooks.lua", "src/dev.lua" }
 
 local function read(path)
   local f = assert(io.open(mod .. "/" .. path, "r"))
@@ -88,14 +88,15 @@ T.test("F7 no DataTable write, no row assignment, no write to a game object but 
   T.eq(count(code["src/boss.lua"], "G%.setMemberKind%("), 1, "the turned raid's write in B.turnRaid alone")
   -- the one number the mod writes outside the member array: a negotiator's price, through one helper
   T.eq(count(g, "obj%[field%] = "), 1, "one generic number write, in G.writeNumber")
-  T.eq(count(code["src/boss.lua"], "G%.writeNumber%("), 1)
-  T.contains(code["src/boss.lua"], 'G.writeNumber(nz.comp, "InvaderCancelCost", new)')
+  T.eq(count(code["src/negotiator.lua"], "G%.writeNumber%("), 1, "the price is written in N.raisePrice alone")
+  T.eq(count(code["src/boss.lua"], "G%.writeNumber%("), 0)
+  T.contains(code["src/negotiator.lua"], 'G.writeNumber(nz.comp, "InvaderCancelCost", new)')
   -- the waves are the game's own: the mod never writes a raid's wave count, reads no raid info and keeps no field for one
   for _, f in ipairs(FILES) do
     for _, word in ipairs({ "WaveMax", "waveChange", "waveTarget", "waveState", "PalInvaderInfo", "invaderInfo" }) do T.eq(count(code[f], word), 0, f .. " has " .. word) end
   end
   for _, f in ipairs({ "src/hooks.lua", "src/dev.lua", "src/world.lua" }) do T.eq(count(code[f], "G%.writeNumber%("), 0, f) end
-  T.eq(count(code["src/hooks.lua"], "G%.finishIncident%("), 0, "the negotiator is sent away from queued tasks only (boss.lua)")
+  T.eq(count(code["src/hooks.lua"], "G%.finishIncident%("), 0, "the negotiator is sent away from queued tasks only (negotiator.lua)")
   T.eq(count(code["src/boss.lua"], "G%.setChosenRow%("), 1, "the title is written by B.retitle alone")
   for _, f in ipairs({ "src/hooks.lua", "src/dev.lua", "src/world.lua", "src/fight.lua", "Scripts/main.lua" }) do T.eq(count(code[f], "G%.setChosenRow%("), 0, f) end
 end)
@@ -149,7 +150,7 @@ T.test("F7 a hook, a timer and a poll callback return nothing", function()
 end)
 
 T.test("F7 no game object kept at module level, none stored in the records", function()
-  for _, f in ipairs({ "src/game.lua", "src/boss.lua", "src/fight.lua", "src/hooks.lua", "src/dev.lua" }) do
+  for _, f in ipairs({ "src/game.lua", "src/boss.lua", "src/negotiator.lua", "src/fight.lua", "src/hooks.lua", "src/dev.lua" }) do
     local s = code[f]
     T.falsy(s:find("\n  local [%w_]+ = G%.[%w_]+%("), f .. " keeps a game lookup at module level")
     T.falsy(s:find("\n  X%.[%w_]+ = G%.[%w_]+%("), f)
@@ -169,13 +170,13 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     pre = "{ level = level, wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }",
   }
   local seen = 0
-  for field, value in (b .. "\n" .. code["src/dev.lua"]):gmatch("\n%s+rec%.([%w_]+) = ([^\n]+)") do
+  for field, value in (b .. "\n" .. code["src/negotiator.lua"] .. "\n" .. code["src/dev.lua"]):gmatch("\n%s+rec%.([%w_]+) = ([^\n]+)") do
     seen = seen + 1
     local want = allowed[field]
     local ok = want == value or (type(want) == "table" and want[value] == true)
     T.truthy(ok, "rec." .. field .. " = " .. value)
   end
-  T.eq(seen, 30, "the record fields boss.lua and dev.lua write (the dev force is dev.lua's)")
+  T.eq(seen, 30, "the record fields boss.lua, negotiator.lua and dev.lua write (the dev force is dev.lua's)")
   T.contains(b, "rec.gates[id] = { answer = g.answer, online = g.counts.online }")
   T.contains(b, "local function copyGid(g) return g and { A = g.A, B = g.B, C = g.C, D = g.D } or nil end")
   T.contains(b, "local function copyPos(p) return p and { x = p.x, y = p.y, z = p.z } or nil end")
@@ -198,7 +199,8 @@ T.test("R4 R3 work that must stay out of a hook frame is queued: the loot grant,
   local place = block(b, "function B.place", "function B.followUp")
   T.eq(count(place, "G%.bases%("), 0); T.eq(count(place, "B%.computeLevel%("), 0)
   T.eq(count(b, "B%.computeLevel%("), 2, "its definition and one call: the queued preparation")
-  T.eq(count(b, "G%.bases%("), 3, "the queued preparation, the loot grant, and the queued negotiator task (watchVisitor; the dev log of the seams is in dev.lua)")
+  T.eq(count(b, "G%.bases%("), 2, "boss.lua: the queued preparation and the loot grant")
+  T.eq(count(code["src/negotiator.lua"], "G%.bases%("), 1, "negotiator.lua: the queued negotiator task (watchVisitor; the dev log of the seams is in dev.lua)")
   -- a raid is keyed by address and object name
   T.contains(code["src/game.lua"], 'return addr .. "|" .. name, true')
   T.contains(code["src/hooks.lua"], "local key = G.incidentKey(inc)")
@@ -218,13 +220,14 @@ T.test("P8 the dev gate: dev.lua is loaded and started only when config.dev is t
     end
   end
   -- the dev features meet the normal path in a few seams, all of them `X.dev` (nil with dev off): boss.lua and hooks.lua read no cfg.dev
-  for _, f in ipairs({ "src/boss.lua", "src/hooks.lua" }) do
+  for _, f in ipairs({ "src/boss.lua", "src/negotiator.lua", "src/hooks.lua" }) do
     T.notContains(code[f], "cfg.dev", f)
     T.notContains(code[f], "devForce", f)
     T.notContains(code[f], "forceDecide", f)
     T.notContains(code[f], "claimForce", f)
   end
-  T.eq(count(code["src/boss.lua"], "X%.dev%."), 3, "boss.lua: the force claim and the two negotiator log lines")
+  T.eq(count(code["src/boss.lua"], "X%.dev%."), 1, "boss.lua: the force claim")
+  T.eq(count(code["src/negotiator.lua"], "X%.dev%."), 2, "negotiator.lua: the two dev log lines")
   T.eq(count(code["src/hooks.lua"], "X%.dev%."), 2, "hooks.lua: the forced raid's classification and its decision (and the members table: `or X.dev`)")
   T.contains(code["src/boss.lua"], "if wave == 0 and X.dev then X.dev.claim(rec, base) end")
   T.contains(code["src/hooks.lua"], "if X.dev then X.dev.decide(rec, group) end")
@@ -276,7 +279,7 @@ T.test("shape: pure files hold no loader global, every src file is loaded", func
     end
   end
   local m = code["Scripts/main.lua"]
-  for _, name in ipairs({ "text", "rules", "game", "state", "world", "boss", "fight", "hooks", "menu", "dev" }) do T.contains(m, '"' .. name .. '"', name .. " is loaded") end
+  for _, name in ipairs({ "text", "rules", "game", "state", "world", "boss", "negotiator", "fight", "hooks", "menu", "dev" }) do T.contains(m, '"' .. name .. '"', name .. " is loaded") end
   T.eq(count(read("config.lua"), "\n  [%w]+ = "), 27, "config keys")
 end)
 
@@ -289,7 +292,11 @@ T.test("A1 the gate and the clan lookup never run inside a hook frame: queued, a
   T.eq(count(h, "B%.prepareRaid%("), 2, "one call from OnInitialized, one from the wave (the fallback and the refresh)")
   local prep = block(b, "function B.prepareRaid", "function B.computeLevel")
   T.contains(prep, "G.later(attempt == 1 and B.DEFER_MS or B.RETRY_MS, function()")
-  T.eq(count(prep, "B%.evaluateGate%("), 1)
+  local gc = block(b, "local function readGateAndClan", "function B.prepareRaid")
+  T.eq(count(gc, "B%.evaluateGate%("), 1, "the gate is evaluated in readGateAndClan alone")
+  T.eq(count(b, "readGateAndClan%("), 2, "its definition and one call, from the queued preparation")
+  local a, c = prep:find("G.later(attempt == 1", 1, true), prep:find("readGateAndClan(rec, base, ids)", 1, true)
+  T.truthy(a and c and a < c, "the gate and the clan are read inside the queued task")
   -- the wave frame itself: decide, eligibility, settle and place read only the record
   local place = block(b, "function B.place", "function B.followUp")
   for _, banned in ipairs({ "evaluateGate", "playerClan", "towerFlags", "baseGroup" }) do T.notContains(place, banned, "B.place names " .. banned) end
@@ -330,14 +337,15 @@ end)
 
 T.test("R4 the chance: one roll in decide, only for an eligible raid, the counters move through state.lua only", function()
   local b, h = code["src/boss.lua"], code["src/hooks.lua"]
-  T.eq(count(b, "X%.rng%("), 2, "two draws in boss.lua: the pick among the eligible bosses in chooseBoss and among the eligible alphas in chooseAlpha; the chance roll is R.roll, called with X.rng by decide and by the roll made when the negotiator stands (B.preRoll); no draw for a raid's wave count")
-  T.eq(count(b, "R%.roll%(chance, X%.rng%)"), 2, "the one chance draw, in decide and in preRoll")
+  T.eq(count(b, "X%.rng%("), 2, "two draws in boss.lua: the pick among the eligible bosses in chooseBoss and among the eligible alphas in chooseAlpha; the chance roll is R.roll, called with X.rng by decide and by the roll made when the negotiator stands (N.preRoll in negotiator.lua); no draw for a raid's wave count")
+  T.eq(count(b, "R%.roll%(chance, X%.rng%)"), 1, "the one chance draw of a raid, in decide")
+  T.eq(count(code["src/negotiator.lua"], "R%.roll%(chance, X%.rng%)"), 1, "and the one made when the negotiator stands, in preRoll")
   T.contains(block(b, "function B.chooseBoss", "function B.count"), "X.rng()")
   T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "X.rng()")
   T.eq(count(h, "X%.rng"), 0, "hooks.lua rolls nothing itself")
   local dec = block(b, "function B.decide", "function B.settle")
   T.contains(dec, "R.roll(chance, X.rng)")
-  local pr = block(b, "function B.preRoll", "function B.raisePrice")
+  local pr = block(code["src/negotiator.lua"], "function N.preRoll", "function N.raisePrice")
   T.falsy(pr:find("X.chance.advance", 1, true) or pr:find("B.count(", 1, true), "the pre-roll made at the negotiator counts nothing: the raid counts itself")
   T.falsy(b:find("B.raidKnown", 1, true) or b:find("B.raidHit", 1, true) or b:find("pals off", 1, true), "the old kind-and-price path is gone")
   local a, c = dec:find('if state ~= "yes" then', 1, true), dec:find("R.roll(chance, X.rng)", 1, true)
@@ -356,7 +364,7 @@ T.test("R4 the chance: one roll in decide, only for an eligible raid, the counte
   local st = code["src/state.lua"]
   T.eq(count(st, "S%.write%("), 2, "its definition and the one queued call")
   T.contains(st, "G.later(0, function() queued = false; S.write() end)")
-  for _, f in ipairs({ "src/boss.lua", "src/hooks.lua", "src/game.lua", "src/rules.lua", "src/text.lua" }) do
+  for _, f in ipairs({ "src/boss.lua", "src/negotiator.lua", "src/hooks.lua", "src/game.lua", "src/rules.lua", "src/text.lua" }) do
     T.falsy(code[f]:find("%f[%w_]io%.") or code[f]:find("os%.rename") or code[f]:find("os%.remove"), f .. " touches a file")
   end
   -- write beside, then rename; remove only when the rename onto an existing file failed
@@ -395,7 +403,7 @@ end)
 T.test("R1 the name: no file but the history notes of STATUS.txt says the old name, and the new one is where it belongs", function()
   local old = "Pali" .. "sade"
   local list = { "config.lua", "loot.lua", "README.md", "enabled.txt", "Scripts/main.lua", "src/text.lua", "src/rules.lua", "src/game.lua", "src/state.lua",
-    "src/boss.lua", "src/hooks.lua", "src/dev.lua", "tests/lib.lua", "tests/mock.lua", "tests/test_flow.lua", "tests/test_rules.lua",
+    "src/boss.lua", "src/negotiator.lua", "src/hooks.lua", "src/dev.lua", "tests/lib.lua", "tests/mock.lua", "tests/test_flow.lua", "tests/test_rules.lua",
     "tests/test_source.lua", "tests/run.sh", "tests/mutations.py", "tests/gen_fixture.py" }
   for _, f in ipairs(list) do T.falsy(read(f):lower():find(old:lower(), 1, true), f .. " still says the old name") end
   local st = read("STATUS.txt")
@@ -479,11 +487,11 @@ T.test("F2 who is really connected: judged in game.lua only, from the game's own
   T.contains(g, 'G.className(ctl):find("LogoutPlayerController", 1, true)')
   T.eq(count(g, "G%.liveContext%(%)"), 3, "its definition, one pass in players(), one in connected()")
   T.eq(count(g, "G%.stateStatus%("), 4, "its definition and three uses")
-  for _, f in ipairs({ "src/boss.lua", "src/hooks.lua", "src/dev.lua", "src/state.lua", "src/rules.lua" }) do
+  for _, f in ipairs({ "src/boss.lua", "src/negotiator.lua", "src/hooks.lua", "src/dev.lua", "src/state.lua", "src/rules.lua" }) do
     T.falsy(code[f]:find("liveContext") or code[f]:find("stateStatus") or code[f]:find("PalPlayerController") or code[f]:find("bIsInactive"), f .. " judges who is connected")
   end
   -- the gate, the level and the loot all take their players from the two judged lists, never from FindAllOf directly
-  for _, f in ipairs({ "src/boss.lua", "src/hooks.lua", "src/dev.lua" }) do
+  for _, f in ipairs({ "src/boss.lua", "src/negotiator.lua", "src/hooks.lua", "src/dev.lua" }) do
     T.falsy(code[f]:find('FindAllOf%(%s*"PalPlayer'), f .. " lists players by itself")
     T.falsy(code[f]:find('G%.live%("PalPlayer'), f .. " lists players by itself")
   end
@@ -513,7 +521,7 @@ T.test("F3 the announcement: on by default, no call and no lookup when off, one 
   T.contains(code["src/rules.lua"], "cfg.announce = raw.announce ~= false")
   local g, b, h, d = code["src/game.lua"], code["src/boss.lua"], code["src/hooks.lua"], code["src/dev.lua"]
   T.eq(count(g, "SendSystemAnnounce"), 1, "the one call, in game.lua")
-  for _, f in ipairs({ "src/boss.lua", "src/hooks.lua", "src/dev.lua", "src/rules.lua", "Scripts/main.lua", "src/state.lua" }) do T.notContains(code[f], "SendSystemAnnounce", f) end
+  for _, f in ipairs({ "src/boss.lua", "src/negotiator.lua", "src/hooks.lua", "src/dev.lua", "src/rules.lua", "Scripts/main.lua", "src/state.lua" }) do T.notContains(code[f], "SendSystemAnnounce", f) end
   T.eq(count(b, "G%.announce%("), 1, "game.lua's function is called from one place, boss.lua's sendAnnounce")
   T.falsy(h:find("G%.announce") or d:find("G%.announce"), "neither a hook nor the dev poll calls it")
   -- the automatic one: the switch is the first thing queueAnnounce looks at, and the send is queued on the delay-0 timer
@@ -577,11 +585,12 @@ T.test("W0 the worlds' file: read and written by world.lua alone, asked for once
   for _, var in ipairs({ "id", "key", "want", "path", "tmp" }) do
     T.falsy(wl:find("X%.log%([^\n]*%.%.%s*" .. var .. "%f[^%w_]"), "a log line of world.lua carries " .. var)
   end
-  T.eq(count(b, "X%.world%.sync%(%)"), 2, "the raid's preparation and the negotiator's pre-roll (the world's own chance and price percent)")
+  T.eq(count(b, "X%.world%.sync%(%)"), 1, "the raid's preparation (the world's own chance and price percent)")
+  T.eq(count(code["src/negotiator.lua"], "X%.world%.sync%(%)"), 1, "and the negotiator's pre-roll")
   local prep = block(b, "function B.prepareRaid", "function B.computeLevel")
   local a, c = prep:find("G.later(attempt == 1 and B.DEFER_MS or B.RETRY_MS, function()", 1, true), prep:find("X.world.sync()", 1, true)
   T.truthy(a and c and a < c, "the world is asked from the queued task")
-  local pr = block(b, "function B.preRoll", "function B.raisePrice")
+  local pr = block(code["src/negotiator.lua"], "function N.preRoll", "function N.raisePrice")
   T.contains(pr, "X.world.sync()", "the pre-roll reads the world's own chance and price percent first")
   T.falsy(code["src/hooks.lua"]:find("X%.world"), "hooks.lua asks nothing about the world")
   T.eq(count(code["src/game.lua"], "GetSelectedWorldSaveDirectoryName"), 1)

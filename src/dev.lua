@@ -148,7 +148,7 @@ return function(X)
     end)
   end
 
-  -- Queued poll (B.watchVisitor): the negotiator stands; what his component says.
+  -- Queued poll (negotiator.lua, watchVisitor): the negotiator stands; what his component says.
   function D.negotiatorFound(baseText, tries, nz)
     X.log(string.format("dev: negotiator found at base %s after %d poll(s): InvaderCancelCost=%s DestroyBeforeInvadeSeconds=%s FadeOutDestroyDelaySeconds=%s",
       baseText, tries, T.fmt(G.readNum(nz.comp, "InvaderCancelCost")), T.fmt(G.readNum(nz.comp, "DestroyBeforeInvadeSeconds")),
