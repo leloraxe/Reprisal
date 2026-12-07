@@ -1,5 +1,5 @@
 """Draw Reprisal's two page images, with the same colours, frame and emblem as the settings board (tools/settings_board.py):
-- reprisal-banner (1920 x 1080): the first image of the mod page and its gallery thumbnail; emblem, name and one line.
+- reprisal-banner (1920 x 1080): the first image of the mod page and its gallery thumbnail; emblem, name, promise, game image.
 - reprisal-header (1300 x 372): the Nexus "Header". No text (the page writes its own title over the left and bottom, and a phone
   shows only x 208-1092), so the emblem sits between x 700 and 1090.
 Usage: python3 tools/banner.py [output folder]   (default: assets/showcase/). Needs Fira Sans and rsvg-convert."""
@@ -19,15 +19,22 @@ def background(w, h):
 
 
 def banner():
+    """The family layout of the mod cards (Growing Grounds, Beryl, Palished): the emblem, the name in heavy italic capitals and
+    a two-line promise on the left; a real game image on the right, framed (PK, 2026-12-06: "Put an actual screen shot").
+    The image is banner-shot.png: the frame at 1:05 of PK's recording of Bjorn's raid (2026-12-06 21:58), cropped 520 px off each side and
+    45 / 303 px off the top / bottom (the window bar out, the boss bar and the hit in), never retouched."""
     W, H = 1920, 1080
     o = background(W, H)
     o.append('<image href="board-corners.svg" x="0" y="0" width="%d" height="%d"/>' % (W, H))
-    # the faint white crown behind the red one, offset up and right, as on the header (PK, 2026-12-06)
-    o.append('<image href="board-emblem-white.svg" x="%d" y="200" width="368" height="368" opacity="0.10"/>' % ((W - 300) // 2 + 45))
-    o.append('<image href="board-emblem.svg" x="%d" y="250" width="300" height="300"/>' % ((W - 300) // 2))
-    o.append(text(W // 2, 690, "Reprisal", 150, INK, 700, "middle", italic=True))
-    o.append(text(W // 2, 780, "TOWER BOSS RAID", 46, ACCENT_SOFT, 600, "middle", spacing=8))
-    o.append(text(W // 2, 880, "Your base was raided a hundred times. This time, the boss comes too.", 36, INK, 400, "middle"))
+    o.append('<image href="board-emblem.svg" x="96" y="250" width="190" height="190"/>')
+    o.append(text(104, 590, "REPRISAL", 168, INK, 800, italic=True))
+    o.append(text(110, 680, "Your base was raided.", 56, ACCENT_SOFT, 500, italic=True))
+    o.append(text(110, 750, "Now the boss comes too.", 56, ACCENT_SOFT, 500, italic=True))
+    x, y, w, h = 1000, 202, 840, 630   # 4:3, as the shot
+    o.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#13040b"/>' % (x, y, w, h))
+    o.append('<image href="banner-shot.png" x="%d" y="%d" width="%d" height="%d" preserveAspectRatio="xMidYMid slice"/>' % (x, y, w, h))
+    o.append('<rect x="%.2f" y="%.2f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-opacity="0.5" stroke-width="2"/>'
+             % (x + 1, y + 1, w - 2, h - 2, ACCENT_SOFT))
     o.append('</svg>')
     return "\n".join(o) + "\n"
 
@@ -36,7 +43,7 @@ def header():
     W, H = 1300, 372
     o = background(W, H)
     # a big white crown behind the red one, offset up and right, faint (PK, 2026-12-06: "the crown, in white, on the back, offset")
-    o.append('<image href="board-emblem-white.svg" x="840" y="40" width="270" height="270" opacity="0.10"/>')
+    o.append('<image href="board-emblem-white.svg" x="862" y="122" width="200" height="200" opacity="0.10"/>')
     o.append('<image href="board-emblem.svg" x="800" y="76" width="220" height="220"/>')
     o.append('</svg>')
     return "\n".join(o) + "\n"
