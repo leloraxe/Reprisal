@@ -1,84 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
 <defs><radialGradient id="bg" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#571a35"/><stop offset="0.5" stop-color="#341021"/><stop offset="1" stop-color="#190611"/></radialGradient></defs>
 <rect width="1920" height="1080" fill="url(#bg)"/>
-<defs><radialGradient id="fire" cx="0.5" cy="1" r="0.75"><stop offset="0" stop-color="#ff5a3c" stop-opacity="0.55"/><stop offset="0.45" stop-color="#b8262a" stop-opacity="0.22"/><stop offset="1" stop-color="#b8262a" stop-opacity="0"/></radialGradient><radialGradient id="halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ff6b5e" stop-opacity="0.45"/><stop offset="1" stop-color="#ff6b5e" stop-opacity="0"/></radialGradient></defs>
-<rect width="1920" height="1080" fill="url(#fire)"/>
-<polygon points="0,1080 0,1042 136,1042 136,1030 136,1010 150,1010 150,1022 164,1022 164,1010 178,1010 178,1030 178,1030 248,1030 248,1000 248,980 262,980 262,992 276,992 276,980 290,980 290,1000 290,1000 350,1000 350,1001 453,1001 453,1050 453,1030 467,1030 467,1042 481,1042 481,1030 495,1030 495,1050 495,1050 605,1050 605,1006 683,1006 683,1055 683,1035 697,1035 697,1047 711,1047 711,1035 725,1035 725,1055 725,1055 790,1055 790,1028 884,1028 884,1036 952,1036 952,1012 1028,1012 1028,997 1109,997 1109,1024 1181,1024 1181,999 1308,999 1308,1005 1308,985 1322,985 1322,997 1336,997 1336,985 1350,985 1350,1005 1350,1005 1475,1005 1475,1006 1623,1006 1623,1002 1749,1002 1749,1046 1837,1046 1837,1039 1974,1039 1920,1080 1920,1080 0,1080" fill="#0c0307" fill-opacity="0.9"/>
-<circle cx="1886" cy="1019" r="3.6" fill="#ff8f84" fill-opacity="0.69"/>
-<circle cx="504" cy="1065" r="3.2" fill="#ff8f84" fill-opacity="0.74"/>
-<circle cx="951" cy="1016" r="2.1" fill="#ff8f84" fill-opacity="0.69"/>
-<circle cx="1917" cy="574" r="2.5" fill="#ff8f84" fill-opacity="0.29"/>
-<circle cx="1600" cy="617" r="2.2" fill="#ff8f84" fill-opacity="0.33"/>
-<circle cx="927" cy="980" r="3.1" fill="#ff8f84" fill-opacity="0.66"/>
-<circle cx="330" cy="983" r="2.4" fill="#ff8f84" fill-opacity="0.66"/>
-<circle cx="1713" cy="854" r="1.5" fill="#ff8f84" fill-opacity="0.54"/>
-<circle cx="307" cy="556" r="3.9" fill="#ff8f84" fill-opacity="0.27"/>
-<circle cx="238" cy="879" r="2.0" fill="#ff8f84" fill-opacity="0.57"/>
-<circle cx="1573" cy="778" r="1.9" fill="#ff8f84" fill-opacity="0.48"/>
-<circle cx="1671" cy="560" r="1.5" fill="#ff8f84" fill-opacity="0.28"/>
-<circle cx="1490" cy="991" r="2.0" fill="#ff8f84" fill-opacity="0.67"/>
-<circle cx="204" cy="605" r="2.6" fill="#ff8f84" fill-opacity="0.32"/>
-<circle cx="1654" cy="927" r="2.4" fill="#ff8f84" fill-opacity="0.61"/>
-<circle cx="333" cy="578" r="3.1" fill="#ff8f84" fill-opacity="0.29"/>
-<circle cx="592" cy="1077" r="2.2" fill="#ff8f84" fill-opacity="0.75"/>
-<circle cx="1665" cy="706" r="3.9" fill="#ff8f84" fill-opacity="0.41"/>
-<circle cx="1795" cy="716" r="3.5" fill="#ff8f84" fill-opacity="0.42"/>
-<circle cx="126" cy="479" r="2.6" fill="#ff8f84" fill-opacity="0.20"/>
-<circle cx="245" cy="986" r="3.1" fill="#ff8f84" fill-opacity="0.66"/>
-<circle cx="354" cy="691" r="2.0" fill="#ff8f84" fill-opacity="0.40"/>
-<circle cx="41" cy="1042" r="1.7" fill="#ff8f84" fill-opacity="0.72"/>
-<circle cx="1628" cy="933" r="3.4" fill="#ff8f84" fill-opacity="0.62"/>
-<circle cx="1670" cy="783" r="2.0" fill="#ff8f84" fill-opacity="0.48"/>
-<circle cx="352" cy="685" r="1.6" fill="#ff8f84" fill-opacity="0.39"/>
-<circle cx="1873" cy="930" r="3.1" fill="#ff8f84" fill-opacity="0.61"/>
-<circle cx="1572" cy="917" r="3.2" fill="#ff8f84" fill-opacity="0.60"/>
-<circle cx="1806" cy="727" r="3.8" fill="#ff8f84" fill-opacity="0.43"/>
-<circle cx="453" cy="978" r="4.1" fill="#ff8f84" fill-opacity="0.66"/>
-<circle cx="1832" cy="701" r="3.0" fill="#ff8f84" fill-opacity="0.41"/>
-<circle cx="167" cy="476" r="1.5" fill="#ff8f84" fill-opacity="0.20"/>
-<circle cx="1650" cy="527" r="3.6" fill="#ff8f84" fill-opacity="0.25"/>
-<circle cx="278" cy="595" r="1.6" fill="#ff8f84" fill-opacity="0.31"/>
-<circle cx="112" cy="965" r="2.2" fill="#ff8f84" fill-opacity="0.65"/>
-<circle cx="378" cy="715" r="2.0" fill="#ff8f84" fill-opacity="0.42"/>
-<circle cx="929" cy="1038" r="1.5" fill="#ff8f84" fill-opacity="0.71"/>
-<circle cx="52" cy="685" r="4.0" fill="#ff8f84" fill-opacity="0.39"/>
-<circle cx="1571" cy="460" r="1.5" fill="#ff8f84" fill-opacity="0.19"/>
-<circle cx="1694" cy="607" r="2.6" fill="#ff8f84" fill-opacity="0.32"/>
-<circle cx="1173" cy="1022" r="3.3" fill="#ff8f84" fill-opacity="0.70"/>
-<circle cx="1592" cy="517" r="3.4" fill="#ff8f84" fill-opacity="0.24"/>
-<circle cx="1655" cy="480" r="2.5" fill="#ff8f84" fill-opacity="0.20"/>
-<circle cx="38" cy="931" r="1.2" fill="#ff8f84" fill-opacity="0.61"/>
-<circle cx="1853" cy="818" r="2.9" fill="#ff8f84" fill-opacity="0.51"/>
-<circle cx="1792" cy="749" r="1.4" fill="#ff8f84" fill-opacity="0.45"/>
-<circle cx="95" cy="888" r="3.7" fill="#ff8f84" fill-opacity="0.58"/>
-<circle cx="1674" cy="767" r="4.0" fill="#ff8f84" fill-opacity="0.47"/>
-<circle cx="113" cy="450" r="3.5" fill="#ff8f84" fill-opacity="0.18"/>
-<circle cx="1907" cy="912" r="3.9" fill="#ff8f84" fill-opacity="0.60"/>
-<circle cx="1893" cy="1026" r="1.5" fill="#ff8f84" fill-opacity="0.70"/>
-<circle cx="968" cy="437" r="3.2" fill="#ff8f84" fill-opacity="0.17"/>
-<circle cx="1479" cy="1020" r="3.1" fill="#ff8f84" fill-opacity="0.70"/>
-<circle cx="914" cy="951" r="4.0" fill="#ff8f84" fill-opacity="0.63"/>
-<circle cx="784" cy="873" r="2.4" fill="#ff8f84" fill-opacity="0.56"/>
-<circle cx="321" cy="546" r="1.5" fill="#ff8f84" fill-opacity="0.26"/>
-<circle cx="84" cy="733" r="2.4" fill="#ff8f84" fill-opacity="0.43"/>
-<circle cx="1475" cy="996" r="1.5" fill="#ff8f84" fill-opacity="0.67"/>
-<circle cx="1717" cy="1046" r="2.3" fill="#ff8f84" fill-opacity="0.72"/>
-<circle cx="600" cy="1025" r="3.8" fill="#ff8f84" fill-opacity="0.70"/>
-<circle cx="489" cy="902" r="2.9" fill="#ff8f84" fill-opacity="0.59"/>
-<circle cx="412" cy="1001" r="3.6" fill="#ff8f84" fill-opacity="0.68"/>
-<circle cx="1835" cy="800" r="1.3" fill="#ff8f84" fill-opacity="0.50"/>
-<circle cx="1578" cy="679" r="2.2" fill="#ff8f84" fill-opacity="0.39"/>
 <image href="board-corners.svg" x="0" y="0" width="1920" height="1080"/>
-<circle cx="960" cy="300" r="260" fill="url(#halo)"/>
-<image href="board-emblem.svg" x="820" y="160" width="280" height="280"/>
-<text x="960" y="590" font-family="Fira Sans" font-size="150" font-weight="700" font-style="italic" text-anchor="middle" fill="#ffffff">Reprisal</text>
-<text x="960" y="670" font-family="Fira Sans" font-size="46" font-weight="600" letter-spacing="8" text-anchor="middle" fill="#ffb9b0">TOWER BOSS RAID</text>
-<text x="960" y="745" font-family="Fira Sans" font-size="34" font-weight="400" text-anchor="middle" fill="#ffffff">Your base was raided a hundred times. This time, the boss comes too.</text>
-<rect x="294" y="800" width="291" height="52" rx="26" fill="#13040b" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
-<text x="440" y="835" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="middle" fill="#ffffff">Scaled to your base</text>
-<rect x="758" y="800" width="402" height="52" rx="26" fill="#13040b" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
-<text x="960" y="835" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="middle" fill="#ffffff">Only bosses you have beaten</text>
-<rect x="1319" y="800" width="321" height="52" rx="26" fill="#13040b" fill-opacity="0.55" stroke="#ff6b5e" stroke-opacity="0.55" stroke-width="2"/>
-<text x="1480" y="835" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="middle" fill="#ffffff">Loot to your inventory</text>
-<text x="960" y="935" font-family="Fira Sans" font-size="28" font-weight="600" letter-spacing="4" text-anchor="middle" fill="#ffb9b0">ZOE  ·  LILY  ·  AXEL  ·  MARCUS  ·  VICTOR  ·  SAYA  ·  BJORN</text>
+<image href="board-emblem.svg" x="810" y="250" width="300" height="300"/>
+<text x="960" y="690" font-family="Fira Sans" font-size="150" font-weight="700" font-style="italic" text-anchor="middle" fill="#ffffff">Reprisal</text>
+<text x="960" y="780" font-family="Fira Sans" font-size="46" font-weight="600" letter-spacing="8" text-anchor="middle" fill="#ffb9b0">TOWER BOSS RAID</text>
+<text x="960" y="880" font-family="Fira Sans" font-size="36" font-weight="400" text-anchor="middle" fill="#ffffff">Your base was raided a hundred times. This time, the boss comes too.</text>
 </svg>
