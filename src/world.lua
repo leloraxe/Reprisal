@@ -7,9 +7,9 @@ return function(X)
   local W = {}
   local path = X.root .. "world-settings.ini"
   local tmp = path .. ".new"
-  -- what config.lua says, kept apart: the six fields of cfg are rewritten when a world brings its own
+  -- what config.lua says, kept apart: the seven fields of cfg are rewritten when a world brings its own
   local base = { chanceStart = cfg.chanceStart, chanceStep = cfg.chanceStep, maxLevel = cfg.maxLevel, minLevel = cfg.minLevel,
-    requireBeaten = cfg.requireBeaten, announce = cfg.announce, bossCancelPercent = cfg.bossCancelPercent }
+    requireBeaten = cfg.requireBeaten, announce = cfg.announce, bossCancelPercent = cfg.bossCancelPercent, bossChoice = cfg.bossChoice }
   local defaults = R.worldDefaults(base)
   local worlds, loaded, unusable = {}, false, nil
   local applied   -- nil: nothing put into cfg yet; "": config.lua; a world key: that world's own values
@@ -101,6 +101,7 @@ return function(X)
     cfg.chanceStart, cfg.chanceStep, cfg.maxLevel = o.chanceStart, o.chanceStep, o.maxLevel
     cfg.requireBeaten, cfg.announce = o.requireBeaten, o.announce
     cfg.bossCancelPercent = o.bossCancelPercent
+    cfg.bossChoice = o.bossChoice
     X.log(values and ("world settings: this world has its own (World Settings page): " .. R.worldLine(values))
       or "world settings: none kept for this world, config.lua decides")
     return true

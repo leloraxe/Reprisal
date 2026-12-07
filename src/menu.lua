@@ -1,4 +1,4 @@
--- Reprisal: its six rows in the game's World Settings screen (the title menu, for a world the player hosts).
+-- Reprisal: its seven rows in the game's World Settings screen (the title menu, for a world the player hosts).
 -- Loaded as `return function(X) ... end`. This is the one file that touches the game's menus, and the only one that uses
 -- NotifyOnNewObject: the screen's classes are loaded when the player opens it, so the hooks are registered then, each behind
 -- a StaticFindObject and a native-flag check, like the raid hooks. A dedicated server never builds this screen: there the
@@ -53,6 +53,8 @@ return function(X)
       "On: one system message names the boss when its wave starts." },
     bossCancelPercent = { "Reprisal: Boss raid cancel price",
       "What the negotiator asks to cancel a boss raid, as a percent of the game's own price: 100-1000%; default: 300%. 100% is the game's price." },
+    randomBoss = { "Reprisal: Random boss",
+      "On: a boss raid can bring any boss your guild is allowed to meet (see the row above), whatever its region, and the whole raid turns to that boss's clan. Off: the raid brings its own region's boss." },
   }
 
   local screens = {}    -- screen name -> its state (the world, the draft, its rows by setting key)
@@ -135,7 +137,7 @@ return function(X)
     column.Slot:SetPosition({ X = position.X + size * 1.3, Y = position.Y })
   end
 
-  -- One of the six rows at the end of the list, spaced like the game's rows.
+  -- One of the seven rows at the end of the list, spaced like the game's rows.
   local function addOwn(panel, row)
     panel:AddChild(row):SetPadding({ Left = 8, Top = 4, Right = 5, Bottom = 0 })
   end
@@ -184,11 +186,11 @@ return function(X)
     end
   end
 
-  -- Put the six rows right under the game's "Enable Raid Events" (PK, 2026-12-05: "right under them"). The list takes a
-  -- row only at its end, so the rows that follow the anchor are taken off and put back after the six, each with its own
+  -- Put the seven rows right under the game's "Enable Raid Events" (PK, 2026-12-05: "right under them"). The list takes a
+  -- row only at its end, so the rows that follow the anchor are taken off and put back after the seven, each with its own
   -- slot settings, all read before anything moves: the game's rows (and another mod's) keep their order and their look.
   -- Growing Grounds moves its rows the same way under its own anchor; the two moves keep each other's order whichever runs
-  -- first. Returns false when the anchor is not a row of the list: the six rows then stay at its end.
+  -- first. Returns false when the anchor is not a row of the list: the seven rows then stay at its end.
   local function place(panel, anchor, group)
     local anchorName = fullName(anchor)
     local count = panel:GetChildrenCount()
@@ -239,7 +241,7 @@ return function(X)
     return true
   end
 
-  -- Make the six rows (or find them again), put them under "Enable Raid Events", and show the draft in them.
+  -- Make the seven rows (or find them again), put them under "Enable Raid Events", and show the draft in them.
   -- Returns true, or false and what is missing. The game's own rows are moved only by place(), never changed.
   local function attach(state)
     state.ready = false
@@ -290,7 +292,7 @@ return function(X)
     if screens[state.name] ~= state then return end
     local ok, done, why = pcall(attach, state)
     if ok and done then
-      X.log("World Settings: Reprisal's six rows are in place (" .. (state.isNew and "a new world" or (state.own and "this world's own values" or "config.lua's values")) .. ")")
+      X.log("World Settings: Reprisal's seven rows are in place (" .. (state.isNew and "a new world" or (state.own and "this world's own values" or "config.lua's values")) .. ")")
       return
     end
     state.tries = state.tries + 1

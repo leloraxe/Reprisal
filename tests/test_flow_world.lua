@@ -183,4 +183,83 @@ T.test("W3 an interrupted write: the whole new file waits beside the old name an
   T.eq(cfg.chanceStart, 0.77)
 end)
 
+-- ================================================================ the seventh value: Random boss (bossChoice per world)
+
+local SIX = { "chanceStartPercent=100", "chanceStepPercent=0", "maxBossLevel=100", "requireBeaten=1", "announce=0", "bossCancelPercent=300" }
+local function withKey(extra)
+  local l = {}
+  for _, x in ipairs(SIX) do l[#l + 1] = x end
+  if extra then l[#l + 1] = extra end
+  return l
+end
+
+local function ninjaRaid(h, w)
+  return F.playAnnounced(h, w, NINJA, { 5, 7, 9 }, "Male_Ninja01", 39)
+end
+
+T.test("W5 Random boss: a world set to Random gets a random boss raid although config.lua says regional", function()
+  local ini = iniOf(WORLD_ID, withKey("randomBoss=1"))
+  local w = withWorld(world(), WORLD_ID)
+  local h = M.boot({ world = w, config = cfgSource(F.ALL7), prepare = writeIni(ini) })   -- the tests' config says bossChoice = "faction"
+  M.script({ 0.999 })
+  local inc = ninjaRaid(h, w)
+  T.contains(h.logText(), "bossChoice=faction", "config.lua is regional")
+  T.contains(h.logText(), "boss chosen at random: GYM_ThunderDragonMan (FireCult) among 7")
+  T.eq(h.members(inc)[1], "GYM_ThunderDragonMan/52/no", "the draw took the last of the seven, not the Ninja boss")
+  T.contains(h.logText(), "random boss On")
+  T.eq(#h.linesWith("raid turned"), 3, "one line per wave: the raid turned to its boss's clan, so the member tables are there although config.lua says faction")
+  T.notContains(h.logText(), WORLD_ID)
+end)
+
+T.test("W5 Random boss: a world set to Regional gets its own region's boss although config.lua says random", function()
+  local ini = iniOf(WORLD_ID, withKey("randomBoss=0"))
+  local w = withWorld(world(), WORLD_ID)
+  local h = M.boot({ world = w, config = cfgSource(F.ALL7 .. "\n" .. F.RANDOM), prepare = writeIni(ini) })
+  M.script({ 0.999 })
+  local inc = ninjaRaid(h, w)
+  T.contains(h.logText(), "bossChoice=random", "config.lua says random")
+  T.eq(h.members(inc)[1], "GYM_MoonQueen/52/no", "the Ninja's own boss")
+  T.eq(#h.linesWith("boss chosen"), 0); T.eq(#h.linesWith("raid turned"), 0)
+  T.contains(h.logText(), "random boss Off")
+end)
+
+T.test("W5 Random boss: a world with no section, or an older six-field ini, follows config.lua's bossChoice", function()
+  -- no section for this world, config.lua regional: the Ninja's own boss
+  local w = withWorld(world(), WORLD_ID)
+  local h = M.boot({ world = w, config = cfgSource(F.ALL7) })
+  M.script({ 0.999 })
+  T.eq(h.members(ninjaRaid(h, w))[1], "GYM_MoonQueen/52/no")
+  -- an ini of the six-field version (no randomBoss key), config.lua random: the world's missing key is config.lua's value
+  local w2 = withWorld(world(), WORLD_ID)
+  local h2 = M.boot({ world = w2, config = cfgSource(F.ALL7 .. "\n" .. F.RANDOM), prepare = writeIni(iniOf(WORLD_ID, SIX)) })
+  M.script({ 0.999 })
+  T.eq(h2.members(ninjaRaid(h2, w2))[1], "GYM_ThunderDragonMan/52/no", "the world's own six values, and config.lua's random")
+  T.contains(h2.logText(), "random boss On")
+  -- the same six-field ini under a regional config: regional
+  local w3 = withWorld(world(), WORLD_ID)
+  local h3 = M.boot({ world = w3, config = cfgSource(F.ALL7), prepare = writeIni(iniOf(WORLD_ID, SIX)) })
+  M.script({ 0.999 })
+  T.eq(h3.members(ninjaRaid(h3, w3))[1], "GYM_MoonQueen/52/no")
+  T.contains(h3.logText(), "random boss Off")
+end)
+
+T.test("W5 Random boss: the world's value is put in cfg at the preparation and given back when another world runs", function()
+  local cfg = baseCfg(); cfg.bossChoice = "faction"
+  local id = WORLD_ID
+  local dir = freshDir("w5-cfg")
+  local f = assert(io.open(dir .. "/world-settings.ini", "wb")); f:write(iniOf(WORLD_ID, withKey("randomBoss=1"))); f:close()
+  local W = loneWorld(dir, cfg, function() return id end)
+  T.eq(cfg.bossChoice, "faction", "nothing is put in cfg before the first sync")
+  W.sync()
+  T.eq(cfg.bossChoice, "random", "this world is Random")
+  id = "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+  W.sync()
+  T.eq(cfg.bossChoice, "faction", "a world with no settings: config.lua's value again")
+  local W2 = loneWorld(freshDir("w5-cfg2"), (function() local c = baseCfg(); c.bossChoice = "random"; return c end)(), WORLD_ID)
+  T.eq(select(2, W2.get(WORLD_ID)), false)
+  T.eq((W2.get(WORLD_ID)).randomBoss, true, "no section: the page shows config.lua's random as On")
+  T.eq(W2.save(WORLD_ID, { randomBoss = false }), true)
+  T.contains(fileText(dir:gsub("w5%-cfg$", "w5-cfg2") .. "/world-settings.ini"), "randomBoss=0\n")
+end)
+
 T.finish("test_flow_world")

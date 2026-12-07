@@ -974,7 +974,7 @@ end)
 -- ================================================================ the settings of a world (World Settings page)
 
 local WID = "0123456789abcdef0123456789ABCDEF"
-local BASE = { chanceStart = 0.05, chanceStep = 0.05, maxLevel = 100, minLevel = 20, requireBeaten = true, announce = false, bossCancelPercent = 300 }
+local BASE = { chanceStart = 0.05, chanceStep = 0.05, maxLevel = 100, minLevel = 20, requireBeaten = true, announce = false, bossCancelPercent = 300, bossChoice = "faction" }
 
 T.test("W1 a world key is 32 hexadecimal characters, upper case; nothing else is one", function()
   T.eq(R.worldKey(WID), "0123456789ABCDEF0123456789ABCDEF")
@@ -986,7 +986,7 @@ end)
 
 T.test("W1 the page's defaults come from config.lua, as the page can hold them", function()
   local d = R.worldDefaults(BASE)
-  T.eq(d.chanceStartPercent, 5); T.eq(d.chanceStepPercent, 5); T.eq(d.maxBossLevel, 100); T.eq(d.requireBeaten, true); T.eq(d.announce, false); T.eq(d.bossCancelPercent, 300)
+  T.eq(d.chanceStartPercent, 5); T.eq(d.chanceStepPercent, 5); T.eq(d.maxBossLevel, 100); T.eq(d.requireBeaten, true); T.eq(d.announce, false); T.eq(d.bossCancelPercent, 300); T.eq(d.randomBoss, false, "bossChoice faction: Random boss reads Off")
   T.eq(math.type(d.chanceStartPercent), "integer"); T.eq(math.type(d.maxBossLevel), "integer")
   local e = R.worldDefaults({ chanceStart = 0.045, chanceStep = 0.5, maxLevel = 0, requireBeaten = false, announce = true })
   T.eq(e.chanceStartPercent, 5, "4.5% is shown as the nearest whole percent")
@@ -995,6 +995,8 @@ T.test("W1 the page's defaults come from config.lua, as the page can hold them",
   T.eq(e.requireBeaten, false); T.eq(e.announce, true)
   T.eq(e.bossCancelPercent, 300, "a config without the line shows the default")
   T.eq(R.worldDefaults({ bossCancelPercent = 255 }).bossCancelPercent, 260, "a price between two steps of 10 takes the nearest")
+  T.eq(R.worldDefaults({ bossChoice = "random" }).randomBoss, true, "config.lua says random: the row reads On")
+  T.eq(R.worldDefaults({ bossChoice = "faction" }).randomBoss, false); T.eq(R.worldDefaults({}).randomBoss, false, "a config without the line: regional")
   T.eq(R.worldDefaults({ bossCancelPercent = 100 }).bossCancelPercent, 100); T.eq(R.worldDefaults({ bossCancelPercent = 1000 }).bossCancelPercent, 1000)
   T.eq(R.worldDefaults({ chanceStart = 1, chanceStep = 0, maxLevel = 57 }).maxBossLevel, 55, "a level between two steps takes the nearest")
 end)
@@ -1017,17 +1019,19 @@ T.test("W1 a world's values are made valid one by one: range, step, kind; what i
   local n = R.worldClean(nil, d)
   for k, x in pairs(d) do T.eq(n[k], x, k) end
   T.eq(R.worldClean({ requireBeaten = false, announce = true }, d).requireBeaten, false, "false is a value, not a missing one")
+  T.eq(R.worldClean({ randomBoss = 1 }, d).randomBoss, true); T.eq(R.worldClean({ randomBoss = true }, d).randomBoss, true)
+  T.eq(R.worldClean({ randomBoss = 0 }, R.worldDefaults({ bossChoice = "random" })).randomBoss, false, "0 is Off, not missing"); T.eq(R.worldClean({ randomBoss = "x" }, d).randomBoss, false, "not a number: the default")
 end)
 
-T.test("W1 the file: worlds in key order, six keys each, read back the same; what is not a world or a key is passed over", function()
+T.test("W1 the file: worlds in key order, seven keys each, read back the same; what is not a world or a key is passed over", function()
   local d = R.worldDefaults(BASE)
   local worlds = {
     [R.worldKey(WID)] = R.worldClean({ chanceStartPercent = 20, chanceStepPercent = 0, maxBossLevel = 60, requireBeaten = false, announce = true }, d),
     ["000000000000000000000000000000AA"] = R.worldClean({}, d),
   }
   local text = R.worldsText(worlds)
-  T.eq(text, R.WORLDS_HEAD .. "\n\n[000000000000000000000000000000AA]\nchanceStartPercent=5\nchanceStepPercent=5\nmaxBossLevel=100\nrequireBeaten=1\nannounce=0\nbossCancelPercent=300\n\n"
-    .. "[0123456789ABCDEF0123456789ABCDEF]\nchanceStartPercent=20\nchanceStepPercent=0\nmaxBossLevel=60\nrequireBeaten=0\nannounce=1\nbossCancelPercent=300\n")
+  T.eq(text, R.WORLDS_HEAD .. "\n\n[000000000000000000000000000000AA]\nchanceStartPercent=5\nchanceStepPercent=5\nmaxBossLevel=100\nrequireBeaten=1\nannounce=0\nbossCancelPercent=300\nrandomBoss=0\n\n"
+    .. "[0123456789ABCDEF0123456789ABCDEF]\nchanceStartPercent=20\nchanceStepPercent=0\nmaxBossLevel=60\nrequireBeaten=0\nannounce=1\nbossCancelPercent=300\nrandomBoss=0\n")
   local back, n = R.parseWorlds(text)
   T.eq(n, 2)
   for id, vals in pairs(worlds) do
@@ -1043,6 +1047,21 @@ T.test("W1 the file: worlds in key order, six keys each, read back the same; wha
   T.eq(got.unknownKey, nil); T.eq(got.maxBossLevel, nil, "4.5 is not a whole number: passed over"); T.eq(got.announce, nil)
   T.eq(select(2, R.parseWorlds("")), 0); T.eq(select(2, R.parseWorlds("\0\1\2")), 0)
   T.eq(R.parseWorlds(nil), nil)
+  -- the seventh key: written 1 / 0, read back, and an ini of the older six-field version still loads (the key is missing: config.lua's value)
+  local rd = R.worldDefaults({ bossChoice = "random" })
+  local seven = R.worldsText({ [R.worldKey(WID)] = R.worldClean({ randomBoss = false }, rd) })
+  T.contains(seven, "bossCancelPercent=300\nrandomBoss=0\n"); T.contains(R.worldsText({ [R.worldKey(WID)] = R.worldClean({}, rd) }), "randomBoss=1\n", "a world that says nothing takes config.lua's random")
+  local seven2 = R.parseWorlds(seven)[R.worldKey(WID)]
+  T.eq(seven2.randomBoss, 0, "read back as the number the file holds")
+  T.eq(R.worldClean(seven2, rd).randomBoss, false, "a stored Off wins over a config that says random")
+  local six = "[" .. WID .. "]\nchanceStartPercent=20\nchanceStepPercent=0\nmaxBossLevel=60\nrequireBeaten=0\nannounce=1\nbossCancelPercent=400\n"
+  local old = R.parseWorlds(six)[R.worldKey(WID)]
+  T.eq(old.randomBoss, nil, "an older file has no such key")
+  T.eq(R.worldClean(old, R.worldDefaults({ bossChoice = "random" })).randomBoss, true, "missing: config.lua's value, random")
+  T.eq(R.worldClean(old, R.worldDefaults({ bossChoice = "faction" })).randomBoss, false, "missing: config.lua's value, regional")
+  T.eq(R.worldClean(old, rd).bossCancelPercent, 400, "the six keys it has are read as before")
+  -- the same seven-field text, read by a parser that knows six keys: the extra line is passed over (the unknown-key rule)
+  T.eq(R.parseWorlds(seven .. "futureKey=1\n")[R.worldKey(WID)].futureKey, nil, "an unknown key never reaches the values")
   local many = {}
   for i = 1, R.MAX_WORLDS + 1 do many[#many + 1] = string.format("[%032X]", i) end
   local none, why = R.parseWorlds(table.concat(many, "\n"))
@@ -1055,11 +1074,17 @@ T.test("W1 a world's values as the raid code reads them, and as a line of the lo
   local o = R.worldOverlay(BASE, v)
   T.eq(o.chanceStart, 0.2); T.eq(o.chanceStep, 0.04); T.eq(o.maxLevel, 60); T.eq(o.requireBeaten, false); T.eq(o.announce, true)
   T.eq(R.worldOverlay({ minLevel = 30 }, R.worldClean({ maxBossLevel = 20 }, d)).maxLevel, 30, "the ceiling never goes under config.lua's floor")
-  T.eq(R.worldLine(v), "boss chance 20% at the first raid, 4% gained per raid, highest boss level 60, beaten bosses only Off, boss raid message On, boss raid cancel price 300%")
+  T.eq(R.worldLine(v), "boss chance 20% at the first raid, 4% gained per raid, highest boss level 60, beaten bosses only Off, boss raid message On, boss raid cancel price 300%, random boss Off")
+  local vr = R.worldClean({ randomBoss = true }, d)
+  T.eq(R.worldOverlay(BASE, vr).bossChoice, "random", "On: bossChoice random"); T.eq(R.worldOverlay(BASE, v).bossChoice, "faction", "Off: faction")
+  T.eq(R.worldOverlay(BASE, R.worldClean({}, R.worldDefaults({ bossChoice = "random" }))).bossChoice, "random", "a world that says nothing, over a random config")
+  T.contains(R.worldLine(vr), "random boss On")
+  T.eq(R.worldShow(R.WORLD_FIELDS[7], true), "On"); T.eq(R.worldShow(R.WORLD_FIELDS[7], false), "Off")
+  T.eq(R.WORLD_FIELDS[7].key, "randomBoss"); T.eq(R.WORLD_FIELDS[7].kind, "switch")
   T.eq(R.worldOverlay(BASE, R.worldClean({ bossCancelPercent = 640 }, d)).bossCancelPercent, 640)
   T.eq(R.worldShow(R.WORLD_FIELDS[6], 640), "640%")
   T.eq(R.worldShow(R.WORLD_FIELDS[2], 0), "Off"); T.eq(R.worldShow(R.WORLD_FIELDS[1], 0), "0%", "only the gain per raid reads Off at 0")
-  T.eq(#R.WORLD_FIELDS, 6)
+  T.eq(#R.WORLD_FIELDS, 7)
   T.eq(R.WORLD_FIELDS[6].key, "bossCancelPercent"); T.eq(R.WORLD_FIELDS[6].min, 100); T.eq(R.WORLD_FIELDS[6].max, 1000); T.eq(R.WORLD_FIELDS[6].step, 10)
 end)
 

@@ -29,7 +29,8 @@ Raids on your bases can now bring a boss:
 - **Regional** by default (`bossChoice = "faction"`): the game picks the raiders from your base's region, and they bring
   that region's boss. **Random** (`bossChoice = "random"`): any boss your guild has beaten can come, anywhere, and the
   whole raid becomes that boss's clan. The mod also tries to switch the raid's title (only when the boss is drawn at the
-  first wave and both raids have the same number of waves); that switch is not yet confirmed in game.
+  first wave and both raids have the same number of waves); that switch is not yet confirmed in game. A hosted world
+  can switch between the two in World Settings ("Reprisal: Random boss").
 - A tower boss comes in the last wave of the raid. An alpha comes in wave 4, or in the last wave of a shorter raid; a
   5-wave raid still sends its wave 5 after it. The waves are always the game's own: Reprisal never adds or cuts one.
 - Tower bosses announce themselves with a system message (`announce`). Alphas come as a surprise.
@@ -46,8 +47,9 @@ Raids on your bases can now bring a boss:
   tested.
 - A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old
   `"pals off"` is read as `"on"`. Still being tested.
-- In a world a player hosts, six values can be set per world in the game's World Settings screen, as rows named
-  "Reprisal: ..." under "Enable Raid Events". A dedicated server reads `config.lua` (or its own section of
+- In a world a player hosts, seven values can be set per world in the game's World Settings screen, as rows named
+  "Reprisal: ..." under "Enable Raid Events". The last one, "Reprisal: Random boss", chooses between Regional (Off, the
+  default of `config.lua`'s `bossChoice`) and Random (On) for that world. A dedicated server reads `config.lua` (or its own section of
   `world-settings.ini`, if one was copied there).
 
 ## Install
