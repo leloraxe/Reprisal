@@ -22,6 +22,8 @@ def banner():
     W, H = 1920, 1080
     o = background(W, H)
     o.append('<image href="board-corners.svg" x="0" y="0" width="%d" height="%d"/>' % (W, H))
+    # the faint white crown behind the red one, offset up and right, as on the header (PK, 2026-12-06)
+    o.append('<image href="board-emblem-white.svg" x="%d" y="200" width="368" height="368" opacity="0.10"/>' % ((W - 300) // 2 + 45))
     o.append('<image href="board-emblem.svg" x="%d" y="250" width="300" height="300"/>' % ((W - 300) // 2))
     o.append(text(W // 2, 690, "Reprisal", 150, INK, 700, "middle", italic=True))
     o.append(text(W // 2, 780, "TOWER BOSS RAID", 46, ACCENT_SOFT, 600, "middle", spacing=8))

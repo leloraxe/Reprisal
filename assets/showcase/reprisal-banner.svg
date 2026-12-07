@@ -2,6 +2,7 @@
 <defs><radialGradient id="bg" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#571a35"/><stop offset="0.5" stop-color="#341021"/><stop offset="1" stop-color="#190611"/></radialGradient></defs>
 <rect width="1920" height="1080" fill="url(#bg)"/>
 <image href="board-corners.svg" x="0" y="0" width="1920" height="1080"/>
+<image href="board-emblem-white.svg" x="855" y="200" width="368" height="368" opacity="0.10"/>
 <image href="board-emblem.svg" x="810" y="250" width="300" height="300"/>
 <text x="960" y="690" font-family="Fira Sans" font-size="150" font-weight="700" font-style="italic" text-anchor="middle" fill="#ffffff">Reprisal</text>
 <text x="960" y="780" font-family="Fira Sans" font-size="46" font-weight="600" letter-spacing="8" text-anchor="middle" fill="#ffb9b0">TOWER BOSS RAID</text>
