@@ -85,7 +85,7 @@ return function(X)
   end
 
   -- `raid <base> [<clan>]`: with a clan (Ninja, Police, Labman...), the next raid at that base becomes that clan's raid with
-  -- its tower boss, whatever the game drew (B.forceDecide): no roll, no gate; members, wave count and title follow the clan.
+  -- its tower boss, whatever the game drew (B.forceDecide): no roll, no gate; members and title follow the clan, the waves stay the game's own.
   handlers.raid = function(args)
     local clan = #args == 2 and args[2] or nil
     if clan then args = { args[1] } end

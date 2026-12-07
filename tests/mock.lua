@@ -565,21 +565,18 @@ function M.newWorld(opts)
     end
   end
 
-  -- A raid's PalInvaderInfo (WaveMax, CurrentWave, BaseCampId). o: base (default the first), waveMax (default 3), current, started
-  -- (false: bIsFirstWaveStarted is false, as live at the wave-1 seam), asManager
-  -- (the manager's InvaderInfo points at it), ignoreWrite (a write to it changes nothing), failWrite (a write raises).
-  -- w.infoWrites lists the writes ({ field, value, inFrame }).
+  -- A raid's PalInvaderInfo (WaveMax, CurrentWave, BaseCampId), a witness: the mod never writes it (the waves are the game's own).
+  -- o: base (default the first), waveMax (default 3), asManager (the manager's InvaderInfo points at it).
+  -- w.infoWrites lists every write made to it ({ field, value, inFrame }); a write is applied, so a test sees what it did.
   w.infoWrites = {}
   function w.addInvaderInfo(o)
     o = o or {}
     local base = o.base or w.bases[1]
     local g = rawget(base, "_p").gid
     local info = newObject("PalInvaderInfo", { BaseCampId = { A = g.A, B = g.B, C = g.C, D = g.D }, WaveMax = o.waveMax or 3,
-      CurrentWave = o.current or 1, InvadeGrade = 3, bIsFirstWaveStarted = o.started ~= false })
+      CurrentWave = 1, InvadeGrade = 3, bIsFirstWaveStarted = true })
     getmetatable(info).__newindex = function(self, k, v)
       w.infoWrites[#w.infoWrites + 1] = { field = k, value = v, inFrame = M.inFrame == true }
-      if o.failWrite then error("write raised") end
-      if o.ignoreWrite then return end
       rawget(self, "_p")[k] = v
     end
     w.add("PalInvaderInfo", info)

@@ -25,7 +25,8 @@ Raids on your bases can now bring a boss:
   that region's boss. **Random** (`bossChoice = "random"`): any boss your guild has beaten can come, anywhere, and the
   whole raid becomes that boss's clan, the raid's title on your screen included (when both raids have the same number of
   waves).
-- A tower boss comes in the last wave. An alpha comes in wave 3 or 4, never 5.
+- A tower boss comes in the last wave of the raid. An alpha comes in wave 3 or 4, never 5. The waves are always the game's
+  own: Reprisal never adds or cuts one.
 - Tower bosses announce themselves with a system message (`announce`). Alphas come as a surprise.
 
 ## Also in the mod

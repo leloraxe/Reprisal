@@ -85,12 +85,15 @@ T.test("F7 no DataTable write, no row assignment, no write to a game object but 
   T.eq(count(g, "m%.CharacterID = "), 2, "member CharacterID: the boss and the turned raid")
   T.eq(count(g, "m%.Otomo = "), 2, "member Otomo: the boss ('no') and the turned raid")
   T.contains(g, "m.Otomo = FName(otomo or \"no\")")
-  T.eq(count(code["src/boss.lua"], "G%.setMemberKind%("), 2, "the turned raid's write in B.turnRaid, and the extra wave's in B.extraWave (config.waveChange)")
-  -- the two numbers the mod writes outside the member array: a negotiator's price and a raid info's wave count, through one helper
+  T.eq(count(code["src/boss.lua"], "G%.setMemberKind%("), 1, "the turned raid's write in B.turnRaid alone")
+  -- the one number the mod writes outside the member array: a negotiator's price, through one helper
   T.eq(count(g, "obj%[field%] = "), 1, "one generic number write, in G.writeNumber")
-  T.eq(count(code["src/boss.lua"], "G%.writeNumber%("), 2)
+  T.eq(count(code["src/boss.lua"], "G%.writeNumber%("), 1)
   T.contains(code["src/boss.lua"], 'G.writeNumber(nz.comp, "InvaderCancelCost", new)')
-  T.contains(code["src/boss.lua"], 'G.writeNumber(info, "WaveMax", want)')
+  -- the waves are the game's own: the mod never writes a raid's wave count, reads no raid info and keeps no field for one
+  for _, f in ipairs(FILES) do
+    for _, word in ipairs({ "WaveMax", "waveChange", "waveTarget", "waveState", "PalInvaderInfo", "invaderInfo" }) do T.eq(count(code[f], word), 0, f .. " has " .. word) end
+  end
   for _, f in ipairs({ "src/hooks.lua", "src/dev.lua", "src/world.lua" }) do T.eq(count(code[f], "G%.writeNumber%("), 0, f) end
   T.eq(count(code["src/hooks.lua"], "G%.finishIncident%("), 0, "the negotiator is sent away from queued tasks only (boss.lua)")
   T.eq(count(code["src/boss.lua"], "G%.setChosenRow%("), 1, "the title is written by B.retitle alone")
@@ -160,10 +163,9 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     stepAt = "X.chance.step(clan)", counted = "true", synced = "true", preClaimed = "true", preRoll = "p",   -- preRoll: the plain pre-roll table of B.claimPreRoll
     group = "copyGid(group)", clan = "R.clanKey(rec.group)", clanWhy = { ["nil"] = true, gwhy = true },
     chosenBoss = { ["pick.id"] = true, ["f.bossId"] = true }, bossFaction = { ["pick.faction"] = true, ["f.faction"] = true }, alphaPick = "pick",
-    forced = "f", wavePlanned = "true", bossWave = "n",   -- the dev force (B.claimForce): a plain table of a base id copy, strings and numbers
+    forced = "f",   -- the dev force (B.claimForce): a plain table of a base id copy, strings and numbers
     alphaGate = "{ keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }",   -- plain values: spawner names set true, a boolean
     turnSkipped = "true", turnGrade = "picked", titleTried = "true", titleRow = "row",
-    waveTarget = "n", waveState = { ['"pending"'] = true, ['"failed"'] = true, ['"ok"'] = true },
     pre = "{ level = level, wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }",
   }
   local seen = 0
@@ -173,7 +175,7 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     local ok = want == value or (type(want) == "table" and want[value] == true)
     T.truthy(ok, "rec." .. field .. " = " .. value)
   end
-  T.eq(seen, 43, "the record fields boss.lua writes (nine more: the dev force, B.claimForce and B.forceDecide)")
+  T.eq(seen, 35, "the record fields boss.lua writes (one more: the dev force, B.claimForce)")
   T.contains(b, "rec.gates[id] = { answer = g.answer, online = g.counts.online }")
   T.contains(b, "local function copyGid(g) return g and { A = g.A, B = g.B, C = g.C, D = g.D } or nil end")
   T.contains(b, "local function copyPos(p) return p and { x = p.x, y = p.y, z = p.z } or nil end")
@@ -196,7 +198,7 @@ T.test("R4 R3 work that must stay out of a hook frame is queued: the loot grant,
   local place = block(b, "function B.place", "function B.followUp")
   T.eq(count(place, "G%.bases%("), 0); T.eq(count(place, "B%.computeLevel%("), 0)
   T.eq(count(b, "B%.computeLevel%("), 2, "its definition and one call: the queued preparation")
-  T.eq(count(b, "G%.bases%("), 5, "the queued preparation, the loot grant, and the queued negotiator and wave tasks (visitorDiag, watchVisitor, writeWaves)")
+  T.eq(count(b, "G%.bases%("), 4, "the queued preparation, the loot grant, and the queued negotiator tasks (visitorDiag, watchVisitor)")
   -- a raid is keyed by address and object name
   T.contains(code["src/game.lua"], 'return addr .. "|" .. name, true')
   T.contains(code["src/hooks.lua"], "local key = G.incidentKey(inc)")
@@ -264,7 +266,7 @@ T.test("shape: pure files hold no loader global, every src file is loaded", func
   end
   local m = code["Scripts/main.lua"]
   for _, name in ipairs({ "text", "rules", "game", "state", "world", "boss", "fight", "hooks", "menu", "dev" }) do T.contains(m, '"' .. name .. '"', name .. " is loaded") end
-  T.eq(count(read("config.lua"), "\n  [%w]+ = "), 28, "config keys")
+  T.eq(count(read("config.lua"), "\n  [%w]+ = "), 27, "config keys")
 end)
 
 
@@ -317,7 +319,7 @@ end)
 
 T.test("R4 the chance: one roll in decide, only for an eligible raid, the counters move through state.lua only", function()
   local b, h = code["src/boss.lua"], code["src/hooks.lua"]
-  T.eq(count(b, "X%.rng%("), 6, "six draws in boss.lua: the chance roll in decide and the same roll made when the negotiator stands (B.preRoll), the pick among the eligible bosses in chooseBoss and among the eligible alphas in chooseAlpha, and the 4-or-5 waves of a tower raid in planWaves and of a forced raid in forceDecide (config.waveChange)")
+  T.eq(count(b, "X%.rng%("), 4, "four draws in boss.lua: the chance roll in decide and the same roll made when the negotiator stands (B.preRoll), the pick among the eligible bosses in chooseBoss and among the eligible alphas in chooseAlpha; no draw for a raid's wave count")
   T.contains(block(b, "function B.chooseBoss", "function B.count"), "X.rng()")
   T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "X.rng()")
   T.eq(count(h, "X%.rng"), 0, "hooks.lua rolls nothing itself")

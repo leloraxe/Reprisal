@@ -198,13 +198,6 @@ return {
   -- hit does not promise a boss: the raid must still have an eligible boss of its kind (a raid of Pals needs alphas switched on).
   bossCancelPercent = 300,
 
-  -- THE WAVES (EXPERIMENTAL, off by default; PK, 2026-12-05: a tower boss raid has 4 or 5 waves at random, an alpha raid 3 to 4, never
-  -- 5). true: when a raid's roll says boss, its LIVE wave count (PalInvaderInfo.WaveMax of the raid) is written: a tower boss raid draws 4
-  -- or 5 and the boss goes in the new last wave (the extra waves repeat the members of the group's last wave); an alpha raid of a group
-  -- of 5 waves is cut to 4 with the alpha in wave 4. Every write is read back and logged; one that fails puts the old behaviour back
-  -- (the boss in the group's last wave, the alpha in wave 4 with wave 5 still coming). It changes how long a raid lasts: switch it on
-  -- only after a test raid on a server with a fresh backup. false: the game's own wave counts.
-  waveChange = false,
   -- The boss's display name in the announcement, by boss id (1 to 40 letters, digits, spaces, dots, dashes, apostrophes). A boss
   -- with no line here is named by its character id.
   bossNames = {

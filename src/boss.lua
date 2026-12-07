@@ -10,8 +10,6 @@ return function(X)
   -- WithDelay(0, ...) call) and runs on the game thread after the hook returned.
   B.DEFER_MS = 0
   B.RETRY_MS = 3000
-  B.WAVE_RETRY_MS, B.WAVE_TRIES = 2000, 30   -- the wave count waits for the game's first wave: every 2 s, 60 s at most
-  B.WAVE_CHECK_MS = 5000                      -- then it is read again, in case the game sets its own count once more
   B.FORCE_SECONDS = 900   -- a forced raid (dev `raid <base> <clan>`) waits this long for its raid, then is dropped
   B.FOLLOW_MS = 15000
 
@@ -411,7 +409,6 @@ return function(X)
       end
       local last = rec.bossWave or rec.total
       if rec.wantBoss and not rec.decided and last and rec.wave < last then B.decide(rec, rec.wantBoss) end
-      if rec.decided == "hit" then B.afterHit(key, rec) end
     end)
   end
 
@@ -568,8 +565,7 @@ return function(X)
     local row = X.prep.firstRows and X.prep.firstRows[tgroup]
     if not row then return kept("no wave-1 row of " .. tostring(tgroup) .. " in the raid table") end
     local mine, theirs = X.prep.waves and X.prep.waves[group], X.prep.waves and X.prep.waves[tgroup]
-    local live = rec.forced and rec.waveTarget or mine   -- a forced raid's wave count is written to the clan's own
-    if not live or live ~= theirs then
+    if not mine or mine ~= theirs then
       return kept(string.format("%s has %s waves and %s has %s", tostring(group), tostring(mine or "?"), tgroup, tostring(theirs or "?")))
     end
     local was = rec.row
@@ -928,121 +924,6 @@ return function(X)
     return p
   end
 
-  -- THE WAVES (config.waveChange, experimental). Plain values, run when the roll says boss, once per raid.
-  -- A tower raid draws 4 or 5 waves (X.rng) and the boss goes in the new last wave; an alpha raid of a 5-wave group is cut to 4
-  -- with the alpha already in wave 4. The live count is PalInvaderInfo.WaveMax of the raid's base, written from a queued task and
-  -- read back; a write that fails or does not stay puts today's behaviour back (B.waveFailed).
-  function B.planWaves(key, rec)
-    local total, alpha = rec.total, rec.alphaRaid == true
-    local function say(text) X.log("waves: " .. text) end
-    if not total then say("left as they are, the group's wave count is unknown"); return end
-    if not alpha and rec.wave >= total then
-      say(string.format("left as they are, the roll came at wave %d, the group's last of %d", rec.wave, total))
-      return
-    end
-    local draw = (not alpha) and X.rng() or nil
-    local n = R.wavePlan(alpha, total, draw)
-    if not n then say(string.format("an alpha raid of a group of %d waves keeps them", total)); return end
-    if n == total then say(string.format("the draw (%d) is the group's own wave count, nothing to write", n)); return end
-    rec.waveTarget = n
-    rec.waveState = "pending"
-    if not alpha then rec.bossWave = n end
-    say(string.format("%s raid of a group of %d waves: %d waves%s, the live wave count is written next", alpha and "an alpha" or "a tower boss", total, n,
-      draw and string.format(" (drew %.3f)", draw) or ""))
-    G.later(B.DEFER_MS, function() B.writeWaves(key, rec) end)
-  end
-
-  function B.waveFailed(rec, why)
-    rec.waveState = "failed"
-    if not rec.alphaRaid then rec.bossWave = nil end
-    X.log("waves: NOT changed (" .. tostring(why) .. "), the raid goes on as before: " ..
-      (rec.alphaRaid and "the alpha stays in wave " .. tostring(rec.bossWave or R.ALPHA_LAST_WAVE) .. " and the group's wave 5 still comes"
-        or ("the boss goes in the group's last wave, " .. tostring(rec.total))))
-  end
-
-  -- Seen live 2026-12-06: at the wave-1 seam the raid's PalInvaderInfo still read WaveMax=0 and bIsFirstWaveStarted=false, and
-  -- the game set its own count after a write made then. So the write waits until the game has started the first wave, and the
-  -- count is read again B.WAVE_CHECK_MS later: a count the game set back is a failed write (B.waveFailed).
-  local function waveInfo(key, rec)
-    local gid = rec.pre and rec.pre.gid
-    if not gid then
-      local inc = G.incidentByKey(key)
-      local base = inc and G.targetBase(inc, G.bases())
-      gid = base and base.gid
-    end
-    if not gid then return nil, "the raided base could not be found" end
-    local info, how = G.invaderInfo(gid)
-    if not info then return nil, "no PalInvaderInfo for the base: " .. tostring(how) end
-    return info, how
-  end
-
-  function B.writeWaves(key, rec, tries)
-    tries = tries or 0
-    if rec.waveState ~= "pending" then return end   -- given up meanwhile (B.waveGiveUp)
-    local info, how = waveInfo(key, rec)
-    if not info then return B.waveFailed(rec, how) end
-    local okS, started = G.read(info, "bIsFirstWaveStarted")
-    if not (okS and started == true and (G.readNum(info, "WaveMax") or 0) > 0) then
-      if tries >= B.WAVE_TRIES then
-        return B.waveFailed(rec, string.format("the game had not started the raid's first wave after %d s (%s)", B.WAVE_TRIES * B.WAVE_RETRY_MS // 1000, G.invaderInfoText(info)))
-      end
-      if tries == 0 then X.log("waves: the raid's wave info is not set yet (" .. G.invaderInfoText(info) .. "): the write waits for the game's first wave") end
-      G.later(B.WAVE_RETRY_MS, function() B.writeWaves(key, rec, tries + 1) end)
-      return
-    end
-    X.log("waves: the raid's PalInvaderInfo found by " .. how .. ": " .. G.invaderInfoText(info))
-    local want = rec.waveTarget
-    local ok, back, err = G.writeNumber(info, "WaveMax", want)
-    if ok and back == want then
-      rec.waveState = "ok"
-      X.log(string.format("waves: WaveMax written, %d (reads back %s) | %s", want, X.text.fmt(back), G.invaderInfoText(info)))
-      G.later(B.WAVE_CHECK_MS, function() B.checkWaves(key, rec) end)
-    else
-      B.waveFailed(rec, string.format("WaveMax %s, reads %s, wanted %d", ok and "written" or ("write failed: " .. tostring(err)), X.text.fmt(back), want))
-    end
-  end
-
-  function B.checkWaves(key, rec)
-    if rec.waveState ~= "ok" then return end
-    local info, how = waveInfo(key, rec)
-    if not info then X.log("waves: the count could not be read again (" .. tostring(how) .. ")"); return end
-    local now = G.readNum(info, "WaveMax")
-    if now == rec.waveTarget then
-      X.log(string.format("waves: WaveMax still %d after %d s", now, B.WAVE_CHECK_MS // 1000))
-    else
-      B.waveFailed(rec, string.format("the game set WaveMax back to %s after the write", X.text.fmt(now)))
-    end
-  end
-
-  -- The record's live wave count: the written one, or the group's own.
-  function B.liveTotal(rec)
-    if rec.waveTarget and rec.waveState ~= "failed" then return rec.waveTarget end
-    return rec.total
-  end
-
-  -- The write did not answer before the group's last wave: today's behaviour (hook frame, plain values).
-  function B.waveGiveUp(rec)
-    if rec.waveState == "pending" and rec.total and rec.wave >= rec.total then B.waveFailed(rec, "no answer before the group's last wave") end
-  end
-
-  -- A wave beyond the group's own: the members of the group's last wave, on the slots the game gave (never grows the array).
-  function B.extraWave(inc, rec, group)
-    local n, why = G.memberCount(inc)
-    if not n or n < 1 then
-      X.log(string.format("waves: wave %d is beyond the group's own %d and the game gave it no member (%s): the array is not grown", rec.wave, rec.total, tostring(why or "empty")))
-      return false
-    end
-    local plan, pwhy = R.turnPlan(X.prep.members, group, rec.total, n)
-    if not plan then X.log("waves: wave " .. rec.wave .. " beyond the group's own keeps the game's members: " .. tostring(pwhy)); return false end
-    local done = 0
-    for i, slot in ipairs(plan.slots) do
-      if G.setMemberKind(inc, i, slot.id, slot.otomo) then done = done + 1 end
-    end
-    X.log(string.format("waves: wave %d is beyond the group's own %d: its %d members are those of wave %d of %s%s", rec.wave, rec.total, n, plan.wave, group,
-      done < n and (" (" .. (n - done) .. " not written)") or ""))
-    return done > 0
-  end
-
   -- DEVELOPER: a forced raid (dev `raid <base> <clan>`). At the raid's start, outside any frame: the pending force is taken by
   -- the first raid at its base, or dropped when it waited longer than B.FORCE_SECONDS.
   function B.claimForce(rec, base)
@@ -1058,41 +939,23 @@ return function(X)
     X.log("dev force: this raid at base " .. f.index .. " becomes " .. f.faction .. " with " .. f.bossId)
   end
 
-  -- At the forced raid's first wave (hook frame, plain values): no roll and no gate, the boss is the clan's; the wave count
-  -- becomes that of the clan's group of the raid's grade, written like config.waveChange's (B.writeWaves), so the boss comes in
-  -- the clan's last wave and the title can follow.
-  function B.forceDecide(key, rec, group)
+  -- At the forced raid's first wave (hook frame, plain values): no roll and no gate, the boss is the clan's. The raid keeps the
+  -- game's own waves: writing PalInvaderInfo.WaveMax cannot add one (the game ends a raid at its table's last wave, whatever the
+  -- count, and sends no other; seen live twice on 2026-12-06), so the mod never writes it. The
+  -- boss comes in that last wave (rec.total) and the members are turned to the clan's own by B.turnRaid, wave by wave.
+  function B.forceDecide(rec, group)
     local f = rec.forced
     B.count(rec)
     rec.decided = "hit"
     rec.bossRaid = true
     rec.chosenBoss = f.bossId
     rec.bossFaction = f.faction
-    -- config.waveChange draws nothing for it: the clan's count is the plan
-    rec.wavePlanned = true
     local _, grade = R.parseGroup(group)
     if type(grade) ~= "number" then grade = R.groupGrade(group) end
     local tgroup = R.targetGroup(f.faction, grade)
     local own = tgroup and X.prep.waves and X.prep.waves[tgroup]
-    local n, drew = own, nil
-    if own and cfg.waveChange then   -- a tower boss raid has 4 or 5 waves (PK), a forced one too
-      drew = X.rng()
-      n = R.wavePlan(false, own, drew)
-    end
-    X.log(string.format("dev force: %s (%s waves) turns to %s (%s waves), boss %s%s", tostring(group), tostring(rec.total or "?"),
-      tostring(tgroup or "no group of that grade"), tostring(own or "?"), f.bossId,
-      drew and string.format(" | waveChange: %d waves (drew %.3f)", n, drew) or ""))
-    if n and rec.total and n ~= rec.total then
-      rec.waveTarget = n
-      rec.waveState = "pending"
-      rec.bossWave = n
-      G.later(B.DEFER_MS, function() B.writeWaves(key, rec) end)
-    end
-  end
-
-  -- A raid's roll said boss: the waves (the price was set when its negotiator stood).
-  function B.afterHit(key, rec)
-    if cfg.waveChange and not rec.wavePlanned then rec.wavePlanned = true; B.planWaves(key, rec) end
+    X.log(string.format("dev force: %s (%s waves) turns to %s (%s waves), boss %s in the game's last wave (%s)", tostring(group), tostring(rec.total or "?"),
+      tostring(tgroup or "no group of that grade"), tostring(own or "?"), f.bossId, tostring(rec.total or "?")))
   end
 
   X.boss = B

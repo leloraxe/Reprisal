@@ -973,7 +973,7 @@ return function(X)
     return scanned, boss, gym
   end
 
-  -- ---------------------------------------------------------------- the negotiator and the raid's wave count
+  -- ---------------------------------------------------------------- the negotiator
 
   -- The negotiator of a visitor incident: the visitor incident's MemberController holds the AI controller of each visitor; the
   -- controller's pawn is the character, and the negotiator is the one whose actor has a PalNegotiatorComponent (the game's own
@@ -1001,7 +1001,7 @@ return function(X)
   end
 
   -- Write one number field and read it back. Returns ok (the write raised nothing), the value read back (or nil). The only writes
-  -- of this file outside the raid's member array: a negotiator's InvaderCancelCost and a raid info's WaveMax.
+  -- of this file outside the raid's member array: a negotiator's InvaderCancelCost.
   function G.writeNumber(obj, field, value)
     local ok, err = pcall(function() obj[field] = value end)
     if not ok then return false, nil, tostring(err) end
@@ -1012,41 +1012,6 @@ return function(X)
   -- use), and remove the visitor's body when it is still standing. Called from queued tasks only.
   function G.finishIncident(inc) return G.call(inc, "Finish") end
   function G.destroyActor(actor) return G.call(actor, "K2_DestroyActor") end
-
-  -- The raid's PalInvaderInfo for one base (BaseCampId): the manager's InvaderInfo first, then every PalInvaderInfo actor.
-  -- Returns the object and how it was found, or nil and what was seen. `gid` is a plain guid copy.
-  function G.invaderInfo(gid)
-    local want = G.guidKey(gid)
-    local function matches(info)
-      local ok, v = G.read(info, "BaseCampId")
-      local g = ok and G.guidOf(v) or nil
-      return g ~= nil and G.guidKey(g) == want
-    end
-    local mgr = G.manager()
-    local seen = {}
-    if mgr then
-      local info = G.readObj(mgr, "InvaderInfo")
-      if info then
-        if matches(info) then return info, "PalInvaderManager.InvaderInfo" end
-        seen[#seen + 1] = "manager.InvaderInfo is another base's"
-      else
-        seen[#seen + 1] = "manager.InvaderInfo is empty"
-      end
-    else
-      seen[#seen + 1] = "no manager"
-    end
-    local list = G.live("PalInvaderInfo")
-    for _, info in ipairs(list) do
-      if matches(info) then return info, "FindAllOf PalInvaderInfo (" .. #list .. ")" end
-    end
-    seen[#seen + 1] = #list .. " PalInvaderInfo actor(s), none for this base"
-    return nil, table.concat(seen, "; ")
-  end
-
-  function G.invaderInfoText(info)
-    return string.format("WaveMax=%s CurrentWave=%s InvadeGrade=%s bIsFirstWaveStarted=%s", X.text.fmt(G.readNum(info, "WaveMax")),
-      X.text.fmt(G.readNum(info, "CurrentWave")), X.text.fmt(G.readNum(info, "InvadeGrade")), G.str(select(2, G.read(info, "bIsFirstWaveStarted"))))
-  end
 
   -- ---------------------------------------------------------------- the announcement
 

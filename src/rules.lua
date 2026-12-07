@@ -13,7 +13,7 @@ local DEFAULTS = {
   bossChoice = "faction",
   alphas = true,
   fightBack = true,
-  bossCancelPercent = 300, negotiator = "on", waveChange = false, palShare = 33,
+  bossCancelPercent = 300, negotiator = "on", palShare = 33,
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
 }
 
@@ -296,10 +296,6 @@ function R.checkConfig(raw)
   elseif raw.negotiator ~= nil then
     notes[#notes + 1] = "config negotiator must be \"on\" or \"off\", using \"on\""
   end
-  cfg.waveChange = raw.waveChange == true   -- experimental, off unless the config says true
-  if raw.waveChange ~= nil and type(raw.waveChange) ~= "boolean" then
-    notes[#notes + 1] = "config waveChange must be true or false, using false"
-  end
   cfg.bodySeconds = integer(raw.bodySeconds, 0, 600, DEFAULTS.bodySeconds, "bodySeconds", notes)   -- 0: bodies stay
   cfg.bossNames = {}
   if raw.bossNames ~= nil and type(raw.bossNames) ~= "table" then
@@ -486,7 +482,7 @@ function R.alphaEligible(list, level, requireBeaten, gate, gateUnreadable, regio
   return "yes", out, counts, guessed
 end
 
--- ---------------------------------------------------------------- the negotiator, the cancel price, the waves
+-- ---------------------------------------------------------------- the negotiator, the cancel price
 
 -- The negotiator's price of a boss raid: whole number, rounded down, percent of the game's own price (100 = unchanged).
 function R.cancelPrice(old, percent)
@@ -498,20 +494,6 @@ end
 -- is rolled when he stands). "off": always.
 function R.negotiatorLeaves(mode)
   return mode == "off"
-end
-
--- PK's waves: a tower-boss raid has 4 or 5 waves at random, an alpha raid 3 to 4, never 5. r: a draw in [0, 1).
-R.WAVES_TOWER = { 4, 5 }
-R.WAVES_ALPHA_MAX = 4
--- The live wave count a boss raid of this kind should have, and whether it differs from the group's own total.
--- alpha: only a group of more than 4 waves is cut (to 4); a tower raid draws 4 or 5. Returns count (or nil: leave it) and the draw used.
-function R.wavePlan(alpha, total, r)
-  if math.type(total) ~= "integer" or total < 1 then return nil end
-  if alpha then
-    if total > R.WAVES_ALPHA_MAX then return R.WAVES_ALPHA_MAX end
-    return nil
-  end
-  return R.WAVES_TOWER[R.pickIndex(r, #R.WAVES_TOWER)]
 end
 
 -- ---------------------------------------------------------------- waves

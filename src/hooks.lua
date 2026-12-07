@@ -45,7 +45,7 @@ return function(X)
         local n = 0
         for _ in pairs(p.waves) do n = n + 1 end
         X.log(string.format("raid table read: %d rows, %d groups (%s)", #rows, n, how))
-        if cfg.bossChoice == "random" or cfg.waveChange or cfg.dev then   -- dev: the forced raid (`raid <base> <clan>`) turns too
+        if cfg.bossChoice == "random" or cfg.dev then   -- dev: the forced raid (`raid <base> <clan>`) turns too
           p.members = R.memberTable(rows)   -- group -> wave -> kinds of member: what a raid turned to another clan is made of
           p.firstRows = R.firstRows(rows)   -- group -> wave-1 row name: the title a turned raid takes (B.retitle)
           local withMembers = 0
@@ -260,22 +260,15 @@ return function(X)
     X.log(string.format("wave %d/%s of %s (%s)%s%s", rec.wave, total and tostring(total) or "?", group, faction or "Pals", mark,
       (rec.wave == 1 and rec.fromInit) and ", prepared at the raid's start" or ""))
     -- an alpha raid decides by its own wave at the latest: a roll after it could say boss with no wave left to place it
-    if rec.forced and not rec.decided then B.forceDecide(key, rec, group) end   -- dev: no roll, the clan's boss
+    if rec.forced and not rec.decided then B.forceDecide(rec, group) end   -- dev: no roll, the clan's boss
     if not rec.decided and (not rec.bossWave or rec.wave <= rec.bossWave) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
-    if rec.decided == "hit" then B.afterHit(key, rec) end   -- the waves of a boss raid (plain values, work queued)
-    B.waveGiveUp(rec)
     at = rec.bossWave or total
     isLast = at ~= nil and rec.wave == at
     if alphaRaid and rec.alphaPick then bossId = rec.alphaPick.id end
-    local turned = false
     if random and rec.chosenBoss then
       bossId = rec.chosenBoss
       -- from the wave of the choice on, the whole raid is the boss's clan (before the boss is written into slot 1)
-      if rec.bossRaid and total and rec.wave <= (B.liveTotal(rec) or total) and not rec.bossWritten then turned = B.turnRaid(inc, rec, group) end
-    end
-    -- a wave beyond the group's own (config.waveChange): the members of the group's last wave, unless the turned raid has them
-    if rec.bossRaid and not rec.alphaRaid and not turned and total and rec.wave > total and rec.waveTarget and rec.waveState ~= "failed" and not rec.bossWritten then
-      B.extraWave(inc, rec, group)
+      if rec.bossRaid and total and rec.wave <= total and not rec.bossWritten then B.turnRaid(inc, rec, group) end
     end
     if R.takeBossTurn(rec) then
       local ok = B.place(inc, rec, bossId, group, key)
@@ -325,7 +318,7 @@ return function(X)
     -- the raid is over for this mod once no wave of it is left: then the same key can never carry its count into another
     -- raid. A wave still to come (wave 5 of a 5-wave raid whose alpha came at wave 4) keeps the record, so it is not taken for
     -- a new raid that counts and rolls again (review of 2026-12-05); lootGiven blocks a second loot.
-    local last = B.liveTotal(rec)
+    local last = rec.total
     if not last or rec.wave >= last then tracker:drop(key) end
     if not G.later(B.DEFER_MS, function() B.grantLoot(rec, G.actorPos(actor)) end) then X.log("loot NOT granted: the game-thread timer could not be set") end
   end

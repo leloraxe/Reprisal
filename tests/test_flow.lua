@@ -981,7 +981,7 @@ T.test("P8 dev on: raid <base> asks the native route, refused with a raid alread
   T.eq(#w2.managerCalls, 0)
 end)
 
-T.test("P8 dev force: raid <base> <clan> turns the next raid there, a raid of Pals too, into that clan with its boss, its wave count and its title", function()
+T.test("P8 dev force: raid <base> <clan> turns the next raid there, a raid of Pals too, into that clan with its boss in the game's last wave; no wave count is written", function()
   local h, w = devBoot()
   local info = w.addInvaderInfo({ asManager = true, waveMax = 4 })
   local ok, text = h.send("raid 1 Ninja")
@@ -991,82 +991,31 @@ T.test("P8 dev force: raid <base> <clan> turns the next raid there, a raid of Pa
   T.eq(ok, false); T.contains(text, "no boss for clan 'Nobody'")
   local inc = announced(h, w, "154", M.crowd(9, "LizardMan", 40))   -- the game drew a raid of Pals of 4 waves
   local seen = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     if i > 1 then M.refill(inc, M.crowd(9, "LizardMan", 40)) end
     h.wave(inc)
     seen[i] = h.members(inc)
   end
   T.contains(h.logText(), "dev force: this raid at base 1 becomes Ninja with GYM_MoonQueen")
-  T.contains(h.logText(), "dev force: Invader_Group_Monster_Grade4_Sakurajima (4 waves) turns to Invader_Group_NPC_Grade4_Ninja (3 waves), boss GYM_MoonQueen")
-  T.eq(rawget(info, "_p").WaveMax, 3, "the Ninja's wave count")
-  T.contains(h.logText(), "raid title turned to Invader_Group_NPC_Grade4_Ninja (row 142, was 154)")
-  T.eq(M.str(inc.ChosenInvaderDataRowName), "142")
-  T.eq(#h.linesWith("raid turned to Ninja"), 3, "every wave is the Ninja's")
+  T.contains(h.logText(), "dev force: Invader_Group_Monster_Grade4_Sakurajima (4 waves) turns to Invader_Group_NPC_Grade4_Ninja (3 waves), boss GYM_MoonQueen in the game's last wave (4)")
+  T.eq(#w.infoWrites, 0, "nothing is written to the raid's info"); T.eq(rawget(info, "_p").WaveMax, 4, "the game's own wave count")
+  T.eq(#h.linesWith("waves:"), 0)
+  T.eq(M.str(inc.ChosenInvaderDataRowName), "154", "the title is kept: the game's 4 waves against the Ninja's 3")
+  T.contains(h.logText(), "raid title kept as Invader_Group_Monster_Grade4_Sakurajima: Invader_Group_Monster_Grade4_Sakurajima has 4 waves and Invader_Group_NPC_Grade4_Ninja has 3")
+  T.eq(#h.linesWith("raid turned to Ninja"), 4, "every wave is the Ninja's, the last one the Ninja's last wave again")
   T.truthy(seen[1][1]:match("^Male_Ninja") or seen[1][1]:match("Ninja"), "wave 1 is ninjas: " .. tostring(seen[1][1]))
-  T.truthy(seen[3][1]:match("^GYM_MoonQueen/"), "Saya leads wave 3, the Ninja's last: " .. tostring(seen[3][1]))
+  T.falsy(seen[3][1]:match("^GYM_"), "no boss in wave 3: the game sends a 4th")
+  T.truthy(seen[4][1]:match("^GYM_MoonQueen/"), "Saya leads wave 4, the game's last: " .. tostring(seen[4][1]))
   T.eq(#h.linesWith("alpha raid"), 0, "no alpha in a forced raid")
   T.eq(#h.linesWith("boss chance"), 0, "no roll")
   T.eq(#h.linesWith("older record under this raid's key was dropped"), 0)
+  -- the boss dies in the last wave: the raid is over, the loot is given once
+  h.dead(inc, "GYM_MoonQueen"); M.runOnce()
+  T.eq(#h.linesWith("loot granted"), 1)
   -- the force is used once: the next raid at the base is the game's own
   local inc2 = announced(h, w, "154", M.crowd(9, "LizardMan", 40), { name = "Second" })
   h.wave(inc2)
   T.eq(#h.linesWith("dev force: this raid"), 1, "taken once")
-end)
-
-T.test("P8 dev force: the wave count waits for the game's first wave, and a count the game sets back moves the boss to the real last wave (seen live 2026-12-06)", function()
-  local function play(setBack)
-    local h, w = devBoot()
-    local info = w.addInvaderInfo({ asManager = true, waveMax = 0, current = 0, started = false })   -- as live at the wave-1 seam
-    h.send("raid 1 Ninja")
-    local inc = announced(h, w, "154", M.crowd(9, "LizardMan", 40))
-    h.wave(inc)
-    M.runOnce()
-    T.contains(h.logText(), "waves: the raid's wave info is not set yet (WaveMax=0 CurrentWave=0 InvadeGrade=3 bIsFirstWaveStarted=false): the write waits for the game's first wave")
-    T.eq(#w.infoWrites, 0, "nothing written before the game starts the wave")
-    local p = rawget(info, "_p")
-    p.bIsFirstWaveStarted, p.WaveMax, p.CurrentWave = true, 4, 1   -- the game sets its own count
-    M.runOnce()
-    T.eq(p.WaveMax, 3, "then the write")
-    if setBack then p.WaveMax = 4 end
-    M.runOnce()
-    local seen = { h.members(inc) }
-    for i = 2, 4 do
-      M.refill(inc, M.crowd(9, "LizardMan", 40)); h.wave(inc); seen[i] = h.members(inc)
-    end
-    return h, seen
-  end
-  local h, seen = play(false)
-  T.contains(h.logText(), "waves: WaveMax written, 3 (reads back 3)")
-  T.contains(h.logText(), "waves: WaveMax still 3 after 5 s")
-  T.truthy(seen[3][1]:match("^GYM_MoonQueen/"), "Saya in wave 3: " .. tostring(seen[3][1]))
-  local h2, seen2 = play(true)
-  T.contains(h2.logText(), "waves: NOT changed (the game set WaveMax back to 4 after the write)")
-  T.falsy(seen2[3][1]:match("^GYM_"), "no boss in wave 3 when the game keeps 4")
-  T.truthy(seen2[4][1]:match("^GYM_MoonQueen/"), "Saya leads the real last wave, 4: " .. tostring(seen2[4][1]))
-  T.eq(#h2.linesWith("raid turned to Ninja"), 4, "wave 4 is the Ninja's too")
-  T.eq(#h2.linesWith("older record under this raid's key was dropped"), 0)
-end)
-
-T.test("P8 dev force with waveChange on: the forced raid draws 4 or 5 waves like any tower boss raid, the boss in the last", function()
-  local w, base = world()
-  local obs = M.newObject("PalInvaderBaseCampObserver", { TargetBaseCampID = { A = base.gid.A, B = base.gid.B, C = base.gid.C, D = base.gid.D }, bIsInvading = false })
-  rawget(w.manager, "_p").Observers = M.tmap({ { base.gid, obs } })
-  local info = w.addInvaderInfo({ asManager = true, waveMax = 3 })
-  local h = M.boot({ world = w, config = cfgSource("cfg.dev = true\ncfg.waveChange = true") })
-  M.script({ 0.3 })   -- the first of 4 or 5
-  h.send("raid 1 Police")
-  local inc = announced(h, w, "139", M.crowd(6, "Male_Ninja01", 39))   -- the game drew a ninja raid of 3 waves
-  local seen = {}
-  for i = 1, 4 do
-    if i > 1 then M.refill(inc, M.crowd(8, "Male_Ninja01", 39)) end
-    h.wave(inc)
-    seen[i] = h.members(inc)
-  end
-  T.contains(h.logText(), "dev force: Invader_Group_NPC_Grade3_Ninja (3 waves) turns to Invader_Group_NPC_Police (3 waves), boss GYM_Horus | waveChange: 4 waves (drew 0.300)")
-  T.eq(rawget(info, "_p").WaveMax, 4)
-  T.eq(#h.linesWith("raid turned to Police"), 4, "wave 4 is the Police's too")
-  T.falsy(seen[3][1]:match("^GYM_"), "no boss in wave 3")
-  T.truthy(seen[4][1]:match("^GYM_Horus/"), "Marcus leads wave 4: " .. tostring(seen[4][1]))
 end)
 
 T.test("P8 dev on: the roster verb names the failing step", function()
@@ -4925,9 +4874,11 @@ T.test("NP regression: a 5-wave alpha raid whose alpha dies after wave 4 and bef
   T.contains(chanceLines(h)[2], "boss chance: step 0, ")
 end)
 
--- ================================================================ WV the waves of a boss raid (config.waveChange, experimental)
+-- ================================================================ NW the waves are the game's own: nothing writes WaveMax
 
-local WAVES = "cfg.waveChange = true\ncfg.negotiator = 'on'\ncfg.bossCancelPercent = 100"
+-- A raid's PalInvaderInfo stands in the world as a witness (w.infoWrites lists every write to it). The game ends a raid at its table's
+-- last wave and sends none beyond it, so the boss goes in that wave (seen live twice, 2026-12-06: a 5th wave planned for a 4-wave
+-- group never came, and with it no boss).
 local function waveRaid(h, w, counts)
   local inc = raid(w)
   local seen = {}
@@ -4937,164 +4888,50 @@ local function waveRaid(h, w, counts)
   return inc, seen
 end
 
-T.test("WV off by default: no draw, no write, no lookup of the raid's info; the boss goes in the group's own last wave", function()
+T.test("NW a tower boss raid: the boss in the group's own last wave, no draw, nothing written to the raid's info, even with an old waveChange = true in config.lua", function()
   local w = world()
   local info = w.addInvaderInfo({ asManager = true })
-  local h = M.boot({ world = w })
-  T.contains(h.logText(), "waveChange=false")
+  local h = M.boot({ world = w, config = cfgSource("cfg.waveChange = true") })
+  T.notContains(h.logText(), "waveChange")
+  T.eq(#h.linesWith("config:"), 1)
   local c = M.script({ 0.9 })
-  local inc, seen = waveRaid(h, w, { 5, 7, 9 })
+  local _, seen = waveRaid(h, w, { 5, 7, 9 })
   T.eq(c.calls, 0, "no draw")
   T.eq(#w.infoWrites, 0); T.eq(rawget(info, "_p").WaveMax, 3)
+  T.falsy(seen[2][1]:match("^GYM_"), "no boss before the last wave")
   T.eq(seen[3][1], "GYM_MoonQueen/52/no")
   T.eq(#h.linesWith("waves:"), 0)
+  T.eq(#h.linesWith("boss INTENT"), 1)
 end)
 
-T.test("WV tower raid: 4 waves drawn: WaveMax written and read back, the extra wave repeats the last wave's members, the boss in wave 4", function()
+T.test("NW a random-mode boss raid: turned to the boss's clan through the game's last wave, which takes the boss; nothing written to the raid's info", function()
   local w = world()
   local info = w.addInvaderInfo({ asManager = true })
-  local h = M.boot({ world = w, config = cfgSource(WAVES) })
-  M.script({ 0.3 })
-  local inc, seen = waveRaid(h, w, { 5, 7, 9, 6 })
-  T.eq(rawget(info, "_p").WaveMax, 4)
-  T.eq(#w.infoWrites, 1); T.eq(w.infoWrites[1].inFrame, false); T.eq(w.infoWrites[1].field, "WaveMax")
-  T.eq(seen[3][1], "Male_Ninja01/39/no", "wave 3 is no longer the boss wave")
-  T.eq(seen[4][1], "GYM_MoonQueen/52/no", "the boss is in the new last wave")
-  local kinds = {}   -- the group's wave 3 row, as the table has it
-  for _, r in ipairs(M.invaderRows) do
-    if r[2] == "Invader_Group_NPC_Grade3_Ninja" and r[3] == 3 and #kinds == 0 then for _, k in ipairs(r[4] or {}) do for _ = 1, k[3] do kinds[#kinds + 1] = k[1] end end end
-  end
-  T.truthy(#kinds > 1, "the fixture's wave 3 has several kinds")
-  for i = 2, 6 do T.eq(seen[4][i], kinds[(i - 1) % #kinds + 1] .. "/39/no", "slot " .. i .. " takes the group's last wave's kind, cycled") end
-  T.eq(#seen[4], 6); T.eq(h.arrayGrew(inc), 0)
-  T.eq(#h.linesWith("boss INTENT"), 1)
-  T.contains(h.logText(), "waves: a tower boss raid of a group of 3 waves: 4 waves (drew 0.300), the live wave count is written next")
-  T.contains(h.logText(), "waves: the raid's PalInvaderInfo found by PalInvaderManager.InvaderInfo: WaveMax=3 CurrentWave=1 InvadeGrade=3 bIsFirstWaveStarted=true")
-  T.contains(h.logText(), "waves: WaveMax written, 4 (reads back 4) | WaveMax=4 CurrentWave=1")
-  T.contains(h.logText(), "waves: wave 4 is beyond the group's own 3: its 6 members are those of wave 3 of Invader_Group_NPC_Grade3_Ninja")
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. RANDOM .. "\ncfg.negotiator = 'on'\ncfg.bossCancelPercent = 100") })
+  M.script({ 0.0, 0.3 })   -- the boss (the first of the sorted list: Victor, the Labmen), then the roll
+  local inc, seen = waveRaid(h, w, { 5, 7, 9 })
+  T.eq(#w.infoWrites, 0); T.eq(rawget(info, "_p").WaveMax, 3)
+  T.eq(seen[3][1], "GYM_BlackGriffon/52/no", "the boss in the game's last wave")
+  T.contains(h.logText(), "raid turned to Labman: wave 3, ")
+  T.eq(#h.linesWith("raid turned to Labman"), 2, "from the wave of the choice (2) to the last (3)")
+  T.eq(h.arrayGrew(inc), 0)
+  T.eq(#h.linesWith("is beyond the group's own"), 0)
 end)
 
-T.test("WV tower raid: 5 waves drawn: the boss in wave 5, found by FindAllOf when the manager does not hold the info", function()
-  local w = world()
-  local info = w.addInvaderInfo({})
-  local h = M.boot({ world = w, config = cfgSource(WAVES) })
-  M.script({ 0.7 })
-  local _, seen = waveRaid(h, w, { 5, 7, 9, 6, 8 })
-  T.eq(rawget(info, "_p").WaveMax, 5)
-  T.eq(seen[4][1], "Male_Ninja01/39/no"); T.eq(seen[5][1], "GYM_MoonQueen/52/no")
-  T.contains(h.logText(), "found by FindAllOf PalInvaderInfo (1)")
-end)
-
-T.test("WV fallback: a write that fails, that does not stay, or an info nobody finds puts today's behaviour back, said in the log", function()
-  local cases = { { { failWrite = true }, "write failed" }, { { ignoreWrite = true }, "reads 3, wanted 4" }, { nil, "no PalInvaderInfo for the base: manager.InvaderInfo is empty; 0 PalInvaderInfo actor(s), none for this base" } }
-  for _, c in ipairs(cases) do
-    local w = world()
-    if c[1] then c[1].asManager = true; w.addInvaderInfo(c[1]) end
-    local h = M.boot({ world = w, config = cfgSource(WAVES) })
-    M.script({ 0.3 })
-    local _, seen = waveRaid(h, w, { 5, 7, 9 })
-    T.eq(seen[3][1], "GYM_MoonQueen/52/no", c[2] .. ": the boss in the group's last wave")
-    T.contains(h.logText(), "waves: NOT changed (", c[2])
-    T.contains(h.logText(), c[2])
-    T.contains(h.logText(), "the boss goes in the group's last wave, 3")
-    T.eq(#h.linesWith("boss INTENT"), 1)
-    T.eq(#h.linesWith("is beyond the group's own"), 0)
-  end
-end)
-
-T.test("WV fallback: a write that has not answered by the group's last wave gives up there, the boss still comes", function()
-  local w = world()
-  w.addInvaderInfo({ asManager = true })
-  local h = M.boot({ world = w, config = cfgSource(WAVES) })
-  M.script({ 0.3 })
-  local inc = raid(w)
-  M.refill(inc, M.crowd(5)); h.wave(inc)
-  M.once = {}   -- the queued write never runs
-  M.refill(inc, M.crowd(7)); h.wave(inc)
-  M.refill(inc, M.crowd(9)); h.wave(inc)
-  T.eq(h.members(inc)[1], "GYM_MoonQueen/52/no")
-  T.contains(h.logText(), "waves: NOT changed (no answer before the group's last wave)")
-end)
-
-T.test("WV a roll that comes at the group's last wave leaves the waves alone; a one-wave group too", function()
-  local w = world()
-  w.addInvaderInfo({ asManager = true })
-  local h = M.boot({ world = w, config = cfgSource(WAVES .. "\n" .. NOGATE .. "\ncfg.bosses = { Hunter = 'GYM_ElecPanda' }") })
-  local inc = announced(h, w, rowOf(w, "Invader_Group_NPC_Grade1_Hunter"), M.crowd(6, "Hunter_Bat", 10))
-  h.wave(inc)
-  T.eq(h.members(inc)[1], "GYM_ElecPanda/52/no")
-  T.contains(h.logText(), "waves: left as they are, the roll came at wave 1, the group's last of 1")
-  T.eq(#w.infoWrites, 0)
-end)
-
-T.test("WV alpha raid: a 5-wave group is cut to 4 with the alpha in wave 4; a 4-wave group is left; a failed write keeps wave 5 coming", function()
+T.test("NW an alpha raid of a 5-wave group: the alpha in wave 4 as before, wave 5 still comes, the game's own count is never written", function()
   local w = aworld({ { alphas = ALL_BEATEN } })
   local info = w.addInvaderInfo({ asManager = true, waveMax = 5 })
-  local h = aboot(w, WAVES)
+  local h = aboot(w, "")
   M.script({ 0.34 })
   local inc = announced(h, w, rowOf(w, G5), M.crowd(5, "LizardMan", 20))
   h.wave(inc)
-  for n = 6, 8 do M.refill(inc, M.crowd(n, "LizardMan", 20)); h.wave(inc) end
-  T.eq(rawget(info, "_p").WaveMax, 4)
-  T.eq(w.infoWrites[1].inFrame, false)
-  T.eq(h.members(inc)[1], TWO, "the alpha at wave 4, which is now the last")
-  T.contains(h.logText(), "waves: an alpha raid of a group of 5 waves: 4 waves, the live wave count is written next")
-  T.contains(h.logText(), "waves: WaveMax written, 4 (reads back 4)")
-  local w2 = aworld({ { alphas = ALL_BEATEN } })
-  local info2 = w2.addInvaderInfo({ asManager = true, waveMax = 4 })
-  local h2 = aboot(w2, WAVES)
-  M.script({ 0.34 })
-  palRaid(h2, w2, G4)
-  T.eq(#w2.infoWrites, 0); T.contains(h2.logText(), "waves: an alpha raid of a group of 4 waves keeps them")
-  local w3 = aworld({ { alphas = ALL_BEATEN } })
-  w3.addInvaderInfo({ asManager = true, waveMax = 5, ignoreWrite = true })
-  local h3 = aboot(w3, WAVES)
-  M.script({ 0.34 })
-  local inc3 = announced(h3, w3, rowOf(w3, G5), M.crowd(5, "LizardMan", 20))
-  h3.wave(inc3)
-  for n = 6, 8 do M.refill(inc3, M.crowd(n, "LizardMan", 20)); h3.wave(inc3) end
-  T.eq(h3.members(inc3)[1], TWO, "the alpha is in wave 4 all the same")
-  T.contains(h3.logText(), "the alpha stays in wave 4 and the group's wave 5 still comes")
-  T.contains(h3.logText(), "the group has 5 waves, wave 5 still comes")
-end)
-
-T.test("WV frame: the raid's info is looked for and written from a queued task, never in a hook frame", function()
-  local w = world()
-  w.addInvaderInfo({ asManager = true })
-  local h = M.boot({ world = w, config = cfgSource(WAVES) })
-  M.script({ 0.3 })
-  local inc = raid(w)
-  M.watch({ "InvaderInfo", "BaseCampId", "WaveMax" })
-  M.refill(inc, M.crowd(5)); h.fire(M.WAVE_PATH, inc)
-  T.eq(#M.watchHits, 0)
-  M.runOnce(0); M.refill(inc, M.crowd(7))
-  T.truthy(#M.watchHits > 0)
-  M.unwatch()
-end)
-
-
-T.test("WV info: the raid's own base decides which PalInvaderInfo is written, not the first one found", function()
-  local w = world()
-  local second = w.addBase({ level = 5, pos = { x = 900000.0, y = 900000.0, z = 0.0 }, workers = {} })
-  local other = w.addInvaderInfo({ base = second, waveMax = 7 })
-  local own = w.addInvaderInfo({ waveMax = 3 })
-  local h = M.boot({ world = w, config = cfgSource(WAVES) })
-  M.script({ 0.3 })
-  waveRaid(h, w, { 5, 7, 9, 6 })
-  T.eq(rawget(own, "_p").WaveMax, 4); T.eq(rawget(other, "_p").WaveMax, 7, "another base's raid is not touched")
-end)
-
-T.test("WV random mode: the raid turned to the boss's clan goes on being turned through the extra wave, the boss in the last", function()
-  local w = world()
-  local info = w.addInvaderInfo({ asManager = true })
-  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. RANDOM .. "\n" .. WAVES) })
-  M.script({ 0.0, 0.3 })   -- the boss (the first of the sorted list: Victor, the Labmen), then 4 waves
-  local _, seen = waveRaid(h, w, { 5, 7, 9, 6 })
-  T.eq(rawget(info, "_p").WaveMax, 4)
-  T.eq(seen[4][1], "GYM_BlackGriffon/52/no")
-  T.contains(h.logText(), "raid turned to Labman: wave 4, 6 members from Invader_Group_NPC_Grade3_Labman wave 3")
-  T.falsy(seen[4][2]:find("Ninja"), "the extra wave is the boss's clan: " .. seen[4][2])
-  T.eq(#h.linesWith("is beyond the group's own"), 0, "turned, not repeated")
+  local seen = {}
+  for n = 6, 9 do M.refill(inc, M.crowd(n, "LizardMan", 20)); h.wave(inc); seen[n - 5] = h.members(inc) end
+  T.eq(#w.infoWrites, 0); T.eq(rawget(info, "_p").WaveMax, 5)
+  T.eq(seen[3][1], TWO, "the alpha in wave 4"); T.falsy(seen[4][1]:match("^BOSS_"), "wave 5 is the group's own")
+  T.eq(#h.linesWith("boss placed"), 1)
+  T.contains(h.logText(), "wave 5/5 of " .. G5 .. " (Pals), LAST WAVE")
+  T.eq(#h.linesWith("waves:"), 0)
 end)
 
 T.finish("test_flow")

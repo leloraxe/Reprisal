@@ -1363,11 +1363,11 @@ T.test("AB loot: loot.lua holds no alpha table any more; an alpha's bonus is its
   T.eq(R.lootText(R.rollDrop(nil, function() return 0 end)), "")
 end)
 
--- ================================================================ NP (was NG) the negotiator and the cancel price, WV the waves
+-- ================================================================ NP (was NG) the negotiator and the cancel price
 
-T.test("NP config: bossCancelPercent is a whole number from 100 to 1000, default 300; negotiator is on (default) or off, an old \"pals off\" falls back to on with a note; waveChange is off", function()
+T.test("NP config: bossCancelPercent is a whole number from 100 to 1000, default 300; negotiator is on (default) or off, an old \"pals off\" falls back to on with a note; an old waveChange line is ignored silently", function()
   local c, notes = R.checkConfig({})
-  T.eq(c.bossCancelPercent, 300); T.eq(c.negotiator, "on"); T.eq(c.waveChange, false); T.eq(#notes, 0)
+  T.eq(c.bossCancelPercent, 300); T.eq(c.negotiator, "on"); T.eq(c.waveChange, nil); T.eq(#notes, 0)
   T.eq(R.checkConfig({ bossCancelPercent = 100 }).bossCancelPercent, 100); T.eq(R.checkConfig({ bossCancelPercent = 1000 }).bossCancelPercent, 1000)
   T.eq(R.checkConfig({ bossCancelPercent = 450.9 }).bossCancelPercent, 450, "rounded down to a whole number")
   local low, n1 = R.checkConfig({ bossCancelPercent = 99 }); T.eq(low.bossCancelPercent, 300); T.contains(n1[1], "bossCancelPercent must be a number from 100 to 1000")
@@ -1381,8 +1381,10 @@ T.test("NP config: bossCancelPercent is a whole number from 100 to 1000, default
   local bad, n2 = R.checkConfig({ negotiator = "never" })
   T.eq(bad.negotiator, "on"); T.contains(n2[1], 'negotiator must be "on" or "off", using "on"')
   T.eq(R.checkConfig({ negotiator = true }).negotiator, "on")
-  T.eq(R.checkConfig({ waveChange = true }).waveChange, true); T.eq(R.checkConfig({ waveChange = false }).waveChange, false)
-  local w, n3 = R.checkConfig({ waveChange = "yes" }); T.eq(w.waveChange, false); T.contains(n3[1], "waveChange must be true or false")
+  -- the removed waveChange line (an old config.lua still has it): no field, no note, whatever its value
+  for _, v in ipairs({ true, false, "yes" }) do
+    local w, n3 = R.checkConfig({ waveChange = v }); T.eq(w.waveChange, nil); T.eq(#n3, 0)
+  end
 end)
 
 T.test("NP price: floor(old * percent / 100), whole numbers, never below the game's price", function()
@@ -1398,14 +1400,12 @@ T.test("NP leave: off sends him away as soon as he stands, on never; the raid's 
   T.eq(R.negotiatorLeaves("off", "humans"), true); T.eq(R.negotiatorLeaves("on", "pals"), false)
 end)
 
-T.test("WV plan: a tower raid draws 4 or 5, an alpha raid of 5 waves is cut to 4 and nothing else is touched", function()
-  T.eq(R.wavePlan(false, 3, 0.0), 4); T.eq(R.wavePlan(false, 3, 0.49), 4); T.eq(R.wavePlan(false, 3, 0.5), 5); T.eq(R.wavePlan(false, 3, 0.99), 5)
-  T.eq(R.wavePlan(false, 5, 0.0), 4, "a 5-wave tower group can be cut to 4")
-  T.eq(R.wavePlan(true, 5, nil), 4); T.eq(R.wavePlan(true, 4, nil), nil); T.eq(R.wavePlan(true, 3, nil), nil); T.eq(R.wavePlan(true, 1, nil), nil)
-  T.eq(R.wavePlan(false, nil, 0.1), nil); T.eq(R.wavePlan(false, 0, 0.1), nil)
-  -- the boss goes in the new last wave: takeBossTurn uses rec.bossWave
-  local rec = { bossRaid = true, placed = false, total = 3, bossWave = 5, wave = 3 }
-  T.falsy(R.takeBossTurn(rec), "not at the group's own last wave"); rec.wave = 5; T.truthy(R.takeBossTurn(rec))
+T.test("takeBossTurn: a tower raid takes the boss in the group's last wave, an alpha raid in its own wave; the mod has no wave plan", function()
+  T.eq(R.wavePlan, nil, "no function plans or writes a raid's wave count")
+  local rec = { bossRaid = true, placed = false, total = 4, wave = 3 }
+  T.falsy(R.takeBossTurn(rec), "not before the game's last wave"); rec.wave = 4; T.truthy(R.takeBossTurn(rec)); T.falsy(R.takeBossTurn(rec), "once")
+  local alpha = { bossRaid = true, placed = false, total = 5, bossWave = R.ALPHA_LAST_WAVE, wave = 3 }
+  T.falsy(R.takeBossTurn(alpha)); alpha.wave = R.ALPHA_LAST_WAVE; T.truthy(R.takeBossTurn(alpha))
 end)
 
 T.test("RB title rows: each group's wave-1 row, whatever the order the table lists them in", function()
