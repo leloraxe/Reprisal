@@ -11,6 +11,66 @@ from settings_board import BG_IN, BG_MID, BG_OUT, INK, BOARD, text   # one palet
 ACCENT_SOFT = BOARD["accent_soft"]
 
 
+# ---------------------------------------------------------------- the lettering
+# The family's angular italic capitals (Palished, Growing Grounds, Beryl): a white face, one fused dark backing slid down
+# the stems (the 3D), a dark outline, an accent stripe under the feet on the baseline; counters filled with the backing.
+# Glyphs on a 100-unit grid, y down, stems 26 wide, chamfers 12 (the grammar of Palished's d-gem lettering, redrawn here).
+GLYPHS = {
+    "R": (76, [(0, 0), (64, 0), (76, 12), (76, 48), (64, 58), (76, 100), (50, 100), (40, 64), (26, 64), (26, 100), (0, 100)],
+          [[(26, 20), (50, 20), (50, 44), (26, 44)]]),
+    "E": (68, [(0, 0), (68, 0), (68, 20), (26, 20), (26, 40), (60, 40), (60, 60), (26, 60), (26, 80), (68, 80), (68, 100), (0, 100)], []),
+    "P": (74, [(0, 0), (62, 0), (74, 12), (74, 52), (62, 64), (26, 64), (26, 100), (0, 100)], [[(26, 20), (48, 20), (48, 44), (26, 44)]]),
+    "I": (26, [(0, 0), (26, 0), (26, 100), (0, 100)], []),
+    "S": (76, [(12, 0), (76, 0), (76, 20), (26, 20), (26, 40), (64, 40), (76, 52), (76, 88), (64, 100), (0, 100), (0, 80), (50, 80),
+               (50, 60), (12, 60), (0, 48), (0, 12)], []),
+    "A": (76, [(12, 0), (64, 0), (76, 12), (76, 100), (50, 100), (50, 68), (26, 68), (26, 100), (0, 100), (0, 12)],
+          [[(26, 20), (50, 20), (50, 48), (26, 48)]]),
+    "L": (62, [(0, 0), (26, 0), (26, 80), (55, 80), (55, 100), (0, 100)], []),
+}
+SKEW, GAP, DEPTH, THICK, OUTLINE, STRIPE_H = 0.21, 12, 10.5, 3.0, 9.0, 7.5
+DEEP = "#13040b"
+
+
+def _ring(pts):
+    return "M" + " ".join("%.2f %.2f" % p for p in pts) + "Z"
+
+
+def wordmark(word, scale, ox, oy):
+    """SVG parts of the word, its top-left at (ox, oy) for an unskewed glyph, its cap height 100 * scale."""
+    place = lambda pen, x, y: ((pen + x + (100 - y) * SKEW) * scale + ox, y * scale + oy)
+    vx, vy = -DEPTH * SKEW * scale, DEPTH * scale
+    faces, backs, inks, stripes, pen = [], [], [], [], 0.0
+    for i, ch in enumerate(word):
+        if i:
+            pen += GAP
+        width, outer, holes = GLYPHS[ch]
+        ring = [place(pen, x, y) for x, y in outer]
+        faces.append(_ring(ring) + "".join(_ring([place(pen, x, y) for x, y in h]) for h in holes))
+        moved = [(x + vx, y + vy) for x, y in ring]
+        backs.append(_ring(ring) + _ring(moved) + "".join(
+            _ring([ring[k], ring[(k + 1) % len(ring)], moved[(k + 1) % len(ring)], moved[k]]) for k in range(len(ring))))
+        inks.extend(_ring([place(pen, x, y) for x, y in h]) for h in holes)
+        for k in range(len(outer)):
+            (xa, ya), (xb, yb) = outer[k], outer[(k + 1) % len(outer)]
+            if ya == 100 and yb == 100:
+                lo, hi = min(xa, xb) - THICK / 2, max(xa, xb) + THICK / 2
+                a, b = place(pen, lo, 100), place(pen, hi, 100)
+                sv = (-STRIPE_H * SKEW * scale, STRIPE_H * scale)
+                stripes.append(_ring([a, b, (b[0] + sv[0], b[1] + sv[1]), (a[0] + sv[0], a[1] + sv[1])]))
+        pen += width
+    return [
+        '<path d="%s" fill="%s" fill-rule="nonzero" stroke="%s" stroke-width="%.2f" stroke-linejoin="round"/>'
+        % ("".join(backs) + "".join(inks), DEEP, DEEP, OUTLINE * scale),
+        '<path d="%s" fill="%s"/>' % ("".join(stripes), BOARD["accent"]),
+        '<path d="%s" fill="%s" fill-rule="evenodd" stroke="%s" stroke-width="%.2f" stroke-linejoin="miter"/>'
+        % ("".join(faces), INK, INK, THICK * scale),
+    ]
+
+
+def word_width(word):
+    return sum(GLYPHS[c][0] for c in word) + GAP * (len(word) - 1) + 100 * SKEW
+
+
 def background(w, h):
     return ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (w, h, w, h),
             '<defs><radialGradient id="bg" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="%s"/><stop offset="0.5" stop-color="%s"/>'
@@ -27,7 +87,7 @@ def banner():
     o = background(W, H)
     o.append('<image href="board-corners.svg" x="0" y="0" width="%d" height="%d"/>' % (W, H))
     o.append('<image href="board-emblem.svg" x="60" y="170" width="280" height="280"/>')
-    o.append(text(104, 590, "REPRISAL", 168, INK, 800, italic=True))
+    o += wordmark("REPRISAL", 1.22, 100, 468)   # the family's 3D lettering (PK, 2026-12-07: "Reprisal doesnt have the 3d text")
     o.append(text(110, 680, "Your base was raided.", 56, ACCENT_SOFT, 500, italic=True))
     o.append(text(110, 750, "Now the boss comes too.", 56, ACCENT_SOFT, 500, italic=True))
     x, y, w, h = 935, 202, 840, 630   # 4:3, as the shot; centred between the lettering and the right edge
