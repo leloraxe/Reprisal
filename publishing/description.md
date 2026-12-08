@@ -25,11 +25,11 @@ Your base has been raided a hundred times by the same men. Now, one day, their b
 
 In a world a player hosts, seven rows named "Reprisal: ..." sit under "Enable Raid Events" in the game's World Settings: the boss chance at the first raid, the chance gained per raid, the highest boss level, only bosses already beaten, the boss raid message, the negotiator's price and Random boss. A dedicated server reads `config.lua`.
 
-**Inspired by** [Tower Boss Base Raid](https://www.nexusmods.com/palworld/mods/3176) by tedious26, which first brought the tower bosses into base raids. Reprisal takes the idea its own way: a server-side Lua mod with no PalSchema and no data table written, a boss only once your guild has beaten its tower, a level read from your base and your Pals, the boss leading its own clan in the raid's last wave, loot into your inventory, and alphas for raids of Pals. Go give the original some love too.
+**Inspired by** [Tower Boss Base Raid](https://www.nexusmods.com/palworld/mods/3176) by tedious26, which first brought the tower bosses into base raids. Reprisal takes the idea its own way: a Lua mod that runs where the world runs with no PalSchema and no data table written, a boss only once your guild has beaten its tower, a level read from your base and your Pals, the boss leading its own clan in the raid's last wave, loot into your inventory, and alphas for raids of Pals. Go give the original some love too.
 
 ## Getting started
 
-Install on the dedicated server, or in the game of the player who hosts the world, with a compatible Palworld UE4SS loader (tested with the Palworld build 2281fa31). Players who join need nothing. Copy the `Reprisal` folder into the loader's `Mods` folder and restart. When updating, keep `world-settings.ini` and `reprisal-state.txt`. Made for Palworld 1.0.5.
+Works in single player, in co-op and on a dedicated server: install it where the world runs, in your own game for single player or a world you host, or on the dedicated server, with a compatible Palworld UE4SS loader (tested with the Palworld build 2281fa31). Players who join need nothing. Copy the `Reprisal` folder into the loader's `Mods` folder and restart. When updating, keep `world-settings.ini` and `reprisal-state.txt`. Made for Palworld 1.0.5.
 
 [Installation and settings](https://github.com/leloraxe/Reprisal#install) · [Known limits](https://github.com/leloraxe/Reprisal#known-limits)
 

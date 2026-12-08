@@ -1,7 +1,8 @@
 # Reprisal - Boss Raids
 
-**Beta, 0.2.0-beta.** A Palworld mod (UE4SS Lua) that runs where the world is hosted: a dedicated
-server, or the game of the player who hosts the world. Players who join need nothing. It needs no PalSchema and writes
+**Beta, 0.2.0-beta.** A Palworld mod (UE4SS Lua) for single player, co-op and dedicated servers. It
+runs where the world runs: your own game in single player or in a world you host, or the dedicated server. Players who
+join need nothing. It needs no PalSchema and writes
 no data table. Tested with Palworld 1.0.5 and the Palworld UE4SS build 2281fa31.
 
 Raids on your bases can now bring a boss:
@@ -81,7 +82,7 @@ into the new `config.lua`.
 ## Inspired by
 
 [Tower Boss Base Raid](https://www.nexusmods.com/palworld/mods/3176) by tedious26 first brought the tower bosses into base raids.
-Reprisal takes the idea its own way: a server-side Lua mod with no PalSchema and no data table written, a boss only once
+Reprisal takes the idea its own way: a Lua mod that runs where the world runs with no PalSchema and no data table written, a boss only once
 your guild has beaten its tower, a level read from your base and your Pals, the boss leading its own clan in the raid's
 last wave, loot into your inventory, and alphas for raids of Pals.
 
