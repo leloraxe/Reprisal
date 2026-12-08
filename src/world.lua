@@ -7,10 +7,10 @@ return function(X)
   local W = {}
   local path = X.root .. "world-settings.ini"
   local tmp = path .. ".new"
-  -- what config.lua says, kept apart: the sixteen fields of cfg are rewritten when a world brings its own
+  -- what config.lua says, kept apart: the fifteen fields of cfg are rewritten when a world brings its own
   local base = { chanceStart = cfg.chanceStart, chanceStep = cfg.chanceStep, maxLevel = cfg.maxLevel, minLevel = cfg.minLevel, levelBonus = cfg.levelBonus,
     requireBeaten = cfg.requireBeaten, announce = cfg.announce, bossCancelPercent = cfg.bossCancelPercent, bossChoice = cfg.bossChoice,
-    alphas = cfg.alphas, alphaWaves = cfg.alphaWaves, alphasPerWave = cfg.alphasPerWave, alphasAnyRegion = cfg.alphasAnyRegion, raiseGoons = cfg.raiseGoons, goonLevelOffset = cfg.goonLevelOffset, fightBack = cfg.fightBack, bodySeconds = cfg.bodySeconds, lootBonus = cfg.lootBonus }
+    alphas = cfg.alphas, alphaChance = cfg.alphaChance, alphaCount = cfg.alphaCount, alphaUpTo = cfg.alphaUpTo, alphasAnyRegion = cfg.alphasAnyRegion, raiseGoons = cfg.raiseGoons, fightBack = cfg.fightBack, lootBonus = cfg.lootBonus }
   local defaults = R.worldDefaults(base)
   local worlds, loaded, unusable = {}, false, nil
   local applied   -- nil: nothing put into cfg yet; "": config.lua; a world key: that world's own values
@@ -104,8 +104,9 @@ return function(X)
     cfg.requireBeaten, cfg.announce = o.requireBeaten, o.announce
     cfg.bossCancelPercent = o.bossCancelPercent
     cfg.bossChoice = o.bossChoice
-    cfg.alphaWaves, cfg.alphasPerWave, cfg.alphasAnyRegion = o.alphaWaves, o.alphasPerWave, o.alphasAnyRegion
-    cfg.raiseGoons, cfg.goonLevelOffset, cfg.fightBack, cfg.bodySeconds, cfg.lootBonus = o.raiseGoons, o.goonLevelOffset, o.fightBack, o.bodySeconds, o.lootBonus
+    cfg.alphaCount, cfg.alphaUpTo, cfg.alphasAnyRegion = o.alphaCount, o.alphaUpTo, o.alphasAnyRegion
+    cfg.alphaChance = o.alphaChance
+    cfg.raiseGoons, cfg.fightBack, cfg.lootBonus = o.raiseGoons, o.fightBack, o.lootBonus
     if cfg.fightBack and X.hooks and X.hooks.wantHit then X.hooks.wantHit() end   -- a world that turns it on over a config that has it off
     X.log(values and ("world settings: this world has its own (World Settings page): " .. R.worldLine(values))
       or "world settings: none kept for this world, config.lua decides")

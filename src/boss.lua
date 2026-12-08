@@ -148,7 +148,7 @@ return function(X)
   -- ALPHAS: can a raid of Pals bring one? The start-up check keeps no alpha at all when config.alphas is false (nothing is even read
   -- then), when alphas.lua is not loaded, or when none of its ids is a row of the game's table.
   function B.alphasOn()
-    return (cfg.alphaWaves or 1) > 0 and X.prep.alphas ~= nil and #X.prep.alphas > 0
+    return (cfg.alphaCount or 1) > 0 and X.prep.alphas ~= nil and #X.prep.alphas > 0
   end
 
   -- Is any kind of boss possible at all? (the chance only counts when one could come)
@@ -159,48 +159,51 @@ return function(X)
   -- The alphas a raid of Pals can bring, from plain values only (rec.pre, rec.alphaGate): the same shape of answer as B.randomEligibility:
   -- "yes", a note and the list; "no" and one line that says why; or "pending" and the line.
   function B.alphaEligibility(rec)
-    local level = rec.pre and rec.pre.level
+    local level = rec.pre and rec.pre.escort   -- an alpha comes at your level, the plain average (PK, 2026-12-07)
     -- alphasAnyRegion (the default, PK 2026-12-07): any region; off, only an alpha of the raid's own region, unless bossChoice is "random"
     local region = (not cfg.alphasAnyRegion and cfg.bossChoice ~= "random") and (rec.alphaRegion or "?") or nil
     local state, list, c, guessed = R.alphaEligible(X.prep.alphas, level, cfg.requireBeaten, rec.alphaGate, cfg.gateUnreadable, region)
     if state == "pending" then
-      return "pending", level and "the alpha gate has no answer yet" or "the boss level is not prepared yet"
+      return "pending", level and "the alpha gate has no answer yet" or "the alpha level is not prepared yet"
     elseif state == "no" then
-      return "no", string.format("no alpha qualifies (boss level %s: %d above it, %d spawner(s) not beaten, %d gate unreadable%s)",
+      return "no", string.format("no alpha qualifies (alpha level %s: %d above it, %d spawner(s) not beaten, %d gate unreadable%s)",
         tostring(level), c.above, c.notBeaten, c.unreadable,
         (region and c.otherRegion > 0) and string.format(", %d of another region than %s", c.otherRegion, region) or "")
     end
-    return "yes", string.format("%d of %d alpha(s) qualify at boss level %d%s%s", #list, #X.prep.alphas, level,
+    return "yes", string.format("%d of %d alpha(s) qualify at alpha level %d%s%s", #list, #X.prep.alphas, level,
       (region and c.otherRegion > 0) and (" in region " .. region) or "",
       guessed and ", the gate being unreadable and config.gateUnreadable \"boss\"" or ""), list
   end
 
-  -- The draw of an alpha raid: every alpha its waves will bring (config.alphaWaves x config.alphasPerWave), each one uniform by
-  -- X.rng(), none twice while another is left (R.pickAlphas); kept in the record. One alpha draws exactly as it always did.
-  function B.chooseAlpha(rec, eligible)
-    local first, last = R.bossWaveOf(rec), R.lastBossWave(rec)
-    local waves = (first and last) and (last - math.max(first, rec.wave or 1) + 1) or 1
-    if waves < 1 then waves = 1 end
-    local per = cfg.alphasPerWave or 1
-    local picks = R.pickAlphas(eligible, waves * per, X.rng)
-    rec.alphaPicks, rec.alphaPick, rec.alphaNext = picks, picks[1], 0
+  -- The draw of an alpha raid: how many (config.alphaCount, or from 1 to it with config.alphaUpTo), which (each one uniform by
+  -- X.rng(), R.pickAlphas) and in which waves (R.alphaPlan, from `earliest`, the first wave not gone yet); kept in the record.
+  -- One alpha draws exactly as it always did.
+  function B.chooseAlpha(rec, eligible, earliest)
+    local last = R.lastBossWave(rec) or 1
+    local n = cfg.alphaCount or 1
+    if cfg.alphaUpTo and n > 1 then n = R.pickIndex(X.rng(), n) end
+    local plan, first = R.alphaPlan(n, last, earliest or rec.wave)
+    local picks = R.pickAlphas(eligible, n, X.rng)
+    rec.alphaPicks, rec.alphaPick, rec.alphaNext, rec.alphaPlan = picks, picks[1], 0, plan
+    rec.bossWave = first
     if #picks == 1 then
       local pick = picks[1]
       X.log(string.format("alpha chosen: %s (%s, map level %d, spawner %s) among %d, it comes at wave %s", pick.id, pick.name, pick.level,
         pick.spawner, #eligible, tostring(R.bossWaveOf(rec) or "?")))
     else
-      local names = {}
+      local names, waves = {}, {}
       for i, p in ipairs(picks) do names[i] = p.id .. " (" .. p.name .. ")" end
-      X.log(string.format("alphas chosen: %d among %d, %d per wave from wave %s to %s: %s", #picks, #eligible, per,
-        tostring(first or "?"), tostring(last or "?"), table.concat(names, ", ")))
+      for w = 1, last do if plan[w] then waves[#waves + 1] = plan[w] > 1 and (w .. " (x" .. plan[w] .. ")") or tostring(w) end end
+      X.log(string.format("alphas chosen: %d among %d%s, at waves %s: %s", #picks, #eligible,
+        (cfg.alphaUpTo and (cfg.alphaCount or 1) > 1) and (" (up to " .. cfg.alphaCount .. ")") or "", table.concat(waves, ", "), table.concat(names, ", ")))
     end
     return picks[1]
   end
 
-  -- The alphas of the wave now taking its turn: the next config.alphasPerWave picks of the record (from the first again when a
-  -- late roll left more waves than picks).
+  -- The alphas of the wave now taking its turn: as many of the record's next picks as the plan gives this wave.
   function B.alphasForWave(rec)
-    local picks, per, out = rec.alphaPicks or { rec.alphaPick }, cfg.alphasPerWave or 1, {}
+    local picks, out = rec.alphaPicks or { rec.alphaPick }, {}
+    local per = rec.alphaPlan and rec.alphaPlan[rec.wave] or 1
     for i = 1, per do
       local k = (rec.alphaNext or 0) + i
       out[i] = picks[((k - 1) % #picks) + 1]
@@ -283,7 +286,8 @@ return function(X)
   -- counted and takes no roll; one whose answer is not there yet waits. A raid counted as not eligible that becomes eligible at
   -- a later wave (its level rose) still rolls at the chance it started with, and is not counted twice.
   -- Returns "hit", "miss", "no" or "pending".
-  function B.decide(rec, bossId)
+  -- earliest: the first wave whose seam has not passed (this wave in a wave frame; the next one from a queued task).
+  function B.decide(rec, bossId, earliest)
     if rec.decided then return rec.decided end
     local alpha = rec.alphaRaid == true   -- a raid of Pals: its boss is an alpha, drawn from the map's alphas
     local random = not alpha and cfg.bossChoice == "random"
@@ -303,29 +307,33 @@ return function(X)
     end
     if why then X.log("raid eligible: " .. why) end
     local step = B.count(rec)
-    -- the roll made when this raid's negotiator stood, if it has one (the negotiator's pre-roll, negotiator.lua): its hit stands in for the draw
-    local pre = X.negotiator.takePreRoll(rec)
+    -- the roll made when this raid's negotiator stood, if it has one (the negotiator's pre-roll, negotiator.lua): its hit stands in for the draw.
+    -- A raid of Pals rolls its alphas at their own fixed chance (config.alphaChance), never the clan's: it takes no pre-roll.
+    local pre = (not alpha) and X.negotiator.takePreRoll(rec) or nil
     local chance, hit, draw
-    if pre then
+    if alpha then
+      chance = cfg.alphaChance
+      hit, draw = R.roll(chance, X.rng)
+    elseif pre then
       step, chance, hit, draw = pre.step, pre.chance, pre.hit, pre.draw
     else
       chance = R.chanceAt(cfg, step)
       hit, draw = R.roll(chance, X.rng)
     end
-    local pct = X.chance.percent(step)
+    local pct = alpha and (X.text.fmt(chance * 100) .. "% (the alphas' own, fixed)") or X.chance.percent(step)
     -- the number drawn, so a log can show the dice
     local drew = draw and (" | " .. drewText(draw, chance)) or " | no draw, the chance decides alone"
     local says = pre and "the roll made when the negotiator came says " or "the roll says "
     if hit then
       rec.decided = "hit"
       -- B.settle puts the clan back to the first step when the boss is placed
-      X.log(string.format("boss chance: step %d, %s: %sboss, it comes at %s%s", step, pct, says,
+      X.log(string.format("%s: step %d, %s: %sboss, it comes at %s%s", alpha and "alpha chance" or "boss chance", step, pct, says,
         alpha and ("wave " .. tostring(R.bossWaveOf(rec) or "?")) or "the last wave", drew))
-      if alpha then B.chooseAlpha(rec, eligible) elseif random then B.chooseBoss(rec, eligible) end
+      if alpha then B.chooseAlpha(rec, eligible, earliest or rec.wave) elseif random then B.chooseBoss(rec, eligible) end
     else
       rec.decided = "miss"
       local now = rec.raisedTo
-      X.log(string.format("boss chance: step %d, %s: %s, the clan's chance rises to %s (step %d)%s", step, pct,
+      X.log(string.format("%s: step %d, %s: %s, the clan's chance rises to %s (step %d)%s", alpha and "alpha chance" or "boss chance", step, pct,
         pre and (says .. "no boss") or "no boss this time", X.chance.percent(now), now, drew))
     end
     return rec.decided
@@ -336,6 +344,10 @@ return function(X)
   -- A hit that never reaches this (the raid ends early, a restart) also ends one step up, because B.count raised it.
   function B.settle(rec, placed)
     if rec.decided ~= "hit" then return end
+    if rec.alphaRaid then   -- the alphas have their own chance: the clan's boss chance is left where the raid's count put it
+      if placed then X.log("alphas placed: the clan's boss chance stays at " .. X.chance.percent(rec.raisedTo or 0) .. " (the alphas have their own chance)") end
+      return
+    end
     local clan = rec.clanUsed or R.UNKNOWN_CLAN
     if placed then
       X.chance.reset(clan)
@@ -433,12 +445,13 @@ return function(X)
       if not base then return fail("the raided base could not be found") end
       if wave == 0 and X.dev then X.dev.claim(rec, base) end   -- dev only: a forced raid is claimed at its start
       local level, d = B.computeLevel(base)
+      if level and rec.pre and rec.pre.escort < d.escort then rec.pre.escort = d.escort end   -- your level never drops either
       if level and rec.pre and rec.pre.level > level then
         -- the players who stood in the base earlier still count: a reading taken while they fight outside never lowers the boss
         X.log(string.format("boss level kept at %d (prepared at %s): the reading at %s gives %d: %s", rec.pre.level,
           rec.pre.wave == 0 and "the raid's start" or ("wave " .. rec.pre.wave), when, level, B.levelText(d)))
       elseif level then
-        rec.pre = { level = level, wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }
+        rec.pre = { level = level, escort = math.max(d.escort, rec.pre and rec.pre.escort or 0), wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }
         X.log("boss level prepared at " .. when .. ": " .. rec.pre.text)
       else
         X.log("level not prepared at " .. when .. ": " .. tostring(d.reason) .. " (tried again at the next wave)")
@@ -446,7 +459,7 @@ return function(X)
       X.negotiator.claimPreRoll(rec)
       readGateAndClan(rec, base, ids)
       local last = R.bossWaveOf(rec)
-      if rec.wantBoss and not rec.decided and last and rec.wave < last then B.decide(rec, rec.wantBoss) end
+      if rec.wantBoss and not rec.decided and last and rec.wave < last then B.decide(rec, rec.wantBoss, rec.wave + 1) end
     end)
   end
 
@@ -519,7 +532,8 @@ return function(X)
     end
     d.level, d.average, d.percent, d.bonus, d.raw, d.clamped = level, detail.average, detail.percent, detail.bonus, detail.raw, detail.clamped
     d.palTop = detail.palTop
-    d.goonTarget = level - cfg.goonLevelOffset
+    d.escort = R.escortLevel(detail.average, ceiling)   -- the escort and the alphas: the plain average (PK, 2026-12-07)
+    d.goonTarget = d.escort
     return level, d
   end
 
@@ -645,7 +659,7 @@ return function(X)
     local n, why = G.memberCount(inc)
     if not n then X.log("boss NOT placed: " .. tostring(why)); settle(false); return false end
     if n < 1 then X.log("boss NOT placed: the member array is empty"); settle(false); return false end
-    local level = pre.level
+    local level = picks and pre.escort or pre.level   -- an alpha comes at your level; a tower boss at the boss level
     for _, note in ipairs(pre.notes) do X.log("level note: " .. note) end
     X.log("boss level: " .. pre.text .. " (prepared at " .. (pre.wave == 0 and "the raid's start" or ("wave " .. pre.wave)) .. ", outside the spawn frame)")
 
@@ -689,12 +703,12 @@ return function(X)
         local m = G.memberInfo(inc, slot)
         levels[slot] = m and m.level or nil
       end
-      local plan = R.goonRaises(levels, n, level - cfg.goonLevelOffset, count + 1)
+      local plan = R.goonRaises(levels, n, pre.escort, count + 1)
       local done = 0
       for _, p in ipairs(plan) do
         if G.setMemberLevel(inc, p.slot, p.to) then done = done + 1 end
       end
-      X.log(string.format("goons: %d of %d raised to %d (boss level %d - %d), none lowered", done, math.max(n - count, 0), level - cfg.goonLevelOffset, level, cfg.goonLevelOffset))
+      X.log(string.format("goons: %d of %d raised to %d (your level: the players and their strongest Pals), none lowered", done, math.max(n - count, 0), pre.escort))
     else
       X.log("goons: left as the game made them (raiseGoons is off)")
     end

@@ -1,4 +1,4 @@
--- Reprisal: its sixteen rows in the game's World Settings screen (the title menu, for a world the player hosts).
+-- Reprisal: its fifteen rows in the game's World Settings screen (the title menu, for a world the player hosts).
 -- Loaded as `return function(X) ... end`. This is the one file that touches the game's menus, and the only one that uses
 -- NotifyOnNewObject: the screen's classes are loaded when the player opens it, so the hooks are registered then, each behind
 -- a StaticFindObject and a native-flag check, like the raid hooks. A dedicated server never builds this screen: there the
@@ -48,27 +48,25 @@ return function(X)
     maxBossLevel = { "Reprisal: Highest boss level",
       "The highest level a raid boss can have: 20-120; default: 100. The boss level follows the players and the strongest Pals of the raided base." },
     bossLevelBonus = { "Reprisal: Boss level bonus",
-      "Makes raid bosses stronger: their usual level plus this much, +0% to +100%; default: +0%. A boss of level 50 comes at 60 with +20%. The highest boss level above still caps it." },
+      "Makes tower bosses stronger: their usual level plus this much, +0% to +100%; default: +0%. A boss of level 50 comes at 60 with +20%. The highest boss level above still caps it. Alphas and escorts come at your level." },
     requireBeaten = { "Reprisal: Only bosses you have beaten",
       "On: a boss joins a raid only when a guild member who is online has beaten its tower. Off: the boss of the raiding faction can come whoever has beaten it." },
     announce = { "Reprisal: Boss raid message",
       "On: one system message names the boss when its wave starts." },
     bossCancelPercent = { "Reprisal: Boss raid cancel price",
       "What the negotiator asks to cancel a boss raid, as a percent of the game's own price: 100-1000%; default: 300%. 100% is the game's price." },
-    alphaWaves = { "Reprisal: Alpha waves",
-      "How many waves of a raid of Pals bring alphas, counting back from wave 4 (or the last): Off, 1-4; default: 1. A raid of Pals rolls once; when it brings alphas, every one of these waves does." },
-    alphasPerWave = { "Reprisal: Alphas per wave",
-      "How many alphas each alpha wave brings: 1-3; default: 1. Each alpha drops its own loot." },
+    alphaChancePercent = { "Reprisal: Alpha chance per raid of Pals",
+      "Chance that a raid of Pals brings alphas: 0-100%; default: 15%. It is fixed: it does not rise from raid to raid, and alphas leave the boss chance as it is." },
+    alphaCount = { "Reprisal: Alphas per raid",
+      "How many alphas a raid of Pals brings when its roll says boss: Off, 1-4; default: 1. They are spread over the raid's waves, one always in its last alpha wave (wave 4, or the last). Each drops its own loot." },
+    alphaUpTo = { "Reprisal: Up to that many alphas",
+      "On: each raid of Pals brings from 1 to that many alphas, at random. Off: always exactly that many." },
     alphasAnyRegion = { "Reprisal: Alphas from any region",
       "On: a raid of Pals can bring any alpha of the map that your guild has beaten. Off: only alphas of the raided base's region." },
-    escortFollowsBoss = { "Reprisal: Escort follows the boss",
-      "On: the raiders who come with a boss are raised toward its level (the gap is the row below). Off: they keep the level the game gives them, whatever the boss's level." },
-    escortLevelGap = { "Reprisal: Escort level gap",
-      "When the escort follows the boss, its raiders are raised to the boss level minus this: 0-30; default: 15. 0: as strong as the boss. A raider is never lowered." },
+    raiseEscort = { "Reprisal: Escort at your level",
+      "On: the raiders who come with a boss or alphas are raised to your level: the average of the guild's players in the base and their strongest Pals. Off: they keep the game's level. A raider is never lowered." },
     fightBack = { "Reprisal: Raiders fight back",
       "On: the first hit on a raider marching to your base makes its whole wave stop and fight. Off: the game's own raiders, who only fight once they arrive." },
-    bodySeconds = { "Reprisal: Dead raiders vanish after",
-      "Seconds before a dead raider's body goes, in every raid: 5-60; default: 5 s. Off: the bodies stay, as in the game. What they drop stays either way." },
     lootBonusPercent = { "Reprisal: Loot bonus",
       "More of everything Reprisal gives when a boss or an alpha dies: +0% to +200%; default: +0%. The amounts grow; the chances of each item stay the same." },
     randomBoss = { "Reprisal: Random boss",
@@ -155,7 +153,7 @@ return function(X)
     column.Slot:SetPosition({ X = position.X + size * 1.3, Y = position.Y })
   end
 
-  -- One of the sixteen rows at the end of the list, spaced like the game's rows.
+  -- One of the fifteen rows at the end of the list, spaced like the game's rows.
   local function addOwn(panel, row)
     panel:AddChild(row):SetPadding({ Left = 8, Top = 4, Right = 5, Bottom = 0 })
   end
@@ -204,11 +202,11 @@ return function(X)
     end
   end
 
-  -- Put the sixteen rows right under the game's "Enable Raid Events" (PK, 2026-12-05: "right under them"). The list takes a
-  -- row only at its end, so the rows that follow the anchor are taken off and put back after the sixteen, each with its own
+  -- Put the fifteen rows right under the game's "Enable Raid Events" (PK, 2026-12-05: "right under them"). The list takes a
+  -- row only at its end, so the rows that follow the anchor are taken off and put back after the fifteen, each with its own
   -- slot settings, all read before anything moves: the game's rows (and another mod's) keep their order and their look.
   -- Growing Grounds moves its rows the same way under its own anchor; the two moves keep each other's order whichever runs
-  -- first. Returns false when the anchor is not a row of the list: the sixteen rows then stay at its end.
+  -- first. Returns false when the anchor is not a row of the list: the fifteen rows then stay at its end.
   local function place(panel, anchor, group)
     local anchorName = fullName(anchor)
     local count = panel:GetChildrenCount()
@@ -259,7 +257,7 @@ return function(X)
     return true
   end
 
-  -- Make the sixteen rows (or find them again), put them under "Enable Raid Events", and show the draft in them.
+  -- Make the fifteen rows (or find them again), put them under "Enable Raid Events", and show the draft in them.
   -- Returns true, or false and what is missing. The game's own rows are moved only by place(), never changed.
   local function attach(state)
     state.ready = false
@@ -310,7 +308,7 @@ return function(X)
     if screens[state.name] ~= state then return end
     local ok, done, why = pcall(attach, state)
     if ok and done then
-      X.log("World Settings: Reprisal's sixteen rows are in place (" .. (state.isNew and "a new world" or (state.own and "this world's own values" or "config.lua's values")) .. ")")
+      X.log("World Settings: Reprisal's fifteen rows are in place (" .. (state.isNew and "a new world" or (state.own and "this world's own values" or "config.lua's values")) .. ")")
       return
     end
     state.tries = state.tries + 1

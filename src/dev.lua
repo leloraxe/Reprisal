@@ -27,10 +27,10 @@ return function(X)
     local p = X.prep
     local nb = 0
     for _ in pairs(p.bosses) do nb = nb + 1 end
-    return true, string.format("%s | hooks: %s | tracked raids=%d waves=%d bosses=%d loots=%d visits ignored=%d | checks: waves=%s bosses=%d loot lines=%d | config: chance=%s+%s min=%d max=%d radius=%s goons=%s/%d gate=%s/%s lootTo=%s",
+    return true, string.format("%s | hooks: %s | tracked raids=%d waves=%d bosses=%d loots=%d visits ignored=%d | checks: waves=%s bosses=%d loot lines=%d | config: chance=%s+%s min=%d max=%d radius=%s goons=%s gate=%s/%s lootTo=%s",
       R.VERSION, table.concat(hs, " "), X.tracker:count(), X.stats.waves, X.stats.bosses, X.stats.loots, X.stats.visits,
       tostring(p.wavesReady), nb, p.lootPlan and p.lootPlan.lines or 0, T.fmt(cfg.chanceStart), T.fmt(cfg.chanceStep), cfg.minLevel, cfg.maxLevel, T.fmt(cfg.playerRadiusCm),
-      tostring(cfg.raiseGoons), cfg.goonLevelOffset, tostring(cfg.requireBeaten), cfg.gateUnreadable, cfg.lootTo)
+      tostring(cfg.raiseGoons), tostring(cfg.requireBeaten), cfg.gateUnreadable, cfg.lootTo)
   end
 
   handlers.bases = function()

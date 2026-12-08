@@ -158,7 +158,7 @@ T.test("RB random: the whole raid is rewritten wave by wave from the boss clan's
   T.eq(#seen[1], 3)
   T.eq(table.concat(seen[2], " "), table.concat(turned(G3, 2, levelsOf(12, 39)), " "), "wave 2, cycled over the incident's 12 slots")
   T.eq(#seen[2], 12)
-  local last = turned(G3, 3, levelsOf(9, 39))
+  local last = turned(G3, 3, levelsOf(9, 43))   -- the last wave's goons at your level, 43
   last[1] = "GYM_BlackGriffon/52/no"
   T.eq(table.concat(seen[3], " "), table.concat(last, " "), "wave 3: the boss in slot 1, Victor's clan in the others")
   T.eq(seen[1][1], "Male_Scientist01_LaserRifle/39/no", "a literal: the first Labman of rank 3, at the level the game set")
@@ -175,7 +175,7 @@ T.test("RB random: the whole raid is rewritten wave by wave from the boss clan's
   M.script({ 0.0 })
   local _, s2 = playAnnounced(h2, w2, NINJA, { 5, 7, 9 }, "Male_Ninja01", 20)
   T.eq(s2[1][1], "Male_Scientist01_LaserRifle/20/no", "an earlier wave keeps the game's level")
-  T.eq(s2[3][2], turned("Invader_Group_NPC_Grade3_Labman", 3, levelsOf(9, 37))[2], "the last wave's goons are raised, as before")
+  T.eq(s2[3][2], turned("Invader_Group_NPC_Grade3_Labman", 3, levelsOf(9, 43))[2], "the last wave's goons are raised to your level")
   -- otomo come from the target's row: a Police target brings its Pals
   local w3 = world()
   local h3 = M.boot({ world = w3, config = cfgSource(ALL7 .. "\n" .. RANDOM .. "\ncfg.minBossLevel = { GYM_BlackGriffon = 99, GYM_ElecPanda = 99, GYM_LilyQueen = 99, GYM_MoonQueen = 99, GYM_SnowTigerBeastman = 99, GYM_ThunderDragonMan = 99 }") })
@@ -254,7 +254,7 @@ T.test("RB random: a raid whose boss is of its own faction is not rewritten", fu
   T.contains(h2.logText(), "boss chosen at random: GYM_MoonQueen (Ninja) among 3")
   T.eq(h2.members(inc)[1], "GYM_MoonQueen/52/no")
   for wv = 1, 2 do T.truthy((function() for _, m in ipairs(seen[wv]) do if m ~= "Male_Ninja01/39/no" then return false end end return true end)(), "wave " .. wv .. " is the game's own") end
-  T.eq(seen[3][2], "Male_Ninja01/39/no")
+  T.eq(seen[3][2], "Male_Ninja01/43/no", "its own goon, raised to your level")
   T.eq(#h2.linesWith("raid turned"), 0, "same faction: no rewrite, no line")
   T.eq(#h2.linesWith("raid NOT turned"), 0)
 end)
@@ -268,11 +268,11 @@ T.test("RB random: no member rows for the boss clan: one line, the members stay,
   local inc, seen = playAnnounced(h, w, NINJA, { 5, 7, 9 }, "Male_Ninja01", 39)
   T.eq(seen[1][2], "Male_Ninja01/39/no"); T.eq(seen[2][5], "Male_Ninja01/39/no")
   T.eq(h.members(inc)[1], "GYM_BlackGriffon/52/no", "the boss comes all the same")
-  T.eq(h.members(inc)[2], "Male_Ninja01/39/no")
+  T.eq(h.members(inc)[2], "Male_Ninja01/43/no")
   T.eq(#h.linesWith("raid NOT turned to Labman"), 1, "said once for the raid")
   T.contains(h.logText(), "raid NOT turned to Labman: Invader_Group_NPC_Grade3_Labman has no member rows (the members stay, the boss still comes)")
   T.eq(#h.linesWith("raid turned to"), 0)
-  T.contains(h.logText(), "goons: 0 of 8 raised to 37"); T.contains(h.logText(), "boss placed")
+  T.contains(h.logText(), "goons: 8 of 8 raised to 43"); T.contains(h.logText(), "boss placed")
   -- the whole member table unreadable (no row lists a member): the same, for a raid of any grade
   local w2 = M.newWorld({ items = ITEMS, noKinds = setmetatable({}, { __index = function() return true end }) })
   w2.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43, 43, 43, 43, 43, 43, 43, 43, 43, 43 } })
@@ -355,7 +355,7 @@ T.test("RB config: bossChoice is checked, logged on the config line, and faction
   T.contains(h3.logText(), "raid ignored: no boss for faction Sorajima")
   local inc = raid(w3); play3(h3, inc)
   T.eq(h3.members(inc)[1], "GYM_MoonQueen/52/no")
-  for i = 2, 9 do T.eq(h3.members(inc)[i], "Male_Ninja01/39/no") end
+  for i = 2, 9 do T.eq(h3.members(inc)[i], "Male_Ninja01/43/no", "its own goons, at your level") end
   T.eq(#h3.linesWith("boss chosen"), 0); T.eq(#h3.linesWith("raid turned"), 0)
   -- the shipped file asks for the faction (regional) mode (PK, 2026-12-05: "Regional default")
   local f = assert(io.open(mod .. "/config.lua", "r")); local text = f:read("a"); f:close()

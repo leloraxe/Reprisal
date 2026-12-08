@@ -13,7 +13,7 @@ local function cfgSource(extra)
   -- the tests run with a chance of 1 and no minimum level (the rising chance and the minimum levels have tests of their own, which set them)
   -- bossChoice "faction" is the default of the tests, the first behaviour: most of them are about a raid and its own faction's
   -- boss. The random mode's tests say so in their extra lines (RANDOM below).
-  return "local cfg = (function()\n" .. text .. "\nend)()\ncfg.chanceStart = 1.0\ncfg.minBossLevel = {}\ncfg.bossChoice = \"faction\"\n" .. (extra or "") .. "\nreturn cfg\n"
+  return "local cfg = (function()\n" .. text .. "\nend)()\ncfg.chanceStart = 1.0\ncfg.alphaChance = 1.0\ncfg.minBossLevel = {}\ncfg.bossChoice = \"faction\"\n" .. (extra or "") .. "\nreturn cfg\n"
 end
 
 local function rowOf(w, group)
@@ -146,7 +146,12 @@ end
 
 local CHANCE = "cfg.chanceStart = 0.05\ncfg.chanceStep = 0.05"          -- the shipped chance (the tests run with 1 otherwise)
 
-local function chanceLines(h) return h.linesWith("boss chance: step") end
+-- the roll lines of every raid: a tower boss's ("boss chance:") and a raid of Pals' ("alpha chance:", its own fixed chance), in order
+local function chanceLines(h)
+  local out = {}
+  for _, l in ipairs(h.linesWith(" chance: step")) do if l:find("boss chance: step", 1, true) or l:find("alpha chance: step", 1, true) then out[#out + 1] = l end end
+  return out
+end
 
 local function statePath(h) return h.dir .. "/reprisal-state.txt" end
 
@@ -216,15 +221,16 @@ local ALL_BEATEN = { sp_one = true, sp_shared = true, sp_three = true, sp_four =
 local G1, G2, G3, G4, G5 = "Invader_Group_Monster_Grade1_Basic", "Invader_Group_Monster_Grade2_Basic", "Invader_Group_Monster_Grade3_Basic",
   "Invader_Group_Monster_Grade4_Basic", "Invader_Group_Monster_Grade5_Basic"
 
--- the usual test world (one base, boss level 52) with the given players: a list of addPlayer options (default: one member who has
--- beaten every alpha). Returns the world and the players.
+-- the alpha test world (one base of level 0, the players and the Pals at 52: the boss, the alphas and the escort all come at 52,
+-- the plain average, since 2026-12-07) with the given players: a list of addPlayer options (default: one member who has beaten
+-- every alpha). Returns the world and the players.
 local function aworld(players, o)
   o = o or {}
   local w = M.newWorld({ items = ITEMS, alphaIds = o.alphaIds or ALPHA_IDS })
-  w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43, 43, 43, 43, 43, 43, 43, 43, 43, 43 } })
+  w.addBase({ level = 0, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 52, 52, 52, 52, 52, 52, 52, 52, 52, 52 } })
   local ps = {}
   for _, q in ipairs(players or { { alphas = ALL_BEATEN } }) do
-    local opt = { level = 43, pos = { x = 1000.0, y = 1000.0, z = 0.0 } }
+    local opt = { level = 52, pos = { x = 1000.0, y = 1000.0, z = 0.0 } }
     for k, v in pairs(q) do opt[k] = v end
     ps[#ps + 1] = w.addPlayer(opt)
   end

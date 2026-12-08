@@ -62,7 +62,7 @@ T.test("NW an alpha raid of a 5-wave group: the alpha in wave 4 as before, wave 
   for n = 6, 9 do M.refill(inc, M.crowd(n, "LizardMan", 20)); h.wave(inc); seen[n - 5] = h.members(inc) end
   T.eq(#w.infoWrites, 0); T.eq(rawget(info, "_p").WaveMax, 5)
   T.eq(seen[3][1], TWO, "the alpha in wave 4"); T.falsy(seen[4][1]:match("^BOSS_"), "wave 5 is the group's own")
-  T.eq(#h.linesWith("boss placed"), 1)
+  T.eq(#h.linesWith("alphas placed"), 1)
   T.contains(h.logText(), "wave 5/5 of " .. G5 .. " (Pals), LAST WAVE")
   T.eq(#h.linesWith("waves:"), 0)
 end)

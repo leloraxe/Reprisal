@@ -9,12 +9,14 @@ Raids on your bases can now bring a boss:
 - **Human raids bring a tower boss**: Zoe, Lily, Axel, Marcus, Victor, Saya or Bjorn, with their own clan's men.
 - **Raids of Pals bring an alpha** found on the map, of any region by default (`alphasAnyRegion`; false keeps them to your
   base's region; the sea alphas are left out, `alphaExclude`). It drops what it drops on the map (Ancient Civilization Parts and a Precious
-  item), and Reprisal gives the same drop again. `alphaWaves` (1 to 4, 0 = none) sets how many of the last waves bring
-  alphas, `alphasPerWave` (1 to 3) how many each of them brings; one roll per raid, and each alpha drops its own loot.
+  item), and Reprisal gives the same drop again. `alphaCount` (1 to 4, 0 = none) sets how many alphas a raid brings,
+  `alphaUpTo` whether that is a maximum (a random count from 1) or exact; they are spread over the waves, one always in the
+  last alpha wave. A raid of Pals rolls once at the alphas' own fixed chance
+  (`alphaChance`, 15% by default), not the rising boss chance, and each alpha drops its own loot.
 - **The boss is scaled to you.** Its level follows the players in the base, the strongest third of their Pals and the
   base level, plus the boss level bonus (`levelBonus`, +0% to +100%, +0% by default), kept between `minLevel` (20) and
   `maxLevel` (100 by default, above the game's own cap of 80). The other
-  raiders of its wave are raised to 15 levels below it (`goonLevelOffset`), never lowered. The level never drops during a
+  raiders of its wave, and alphas, come at your level: the plain average of the players and their Pals, never lowered. The level never drops during a
   raid, even when you go out to meet the raiders.
 - **Only bosses your guild has beaten.** A tower boss comes only if an online guild member has beaten its tower; an
   alpha only if one has defeated it on the map, and only once your boss level reaches its map level.
@@ -49,10 +51,10 @@ Raids on your bases can now bring a boss:
   tested.
 - A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old
   `"pals off"` is read as `"on"`. Still being tested.
-- In a world a player hosts, sixteen values can be set per world in the game's World Settings screen, as rows named
+- In a world a player hosts, fifteen values can be set per world in the game's World Settings screen, as rows named
   "Reprisal: ..." under "Enable Raid Events": the boss chance and its gain per raid, the highest boss level, a boss level
-  bonus, beaten bosses only, the boss raid message, the cancel price, random boss, alpha waves, alphas per wave, alphas from any region, whether the boss's escort follows its level (`raiseGoons`), the escort level gap, raiders fight
-  back, how soon dead raiders vanish, and a loot bonus (`lootBonus`, +0% to +200% on every amount). The last one, "Reprisal: Random boss", chooses between Regional (Off, the
+  bonus, beaten bosses only, the boss raid message, the cancel price, random boss, the alphas' own chance, alphas per raid and whether that is a maximum, alphas from any region, whether the escort is raised to your level (`raiseGoons`), raiders fight
+  back, and a loot bonus (`lootBonus`, +0% to +200% on every amount). The last one, "Reprisal: Random boss", chooses between Regional (Off, the
   default of `config.lua`'s `bossChoice`) and Random (On) for that world. A dedicated server reads `config.lua` (or its own section of
   `world-settings.ini`, if one was copied there).
 

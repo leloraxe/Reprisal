@@ -193,7 +193,8 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     forced = "f",   -- the dev force (D.claim, dev.lua): a plain table of a base id copy, strings and numbers
     alphaGate = "{ keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }",   -- plain values: spawner names set true, a boolean
     turnSkipped = "true", turnGrade = "picked", titleTried = "true", titleRow = "row",
-    pre = "{ level = level, wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }",
+    pre = "{ level = level, escort = math.max(d.escort, rec.pre and rec.pre.escort or 0), wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }",
+    bossWave = "first",   -- the first wave of the alpha plan (numbers only)
   }
   local seen = 0
   for field, value in (b .. "\n" .. code["src/negotiator.lua"] .. "\n" .. code["src/dev.lua"]):gmatch("\n%s+rec%.([%w_]+) = ([^\n]+)") do
@@ -206,7 +207,7 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
   T.contains(b, "rec.gates[id] = { answer = g.answer, online = g.counts.online }")
   T.contains(b, "local function copyGid(g) return g and { A = g.A, B = g.B, C = g.C, D = g.D } or nil end")
   T.contains(b, "local function copyPos(p) return p and { x = p.x, y = p.y, z = p.z } or nil end")
-  T.contains(b, "local level = pre.level")
+  T.contains(b, "local level = picks and pre.escort or pre.level")
 end)
 
 T.test("R4 R3 work that must stay out of a hook frame is queued: the loot grant, the raid preparation, the follow-up", function()
@@ -358,7 +359,8 @@ T.test("R4 the chance: one roll in decide, only for an eligible raid, the counte
   -- the draws that pick (a boss, an alpha) are in chooseAlpha and chooseBoss; the chance roll is R.roll, called with X.rng by decide and by the negotiator's pre-roll; no draw for a raid's wave count
   T.falsy(without(b, block(b, "function B.chooseAlpha", "function B.count")):find("X%.rng%("), "boss.lua draws only in chooseAlpha and chooseBoss, and through R.roll")
   T.contains(block(b, "function B.chooseBoss", "function B.count"), "X.rng()")
-  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.pickAlphas(eligible, waves * per, X.rng)")
+  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.pickAlphas(eligible, n, X.rng)")
+  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "n = R.pickIndex(X.rng(), n)")
   T.eq(count(h, "X%.rng"), 0, "hooks.lua rolls nothing itself")
   local dec = block(b, "function B.decide", "function B.settle")
   T.contains(dec, "R.roll(chance, X.rng)")

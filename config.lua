@@ -1,7 +1,7 @@
 -- Reprisal 0.2.0-beta: settings. Edit, then restart the server.
 -- This file is plain Lua: a mistake here (a missing comma) leaves the mod idle and says so in reprisal.log.
--- THE WORLD SETTINGS PAGE: in a world a player hosts, sixteen of these values can be set per world in the game's World Settings
--- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, levelBonus (the row "Boss level bonus"), requireBeaten, announce, bossCancelPercent, bossChoice (the row "Random boss"), alphaWaves, alphasPerWave, alphasAnyRegion, raiseGoons (the row "Escort follows the boss"), goonLevelOffset (the row "Escort level gap"), fightBack, bodySeconds and lootBonus. They are kept in
+-- THE WORLD SETTINGS PAGE: in a world a player hosts, fifteen of these values can be set per world in the game's World Settings
+-- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, levelBonus (the row "Boss level bonus"), requireBeaten, announce, bossCancelPercent, bossChoice (the row "Random boss"), alphaChance (the row "Alpha chance per raid of Pals"), alphaCount, alphaUpTo, alphasAnyRegion, raiseGoons (the row "Escort at your level"), fightBack and lootBonus. They are kept in
 -- world-settings.ini beside this file and win over the lines below for that world; a world with none of its own follows this
 -- file. A dedicated server has no such screen: it reads this file, unless world-settings.ini holds a section for its world.
 -- Keep world-settings.ini and reprisal-state.txt when updating the mod.
@@ -96,11 +96,10 @@ return {
   -- A base grows with its level: keep it above your largest base radius.
   playerRadiusCm = 7000,
 
-  -- The boss wave's other members (goons): one below (boss level - goonLevelOffset) is raised to it.
-  -- A goon is never lowered. raiseGoons = false: the goons keep the game's level, whatever the boss's (PK, 2026-12-07: "Goon level and
-  -- boss level separated with a checkmark": the row "Reprisal: Escort follows the boss").
+  -- THE ESCORT: the other members of a boss's or an alpha's wave (goons) are raised to your level, the plain average of the players
+  -- and their strongest Pals (no base percentage, no bonus; PK, 2026-12-07: "they do not have a gap like this"). A goon is never
+  -- lowered. raiseGoons = false: the goons keep the game's level (the row "Reprisal: Escort at your level").
   raiseGoons = true,
-  goonLevelOffset = 15,
 
   -- A raid's wave count starts again when its incident shows no wave for this long (seconds).
   raidIdleResetSeconds = 1800,
@@ -140,25 +139,31 @@ return {
   -- ALPHA RAIDS (PK, 2026-12-05: "we need the pals raids to also be a alpha pal raid boss"). A raid of PALS can bring an alpha Pal,
   -- "the one found on the map"; a raid of a human faction keeps its tower boss, never mixed (the game's own pick of a Pal raid or a
   -- human raid decides which). The alphas are listed in alphas.lua (generated: tools/gen_alphas.py), each with its map level and
-  -- its spawner. The chance is the same as for a tower boss (chanceStart, chanceStep: ONE counter per clan, every raid counts, a
-  -- placed boss, alpha or tower, puts the clan back to chanceStart). An alpha is eligible when its map level is at or below the
+  -- its spawner. The chance is the alphas' own and fixed (alphaChance below); every raid still counts on the clan's rising boss
+  -- chance (chanceStart, chanceStep), which only a tower boss puts back to chanceStart. An alpha is eligible when its map level is at or below the
   -- raid's boss level (the same level rule as the towers) and, with requireBeaten on, an online member of the raided clan has
   -- beaten it (the key of the player's NormalBossDefeatFlag is the alpha's spawner name; a spawner that holds two alphas unlocks
   -- both); when that flag cannot be read, gateUnreadable decides, as for a tower. No alpha eligible: the raid is counted, no roll.
   -- On a hit, alphas are drawn at random among the eligible (any region by default, alphasAnyRegion below) and placed in the
   -- first members of wave 4 of the raid, or of its last wave when the group has fewer than 4 ("3 to 4 waves, not 5": a 5-wave
-  -- group still sends its wave 5), and of the waves before it that alphaWaves adds; the goons of those waves are raised as for
-  -- a tower boss and the Pals of the raid stay their own. The alpha drops what it drops on the map (through the game), and
+  -- group still sends its wave 5), and of the waves before it when alphaCount brings several; the goons of those waves are
+  -- raised as for a tower boss and the Pals of the raid stay their own. The alpha drops what it drops on the map (through the game), and
   -- Reprisal gives a second copy of that drop (read from the game's DT_PalDropItem), not the tower boss loot. An alpha raid is a SURPRISE (PK, 2026-12-05): it is never
   -- announced, whatever announce says.
   -- bossChoice only concerns human raids (and, with alphasAnyRegion false, lets every region's alphas come). true (default): on.
   -- false: a raid of Pals is only counted, as before.
   alphas = true,
-  -- SEVERAL ALPHAS (PK, 2026-12-07). alphaWaves: how many waves of a raid of Pals bring alphas, counting back from wave 4 (or the
-  -- group's last when it has fewer): 1 to 4, 0 = none (as alphas = false, but the table stays loaded for the World Settings
-  -- page). alphasPerWave: how many alphas each of those waves brings, 1 to 3. One roll per raid; each alpha drops its own loot.
-  alphaWaves = 1,
-  alphasPerWave = 1,
+  -- SEVERAL ALPHAS (PK, 2026-12-07). alphaCount: how many alphas a raid of Pals brings when its roll hits, 1 to 4; 0 = none (as
+  -- alphas = false, but the table stays loaded for the World Settings page). alphaUpTo: true (the default), from 1 to alphaCount
+  -- at random; false, always alphaCount. They are spread over the waves, one always in the last alpha wave (wave 4, or the last):
+  -- 2 alphas in 4 waves come at waves 2 and 4. An alpha comes at your level (as the escort), never below its map level. One roll
+  -- per raid; each alpha drops its own loot.
+  alphaCount = 1,
+  alphaUpTo = true,
+  -- THE ALPHAS' OWN CHANCE (PK, 2026-12-07: "the alpha basically become your fixed chance, per crazy pals raids", "15%"). Each raid of
+  -- Pals rolls once at this chance (0 to 1), whatever the clan's rising boss chance is; the raid still raises that one, and a
+  -- placed alpha does not put it back to chanceStart. The negotiator's early roll is a boss roll: a raid of Pals does not use it.
+  alphaChance = 0.15,
   -- ALPHAS OF ANY REGION (PK, 2026-12-07: "id like if its random region. It can be the two same boss, if the odds bring it to be").
   -- true (the default): a raid of Pals can bring any alpha of the map the guild has beaten, each alpha drawn on its own (the same
   -- one can come twice). false: only alphas of the raided base's region (the region of the game's raid-of-Pals group, set by the

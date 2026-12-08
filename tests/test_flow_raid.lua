@@ -21,7 +21,7 @@ T.test("P1 a ninja raid gets GYM_MoonQueen in slot 1 of its last wave, the rest 
   local m = h.members(inc)
   T.eq(#m, 9, "the array keeps its length")
   T.eq(m[1], "GYM_MoonQueen/52/no")
-  for i = 2, 9 do T.eq(m[i], "Male_Ninja01/39/no", "goon " .. i .. " is the game's own") end
+  for i = 2, 9 do T.eq(m[i], "Male_Ninja01/43/no", "goon " .. i .. " is the game's own kind, raised to your level 43") end
 end)
 
 T.test("P1 a monster group raid is never touched, in any wave", function()

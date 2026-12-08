@@ -73,17 +73,17 @@ T.test("NP roll: a miss leaves his price, and the raid that follows gets no boss
   T.eq(costOf(comp), 5000)
 end)
 
-T.test("NP roll: an alpha raid places its alpha from the roll made at the negotiator, and he asks the boss price", function()
+T.test("NP roll: a raid of Pals does not take the negotiator's boss roll: it rolls the alphas' own chance (the price he asked stays)", function()
   local w = aworld()
-  local h = aboot(w, "")
+  local h = aboot(w, "cfg.alphaChance = 0.0")
   local v, comp = w.newVisitor({ cost = 5000 })
   stand(h, v)
   T.eq(costOf(comp), 15000)
   T.contains(foreseen(h)[1], "no draw, the chance (100%) decides alone; cancel price 5000 -> 15000 (300%)")
-  M.script({ 0.34 })   -- the pick among the eligible alphas
   palRaid(h, w, G3)
-  T.contains(h.logText(), "the roll made when the negotiator came says boss, it comes at wave 3")
-  T.eq(#h.linesWith("boss placed"), 1)
+  T.notContains(h.logText(), "the roll made when the negotiator came")
+  T.contains(h.logText(), "alpha chance: step 0, 0% (the alphas' own, fixed): no boss this time")
+  T.eq(#h.linesWith("boss AFTER write"), 0, "the boss roll of the negotiator is not the alphas' roll")
   T.eq(#w.finished, 0)
 end)
 
@@ -402,7 +402,7 @@ T.test("NP regression: a pre-roll made after a raid's record started is not that
   T.eq(c3.calls, 0)
 end)
 
-T.test("NP regression: a 5-wave alpha raid whose alpha dies after wave 4 and before wave 5: wave 5 is the same raid, no second eligibility, no second roll, the clan stays at step 0", function()
+T.test("NP regression: a 5-wave alpha raid whose alpha dies after wave 4 and before wave 5: wave 5 is the same raid, no second eligibility, no second roll, the clan counted once", function()
   local w = aworld()
   local h = aboot(w, "")
   M.script({ 0.34 })
@@ -413,7 +413,7 @@ T.test("NP regression: a 5-wave alpha raid whose alpha dies after wave 4 and bef
     h.wave(inc)
   end
   T.eq(h.members(inc)[1], TWO, "the alpha in wave 4")
-  T.eq(#h.linesWith("boss placed"), 1)
+  T.eq(#h.linesWith("alphas placed"), 1)
   h.dead(inc, "BOSS_AlphaTwo"); M.runOnce()
   T.eq(#h.linesWith("the alpha died"), 1)
   local eligible, chances, counted = #h.linesWith("raid eligible"), #chanceLines(h), #h.linesWith("raid counted")
@@ -425,11 +425,11 @@ T.test("NP regression: a 5-wave alpha raid whose alpha dies after wave 4 and bef
   T.eq(#h.linesWith("raid counted"), counted)
   T.eq(#h.linesWith("an older record under this raid's key was dropped"), 0)
   T.eq(#h.linesWith("the alpha died"), 1); T.eq(#h.linesWith("loot granted"), 1, "one loot, not two")
-  -- the next raid of the clan rolls at step 0: the boss placed put it back, wave 5 added nothing
+  -- the next raid of the clan: one roll more, at the alphas' own chance; wave 5 added nothing
   M.script({ 0.34 })
   palRaid(h, w, G3)
   T.eq(#chanceLines(h), 2)
-  T.contains(chanceLines(h)[2], "boss chance: step 0, ")
+  T.contains(chanceLines(h)[2], "alpha chance: step 0, 100% (the alphas' own, fixed)")
 end)
 
 T.finish("test_flow_negotiator")
