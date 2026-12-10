@@ -373,15 +373,23 @@ function M.newWorld(opts)
   -- of RecordData.TowerBossDefeatFlag.Items; itemFail = true gives items whose Key cannot be read.
   function w.addPlayer(o)
     o = o or {}
+    -- grantLost = true: the game answers success and the items never reach the inventory; countFail = true: no CountItemNum
     local counts = {}
-    local inv = newObject("PalPlayerInventoryData", {
+    local invFns = {
       AddItem_ServerInternal = function(self, n, count, passive, delay, notify)
         if not isFName(n) then error("FName needed") end
-        counts[n:ToString()] = (counts[n:ToString()] or 0) + count
+        if not o.grantLost then counts[n:ToString()] = (counts[n:ToString()] or 0) + count end
         w.grants[#w.grants + 1] = { item = n:ToString(), count = count }
         return o.grantCode or 0
       end,
-    })
+    }
+    if not o.countFail then
+      invFns.CountItemNum = function(self, n)
+        if not isFName(n) then error("FName needed") end
+        return counts[n:ToString()] or 0
+      end
+    end
+    local inv = newObject("PalPlayerInventoryData", invFns)
     local st = newObject("PalPlayerState", { InventoryData = inv, PlayerUId = { A = 9, B = 9, C = 9, D = 9 },
       PlayerNamePrivate = o.name or "SecretPlayerName", AccountName = "SecretAccount", CachedPlayerLocation = o.pos and { X = o.pos.x, Y = o.pos.y, Z = o.pos.z } or nil })
     -- Pals of the player (supposed paths, class map only). box = levels of PalStorage.TargetContainer.SlotArray (see M.palSlots);

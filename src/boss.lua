@@ -817,18 +817,33 @@ return function(X)
     for i, e in ipairs(receivers) do
       local rolled = R.boostLoot(alpha and R.rollDrop(drop, X.rng) or R.rollBracket(plan, bossId, bracket, X.rng), cfg.lootBonus)
       local allOk = e.state ~= nil
+      local short, unread, landed = {}, 0, 0
       if e.state then
         for _, r in ipairs(rolled) do
-          local code, err = G.grant(e.state, r.item, r.count)
+          local code, err, before, after = G.grant(e.state, r.item, r.count)
           if code ~= 0 then
             allOk = false
             X.log("loot grant failed for " .. r.item .. " x" .. r.count .. ": " .. (code and ("result code " .. tostring(code)) or tostring(err)))
+          elseif before == nil or after == nil then
+            unread = unread + 1
+          elseif after - before == r.count then
+            landed = landed + 1
+          else
+            -- the game said success, the inventory says otherwise: the receiver did not get it
+            allOk = false
+            short[#short + 1] = string.format("%s %d -> %d (+%d sent)", r.item, before, after, r.count)
           end
         end
       else
         X.log("loot: a receiver has no inventory object, nothing given to them")
       end
       X.log(string.format("loot receiver %d of %d%s: %s", i, #receivers, alpha and " (alpha)" or "", R.lootText(rolled)))
+      if e.state then
+        local check = string.format("loot check, receiver %d: %d of %d item(s) counted up by their amount in the inventory", i, landed, #rolled)
+        if #short > 0 then check = check .. "; NOT in the inventory as sent: " .. table.concat(short, ", ") end
+        if unread > 0 then check = check .. "; the count could not be read for " .. unread end
+        X.log(check)
+      end
       if allOk then granted = granted + 1 else failed = failed + 1 end
     end
     X.stats.loots = X.stats.loots + 1

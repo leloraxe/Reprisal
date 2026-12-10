@@ -727,14 +727,24 @@ return function(X)
 
   function G.towerFlags(state) return G.defeatFlags(state, "TowerBossDefeatFlag") end
 
-  -- Item grant that worked on the real server: returns the game's result code (0 = success) or nil + reason.
+  -- How many of an item the inventory holds (CountItemNum, read by the probe on the server: 139 -> 140), or nil.
+  local function countOf(inv, item)
+    local ok, n = G.call(inv, "CountItemNum", FName(item))
+    if ok and type(n) == "number" then return n end
+    return nil
+  end
+
+  -- Item grant that worked on the real server: returns the game's result code (0 = success) or nil + reason, then the item's
+  -- count in the inventory before and after (nil when it cannot be read). A success code alone did not prove the items arrived
+  -- (PK, 2026-12-10: a boss raid logged "0 failed" for 210 Dog Coins that he never saw).
   function G.grant(state, item, count)
     local inv = G.readObj(state, "InventoryData")
     if not inv then return nil, "no inventory object" end
+    local before = countOf(inv, item)
     local ok, res = G.call(inv, "AddItem_ServerInternal", FName(item), count, false, 0.0, true)
     if not ok then return nil, tostring(res) end
-    if type(res) == "number" then return res end
-    return nil, "no result code (" .. G.str(res) .. ")"
+    if type(res) ~= "number" then return nil, "no result code (" .. G.str(res) .. ")" end
+    return res, nil, before, countOf(inv, item)
   end
 
   -- ---------------------------------------------------------------- roster and level cap (supposed paths)
