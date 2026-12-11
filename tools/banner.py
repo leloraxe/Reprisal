@@ -78,6 +78,29 @@ def background(w, h):
             '<rect width="%d" height="%d" fill="url(#bg)"/>' % (w, h)]
 
 
+# The banner is the Nexus card, so its corners are its own, not board-corners.svg (PK, 2026-12-11: "when hovered, the do touch the
+# 4 corners"). On hover Nexus zooms the card's picture 1.046 about its centre and crops it to the card's 235 x 131 frame (object-fit
+# cover), measured on PK's profile page; the stroke's outer edge sits on that cut: 42.2 px left and right, 28.4 px top and bottom.
+# Same shape and tint as the boards' corners (PUBLICATION.md "Coins en L"), which stay at 51 px. Recipe shared with Palished:
+# Palished/.local/card-corners-20261211/build.py.
+CARD_W, CARD_H, CARD_HOVER = 235, 131, 1.046
+ARM, STROKE, BOARD_CORNER = 45, 4.5, 51
+
+
+def card_corner(w, h):
+    """The corner point (the stroke's middle) from the left/right and top/bottom edges of a w x h card picture."""
+    shown = max(CARD_W / w, CARD_H / h) * CARD_HOVER
+    return (w - CARD_W / shown) / 2 + STROKE / 2, (h - CARD_H / shown) / 2 + STROKE / 2
+
+
+def corners(w, h, cx, cy):
+    lines = []
+    for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        x, y = (cx if sx > 0 else w - cx), (cy if sy > 0 else h - cy)
+        lines.append('<polyline points="%.2f,%.2f %.2f,%.2f %.2f,%.2f"/>' % (x + sx * ARM, y, x, y, x, y + sy * ARM))
+    return ('<g fill="none" stroke="%s" stroke-width="%s" stroke-opacity="0.85">%s</g>' % (BOARD["accent"], STROKE, "".join(lines)))
+
+
 def banner():
     """The family layout of the mod cards (Growing Grounds, Beryl, Palished): the emblem, the name in heavy italic capitals and
     a two-line promise on the left; a real game image on the right, framed (PK, 2026-12-06: "Put an actual screen shot").
@@ -85,16 +108,27 @@ def banner():
     45 / 303 px off the top / bottom (the window bar out, the boss bar and the hit in), never retouched."""
     W, H = 1920, 1080
     o = background(W, H)
-    o.append('<image href="board-corners.svg" x="0" y="0" width="%d" height="%d"/>' % (W, H))
+    # The content is laid out as it was inside the boards' 51 px corners, then grows with the card's corners (PK, 2026-12-11: "will
+    # increase slightly the size of the content inside the main banner and also make it cleaner"): by the frame's height (x 1.042),
+    # centred between the left and right corners (38 px on each side), its vertical middle kept. The game image becomes 875 x 656,
+    # still below the shot's own 920 x 690.
+    word_x, word_scale = 100, 1.22
+    x, y, w, h = 935, 202, 840, 630   # 4:3, as the shot
+    left = word_x - (DEPTH * SKEW + OUTLINE / 2) * word_scale   # the lettering's left ink
+    cx, cy = card_corner(W, H)
+    s = (H - 2 * cy) / (H - 2 * BOARD_CORNER)
+    o.append('<g transform="matrix(%.5f 0 0 %.5f %.2f %.2f)">'
+             % (s, s, (W - s * (x + w - left)) / 2 - s * left, (y + h / 2) * (1 - s)))
     o.append('<image href="board-emblem.svg" x="60" y="170" width="280" height="280"/>')
-    o += wordmark("REPRISAL", 1.22, 100, 468)   # the family's 3D lettering (PK, 2026-12-07: "Reprisal doesnt have the 3d text")
+    o += wordmark("REPRISAL", word_scale, word_x, 468)   # the family's 3D lettering (PK, 2026-12-07: "Reprisal doesnt have the 3d text")
     o.append(text(110, 680, "Your base was raided.", 56, ACCENT_SOFT, 500, italic=True))
     o.append(text(110, 750, "Now the boss comes too.", 56, ACCENT_SOFT, 500, italic=True))
-    x, y, w, h = 935, 202, 840, 630   # 4:3, as the shot; centred between the lettering and the right edge
     o.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#13040b"/>' % (x, y, w, h))
     o.append('<image href="banner-shot.png" x="%d" y="%d" width="%d" height="%d" preserveAspectRatio="xMidYMid slice"/>' % (x, y, w, h))
     o.append('<rect x="%.2f" y="%.2f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-opacity="0.5" stroke-width="2"/>'
              % (x + 1, y + 1, w - 2, h - 2, ACCENT_SOFT))
+    o.append('</g>')
+    o.append(corners(W, H, cx, cy))
     o.append('</svg>')
     return "\n".join(o) + "\n"
 
