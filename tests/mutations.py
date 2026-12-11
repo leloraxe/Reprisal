@@ -550,9 +550,9 @@ MUTATIONS = [
     ('the negotiator file is not started by main', [(M, '  mNego(X)\n', '')], 'NP roll: a hit when he stands'),
     ('visitor never polled', [(NG, 'if not e.watching then', 'if false then')], 'NP roll: a hit when he stands'),
     ('pre-roll counts the raid', [(NG, '    local step = X.chance.step(clan)\n    local chance = R.chanceAt(cfg, step)', '    local step = B.count({ clan = clan })\n    local chance = R.chanceAt(cfg, step)')], 'NP roll: a miss'),
-    ('raid ignores the pre-roll', [(B, 'local pre = (not alpha) and X.negotiator.takePreRoll(rec) or nil', 'local pre = nil')], 'NP roll: a hit when he stands'),
+    ('raid ignores the pre-roll', [(B, 'local pre = X.negotiator.takePreRoll(rec)', 'local pre = nil')], 'NP roll: a hit when he stands'),
     ('raid never claims a pre-roll', [(B, '      X.negotiator.claimPreRoll(rec)\n      readGateAndClan(', '      readGateAndClan(')], 'NP roll: a hit when he stands'),
-    ('pre-roll drawn even at 100%', [(NG, 'local hit, draw = R.roll(chance, X.rng)\n    local pre = {', 'local draw = X.rng(); local hit = draw < chance\n    local pre = {')], 'NP roll: a raid of Pals does not take'),
+    ('pre-roll drawn even at 100%', [(NG, 'local hit, draw = R.roll(chance, X.rng)\n    local pre = {', 'local draw = X.rng(); local hit = draw < chance\n    local pre = {')], 'NP roll: a raid of Pals whose negotiator foresaw a boss'),
     ('pre-roll shared by two raids', [(NG, '      p.claimed = true\n', '')], 'NP regression: a pre-roll belongs to one raid only'),
     ('pre-roll taken by a raid that started before it', [(NG, 'if p and not p.claimed and rec.startedAt and p.at <= rec.startedAt then', 'if p and not p.claimed then')], "NP regression: a pre-roll made after a raid's record started"),
     ('pre-roll never expires', [(NG, 'or X.now() - p.at > N.TTL then return nil end', 'then return nil end')], 'NP roll: a pre-roll waits 1800 s'),
@@ -668,7 +668,8 @@ MUTATIONS = [
     # the alphas' own fixed chance (2026-12-07, PK: 15%)
     ('alphas roll at the clan\'s rising chance', [(B, '      chance = cfg.alphaChance\n', '      chance = R.chanceAt(cfg, step)\n')], 'AB roll: a raid of Pals rolls'),
     ('an alpha resets the clan\'s boss chance', [(B, '    if rec.alphaRaid then   -- the alphas have their own chance', '    if false then   -- the alphas have their own chance')], 'AB roll: a raid of Pals rolls'),
-    ('a raid of Pals takes the negotiator\'s boss roll', [(B, 'local pre = (not alpha) and X.negotiator.takePreRoll(rec) or nil', 'local pre = X.negotiator.takePreRoll(rec)')], 'NP roll: a raid of Pals does not take'),
+    ('a raid of Pals ignores the boss the negotiator foresaw', [(B, 'if alpha and pre and not pre.hit then pre = nil end', 'if alpha then pre = nil end')], 'NP roll: a raid of Pals whose negotiator foresaw a boss'),
+    ('a raid of Pals takes a miss the negotiator foresaw', [(B, '    if alpha and pre and not pre.hit then pre = nil end\n', '')], 'NP roll: a raid of Pals whose negotiator foresaw no boss'),
     ('a world\'s alpha chance never reaches the config', [(W, '    cfg.alphaChance = o.alphaChance\n', '')], 'W3 saving a world'),
 ]
 
