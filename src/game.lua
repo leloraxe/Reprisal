@@ -747,6 +747,17 @@ return function(X)
     return res, nil, before, countOf(inv, item)
   end
 
+  -- One card of the game's item log on that player's screen: PalPlayerState.AddItemGetLog_ToClient(FPalStaticItemIdAndNum
+  -- ItemAndNum, float DelayTime), a Client Reliable function (BaseLedger's reference header PalPlayerState.h; its name is in
+  -- the 1.0.5 exe; the struct's fields StaticItemId (Name) and Num (Int) read in the loader's usmap). The grant's own
+  -- bNotifyLog showed the player nothing on the dedicated server (PK, 2026-12-10: only the game's raid reward had cards).
+  -- Returns true, or false + the reason. Called from queued tasks only.
+  function G.itemLog(state, item, count, delay)
+    local ok, err = G.call(state, "AddItemGetLog_ToClient", { StaticItemId = FName(item), Num = count }, delay or 0.0)
+    if not ok then return false, tostring(err) end
+    return true
+  end
+
   -- ---------------------------------------------------------------- roster and level cap (supposed paths)
 
   -- One slot's Pal level: slot.Handle -> TryGetIndividualParameter() -> GetLevel() (a worker slot, a Palbox slot and a party slot are

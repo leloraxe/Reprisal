@@ -289,6 +289,47 @@ T.test("P6 loot: a success code whose items never reach the inventory is named a
   T.eq(#h.linesWith("loot grant failed"), 0, "the game's code said success: no refused-grant line")
 end)
 
+T.test("P6 loot: each item given shows one card on its receiver's screen, same item and amount (PK 2026-12-10)", function()
+  local w, base, p = lworld()
+  local other = w.addPlayer({ level = 50, pos = { x = 100.0, y = 0.0, z = 0.0 } })
+  local h = M.boot({ world = w })
+  local inc = bossRaid(h, w)
+  h.dead(inc, "GYM_MoonQueen"); M.runOnce()
+  T.eq(#h.linesWith("loot shown, receiver"), 2, "one line per receiver")
+  T.eq(#w.cards, #w.grants, "one card per item given")
+  for _, pl in ipairs({ p, other }) do
+    local mine = {}
+    for _, c in ipairs(w.cards) do if c.state == pl.state then mine[c.item] = (mine[c.item] or 0) + c.count end end
+    for item, n in pairs(pl.counts) do T.eq(mine[item], n, "card of " .. item) end
+  end
+  for _, c in ipairs(w.cards) do T.eq(c.delay, 0.0) end
+  T.notContains(h.logText(), "NOT sent")
+end)
+
+T.test("P6 loot: an item that never reached the inventory gets no card", function()
+  local w = M.newWorld({ items = ITEMS })
+  w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43 } })
+  w.addPlayer({ level = 43, pos = { x = 0.0, y = 0.0, z = 0.0 }, grantLost = true })
+  local h = M.boot({ world = w })
+  local inc = bossRaid(h, w)
+  h.dead(inc, "GYM_MoonQueen"); M.runOnce()
+  T.eq(#w.cards, 0)
+  T.contains(h.logText(), "loot shown, receiver 1: 0 of 0 card(s)")
+end)
+
+T.test("P6 loot: a card that cannot be sent never undoes the grant", function()
+  local w = M.newWorld({ items = ITEMS })
+  w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43 } })
+  local p = w.addPlayer({ level = 43, pos = { x = 0.0, y = 0.0, z = 0.0 }, noItemLog = true })
+  local h = M.boot({ world = w })
+  local inc = bossRaid(h, w)
+  h.dead(inc, "GYM_MoonQueen"); M.runOnce()
+  T.truthy(p.counts.Money)
+  T.contains(h.logText(), "loot shown, receiver 1: 0 of ")
+  T.contains(h.logText(), "; NOT sent: ")
+  T.contains(h.logText(), "1 receiving player(s), 0 failed")
+end)
+
 T.test("P6 loot: an inventory whose count cannot be read still receives, and the check says so", function()
   local w = M.newWorld({ items = ITEMS })
   w.addBase({ level = 22, pos = { x = 0.0, y = 0.0, z = 0.0 }, workers = { 43 } })

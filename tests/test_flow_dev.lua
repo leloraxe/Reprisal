@@ -188,4 +188,22 @@ T.test("R5 the follow-up says when the boss is not among the live characters, or
   T.contains(h.logText(), "present=0, any GYM_ id present=0 -> the boss is not among the live characters")
 end)
 
+T.test("P8 dev on: cards <item> <count> [delay] shows a card to each connected player, gives nothing, queued", function()
+  local h, w, base, p = devBoot()
+  local ok, text = h.send("cards DogCoin 5")
+  T.truthy(ok, text); T.contains(text, "queued")
+  T.eq(#w.cards, 0, "queued, not run inside the poll")
+  M.runOnce(0)
+  T.eq(#w.cards, 1); T.eq(w.cards[1].item, "DogCoin"); T.eq(w.cards[1].count, 5); T.eq(w.cards[1].delay, 0.0)
+  T.eq(w.cards[1].state, p.state)
+  T.eq(#w.grants, 0, "a card gives nothing")
+  T.contains(h.logText(), "dev cards: DogCoin x5 sent to 1 player(s), 0 failed")
+  ok, text = h.send("cards Money 3 1.5"); T.truthy(ok, text); M.runOnce(0)
+  T.eq(w.cards[2].delay, 1.5)
+  for _, bad in ipairs({ "cards", "cards DogCoin", "cards DogCoin 0", "cards DogCoin 10000", "cards Dog-Coin 5", "cards DogCoin 5 11", "cards DogCoin 5 x", "cards DogCoin 5 1 2" }) do
+    ok, text = h.send(bad); T.eq(ok, false, bad); T.contains(text, "usage: cards", bad)
+  end
+  T.eq(#w.cards, 2)
+end)
+
 T.finish("test_flow_dev")

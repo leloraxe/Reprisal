@@ -131,7 +131,7 @@ T.test("F3 the developer verb announce <text>: queued, works whatever config.ann
   T.notContains(h.logText(), "Hello brave")
   ok, text = h.send("announce"); T.eq(ok, false); T.contains(text, "usage: announce <text>")
   ok, text = h.send("announce caf\195\169"); T.eq(ok, false)
-  ok, text = h.send("frobnicate"); T.contains(text, "announce)")
+  ok, text = h.send("frobnicate"); T.contains(text, "announce cards)")
   T.eq(#w.announces, 1)
 end)
 

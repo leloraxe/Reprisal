@@ -817,7 +817,7 @@ return function(X)
     for i, e in ipairs(receivers) do
       local rolled = R.boostLoot(alpha and R.rollDrop(drop, X.rng) or R.rollBracket(plan, bossId, bracket, X.rng), cfg.lootBonus)
       local allOk = e.state ~= nil
-      local short, unread, landed = {}, 0, 0
+      local short, unread, landed, show = {}, 0, 0, {}
       if e.state then
         for _, r in ipairs(rolled) do
           local code, err, before, after = G.grant(e.state, r.item, r.count)
@@ -826,8 +826,10 @@ return function(X)
             X.log("loot grant failed for " .. r.item .. " x" .. r.count .. ": " .. (code and ("result code " .. tostring(code)) or tostring(err)))
           elseif before == nil or after == nil then
             unread = unread + 1
+            show[#show + 1] = r
           elseif after - before == r.count then
             landed = landed + 1
+            show[#show + 1] = r
           else
             -- the game said success, the inventory says otherwise: the receiver did not get it
             allOk = false
@@ -843,6 +845,14 @@ return function(X)
         if #short > 0 then check = check .. "; NOT in the inventory as sent: " .. table.concat(short, ", ") end
         if unread > 0 then check = check .. "; the count could not be read for " .. unread end
         X.log(check)
+        -- the cards on the receiver's screen, one per item given, like the game's own raid reward; a card never decides the grant
+        local sent, why = 0, nil
+        for _, r in ipairs(show) do
+          local ok, err = G.itemLog(e.state, r.item, r.count, 0.0)
+          if ok then sent = sent + 1 else why = why or err end
+        end
+        X.log(string.format("loot shown, receiver %d: %d of %d card(s) sent to the screen%s", i, sent, #show,
+          why and ("; NOT sent: " .. why) or ""))
       end
       if allOk then granted = granted + 1 else failed = failed + 1 end
     end

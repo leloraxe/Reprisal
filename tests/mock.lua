@@ -231,7 +231,7 @@ end
 
 function M.newWorld(opts)
   opts = opts or {}
-  local w = { byClass = {}, paths = {}, hooks = {}, functions = {}, incidents = {}, bases = {}, players = {}, managerCalls = {}, grants = {}, lifespans = {} }
+  local w = { byClass = {}, paths = {}, hooks = {}, functions = {}, incidents = {}, bases = {}, players = {}, managerCalls = {}, grants = {}, cards = {}, lifespans = {} }
 
   function w.add(classes, obj)
     if type(classes) == "string" then classes = { classes } end
@@ -392,6 +392,14 @@ function M.newWorld(opts)
     local inv = newObject("PalPlayerInventoryData", invFns)
     local st = newObject("PalPlayerState", { InventoryData = inv, PlayerUId = { A = 9, B = 9, C = 9, D = 9 },
       PlayerNamePrivate = o.name or "SecretPlayerName", AccountName = "SecretAccount", CachedPlayerLocation = o.pos and { X = o.pos.x, Y = o.pos.y, Z = o.pos.z } or nil })
+    -- the item log card (a Client function): recorded in w.cards with its player; noItemLog = true leaves it out
+    if not o.noItemLog then
+      rawget(st, "_p").AddItemGetLog_ToClient = function(self, data, delay)
+        if type(data) ~= "table" or not isFName(data.StaticItemId) or type(data.Num) ~= "number" then error("FPalStaticItemIdAndNum needed") end
+        if type(delay) ~= "number" then error("DelayTime needed") end
+        w.cards[#w.cards + 1] = { state = self, item = data.StaticItemId:ToString(), count = data.Num, delay = delay }
+      end
+    end
     -- Pals of the player (supposed paths, class map only). box = levels of PalStorage.TargetContainer.SlotArray (see M.palSlots);
     -- cached = true (the non-empty slots of box) or a list of levels: PalStorage.CachedNonEmptySlots_InServer; dim = levels in the
     -- Dimensional Pal Storage (PalStorage.PalDimensionStorage: it must never be read); party = levels in OtomoData.CharacterContainer;

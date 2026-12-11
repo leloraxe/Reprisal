@@ -1,7 +1,8 @@
 -- Reprisal: the developer file interface. Loaded as `return function(X) ... end`, started by main ONLY when
 -- config.dev is true: with dev off this file is not even loaded, no command file is opened and no timer polls.
 -- Protocol (the probe's): Scripts/cmd.txt in, one line `<id> <verb> [args]`; Scripts/reply.txt out, one line
--- `<id> OK|ERR <text>` per command. Verbs: status, bases, roster <base>, level <base>, beaten <base>, raid <base> [clan], announce <text>.
+-- `<id> OK|ERR <text>` per command. Verbs: status, bases, roster <base>, level <base>, beaten <base>, raid <base> [clan], announce <text>,
+-- cards <item> <count> [delay].
 return function(X)
   local R, G, B, T, cfg = X.rules, X.game, X.boss, X.text, X.cfg
   local D = {}
@@ -197,6 +198,27 @@ return function(X)
     return true, "queued: the result is in reprisal.log (\"announcement sent\" or \"announcement FAILED\")"
   end
 
+  -- Show one card of the game's item log on every connected player's screen, with no item given: the way to see what
+  -- G.itemLog looks like without a raid. `cards <item> <count> [delay seconds]`. Queued like the loot, never run in this poll.
+  handlers.cards = function(args)
+    local usage = "usage: cards <item id> <count 1-9999> [delay 0-10 s]"
+    if #args < 2 or #args > 3 or not args[1]:match("^[%w_]+$") then return false, usage end
+    local n = T.parseInt(args[2], 1, 9999)
+    local delay = 0.0
+    if args[3] then delay = tonumber(args[3]) end
+    if not n or not delay or delay < 0 or delay > 10 then return false, usage end
+    local item = args[1]
+    if not G.later(B.DEFER_MS, function()
+      local sent, failed, why = 0, 0, nil
+      for _, p in ipairs(G.connected()) do
+        local ok, err = G.itemLog(p.state, item, n, delay)
+        if ok then sent = sent + 1 else failed = failed + 1; why = why or err end
+      end
+      X.log(string.format("dev cards: %s x%d sent to %d player(s), %d failed%s", item, n, sent, failed, why and (": " .. why) or ""))
+    end) then return false, "the game-thread timer could not be set" end
+    return true, "queued: the result is in reprisal.log (\"dev cards\")"
+  end
+
   local function appendLine(path, line)
     pcall(function()
       local f = io.open(path, "a")
@@ -234,7 +256,7 @@ return function(X)
     -- the text of `announce` is free (a developer may type anything): the log keeps its size, not its words
     X.log("dev: command " .. cmd.verb .. (#cmd.args > 0 and (" " .. (cmd.verb == "announce" and ("<text of " .. #cmd.args .. " word(s)>") or table.concat(cmd.args, " "))) or ""))
     local fn = handlers[cmd.verb]
-    if not fn then reply(cmd.id, false, "unknown verb '" .. cmd.verb .. "' (status bases roster level beaten raid announce)"); return end
+    if not fn then reply(cmd.id, false, "unknown verb '" .. cmd.verb .. "' (status bases roster level beaten raid announce cards)"); return end
     local ok, rok, text = pcall(fn, cmd.args)
     if not ok then rok, text = false, "internal error: " .. tostring(rok) end
     reply(cmd.id, rok == true, text)
