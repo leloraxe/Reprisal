@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
 <title>Reprisal - Boss Raids</title>
-<desc>The mod's logo, PK's choice of 2026-12-03 ("Actually i think i prefer the crown", after a first pick of the crowned gem): the boss's crown, on the slate ground the other mods' logos share. The same drawing without the ground is assets/showcase/board-emblem.svg; its small form is assets/reprisal-mark.svg.</desc>
-<defs><radialGradient id="wine" cx="42%" cy="30%" r="85%"><stop offset="0" stop-color="#6e2444"/><stop offset="0.52" stop-color="#4a1630"/><stop offset="1" stop-color="#190611"/></radialGradient></defs><rect width="512" height="512" fill="url(#wine)"/>
+<desc>The mod's logo, PK's choice of 2026-12-03 ("Actually i think i prefer the crown", after a first pick of the crowned gem): the boss's crown, on the slate ground the other mods' logos share. The same drawing without the ground is assets/showcase/board-emblem.svg; its small form is assets/reprisal-mark.svg. Rounded corners (rx 72) like its sister mods' icons (audit/logos-20261122, PK 2026-12-10: "reprisal is not rounded on CF"); avatar-400.png keeps the full square.</desc>
+<defs><radialGradient id="wine" cx="42%" cy="30%" r="85%"><stop offset="0" stop-color="#6e2444"/><stop offset="0.52" stop-color="#4a1630"/><stop offset="1" stop-color="#190611"/></radialGradient></defs><rect width="512" height="512" rx="72" fill="url(#wine)"/>
 <path d="M96 408 V158 L176 252 L256 112 L336 252 L416 158 V408 Z" fill="#190611" fill-opacity="0.45"/>
 <path d="M96 330 V150 L176 244 L256 104 V330 Z" fill="#ff6b5e"/>
 <path d="M256 104 L336 244 L416 150 V330 H256 Z" fill="#ffb9b0"/>
