@@ -308,26 +308,30 @@ return function(X)
     if why then X.log("raid eligible: " .. why) end
     local step = B.count(rec)
     -- the roll made when this raid's negotiator stood, if it has one (the negotiator's pre-roll, negotiator.lua): its hit stands in for the draw.
-    -- A raid of Pals rolls its alphas at their own fixed chance (config.alphaChance), never the clan's: it takes no pre-roll.
-    local pre = (not alpha) and X.negotiator.takePreRoll(rec) or nil
+    -- A raid of Pals rolls its alphas at their own fixed chance (config.alphaChance), never the clan's, unless its negotiator's roll
+    -- said boss: his raised price promised one, so its alphas come (PK, 2026-12-10, "A: alpha instead"). A negotiator's roll that
+    -- said no boss leaves a raid of Pals its own roll.
+    local pre = X.negotiator.takePreRoll(rec)
+    if alpha and pre and not pre.hit then pre = nil end
     local chance, hit, draw
-    if alpha then
+    if pre then
+      step, chance, hit, draw = pre.step, pre.chance, pre.hit, pre.draw
+    elseif alpha then
       chance = cfg.alphaChance
       hit, draw = R.roll(chance, X.rng)
-    elseif pre then
-      step, chance, hit, draw = pre.step, pre.chance, pre.hit, pre.draw
     else
       chance = R.chanceAt(cfg, step)
       hit, draw = R.roll(chance, X.rng)
     end
-    local pct = alpha and (X.text.fmt(chance * 100) .. "% (the alphas' own, fixed)") or X.chance.percent(step)
+    local pct = (alpha and not pre) and (X.text.fmt(chance * 100) .. "% (the alphas' own, fixed)") or X.chance.percent(step)
     -- the number drawn, so a log can show the dice
     local drew = draw and (" | " .. drewText(draw, chance)) or " | no draw, the chance decides alone"
     local says = pre and "the roll made when the negotiator came says " or "the roll says "
     if hit then
       rec.decided = "hit"
       -- B.settle puts the clan back to the first step when the boss is placed
-      X.log(string.format("%s: step %d, %s: %sboss, it comes at %s%s", alpha and "alpha chance" or "boss chance", step, pct, says,
+      X.log(string.format("%s: step %d, %s: %sboss%s, it comes at %s%s", alpha and "alpha chance" or "boss chance", step, pct, says,
+        (alpha and pre) and " (alphas: this raid is of Pals)" or "",
         alpha and ("wave " .. tostring(R.bossWaveOf(rec) or "?")) or "the last wave", drew))
       if alpha then B.chooseAlpha(rec, eligible, earliest or rec.wave) elseif random then B.chooseBoss(rec, eligible) end
     else
