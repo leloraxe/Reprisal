@@ -1,0 +1,23 @@
+Reprisal - Boss Raids 0.3.0-beta — fifteen World Settings rows, more alphas, loot you can see
+
+New
+- Fifteen "Reprisal: ..." rows in World Settings (was seven): a boss level bonus (+0% to +100%), the alphas' own chance per raid of Pals (15% by default), alphas per raid (Off, 1 to 4) and whether that is a maximum, alphas from any region, the escort at your level, raiders fighting back, and a loot bonus (+0% to +200% on every amount). The chance gained per raid now goes up to 40% and the highest boss level up to 120.
+- Raids of Pals can bring several alphas, spread over the waves, one always in the last alpha wave. They roll at their own fixed chance, apart from the tower bosses' rising chance.
+- The raiders of the boss's wave, and the alphas, now come at your level: the plain average of the players in the base and their Pals.
+- Each loot item shows on the left of your screen as it arrives, like an item you pick up. Reprisal also checks that every item really reached the inventory and says so in reprisal.log.
+
+Changed
+- The negotiator: when he foresees a boss and raises his price, a boss comes. A human raid brings its tower boss, as before; a raid of Pals now brings its alphas instead of nothing.
+- The chance gained per raid is 10% by default (was 7%).
+- The logo has rounded corners, like its sister mods.
+
+Installing
+Install on the dedicated server, or in the game of the player who hosts the world, with a compatible Palworld UE4SS loader (tested with the Palworld build 2281fa31). Players who join need nothing. Copy the Reprisal folder into the loader's Mods folder and restart. When updating, keep world-settings.ini and reprisal-state.txt, and copy your own edits into the new config.lua. Made for Palworld 1.0.5.
+
+Validation
+Seen on a dedicated server with one player, through Wine, on 9 and 10 December 2026: Zoe as a raider at level 70, killed, her loot counted into the inventory item by item and shown on screen; the game's own raid reward still paid at the end of the raid. In a hosted world: the fifteen rows, saved through the game's own OK and Confirm, and read back by the next raid (boss level bonus, cancel price, escort raised). Earlier: Saya, Marcus, Axel, Victor and Bjorn as raiders, four alphas in one raid of Pals. Automated checks: 429 tests under two Lua versions. Not yet seen in game: Lily as a raider, the negotiator's alphas in a raid of Pals, a world with several players.
+
+We'd love your comments, raid stories and bug reports so we can look into them and improve Reprisal:
+https://www.nexusmods.com/palworld/mods/6183?tab=posts
+https://www.curseforge.com/palworld/lua-code-mods/reprisal-boss-raids
+https://github.com/leloraxe/Reprisal/issues

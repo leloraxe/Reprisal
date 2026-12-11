@@ -1,4 +1,4 @@
--- Reprisal 0.2.0-beta: settings. Edit, then restart the server.
+-- Reprisal 0.3.0-beta: settings. Edit, then restart the server.
 -- This file is plain Lua: a mistake here (a missing comma) leaves the mod idle and says so in reprisal.log.
 -- THE WORLD SETTINGS PAGE: in a world a player hosts, fifteen of these values can be set per world in the game's World Settings
 -- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, levelBonus (the row "Boss level bonus"), requireBeaten, announce, bossCancelPercent, bossChoice (the row "Random boss"), alphaChance (the row "Alpha chance per raid of Pals"), alphaCount, alphaUpTo, alphasAnyRegion, raiseGoons (the row "Escort at your level"), fightBack and lootBonus. They are kept in

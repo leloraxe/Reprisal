@@ -25,10 +25,10 @@ T.test("P7 the log: first line, prefix, one line per event, no player name, id o
   local lines = h.lines()
   local at
   for i, l in ipairs(lines) do if l:find("Reprisal[^\n]* loaded") then at = at or i end end
-  T.truthy(at and lines[at]:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d:%d%d Reprisal v0%.2%.0%-beta loaded$"), "the loaded line: " .. tostring(lines[at or 1]))
+  T.truthy(at and lines[at]:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d:%d%d Reprisal v0%.3%.0%-beta loaded$"), "the loaded line: " .. tostring(lines[at or 1]))
   T.truthy(lines[at + 1] and lines[at + 1]:find(" config: ", 1, true), "the loaded line comes right before the config line: " .. tostring(lines[(at or 0) + 1]))
   local seen
-  for _, pr in ipairs(M.printed) do if pr == "[Reprisal] Reprisal v0.2.0-beta loaded\n" then seen = true end end
+  for _, pr in ipairs(M.printed) do if pr == "[Reprisal] Reprisal v0.3.0-beta loaded\n" then seen = true end end
   T.truthy(seen, "the loaded line is printed too")
   for _, pr in ipairs(M.printed) do T.eq(pr:sub(1, 11), "[Reprisal] ", "every print has the prefix"); T.eq(pr:sub(-1), "\n") end
   local all = h.logText() .. "\n" .. table.concat(M.printed, "\n")
@@ -135,8 +135,8 @@ end)
 T.test("R1 the version line and the log carry the new name", function()
   local h = M.boot({ world = world() })
   local first = h.lines()[1]
-  T.truthy(first:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d:%d%d Reprisal v0%.2%.0%-beta loaded$"), first)
-  T.eq(M.printed[1], "[Reprisal] Reprisal v0.2.0-beta loaded\n")
+  T.truthy(first:match("^%d%d%d%d%-%d%d%-%d%d %d%d:%d%d:%d%d Reprisal v0%.3%.0%-beta loaded$"), first)
+  T.eq(M.printed[1], "[Reprisal] Reprisal v0.3.0-beta loaded\n")
   local f = io.open(h.dir .. "/reprisal.log", "r"); T.truthy(f); if f then f:close() end
   T.eq(fileText(h.dir .. "/" .. "pali" .. "sade.log"), nil)
 end)

@@ -275,7 +275,7 @@ T.test("P7 the log file and the version line", function()
   T.contains(m, '" WITH ERRORS: "')
   T.falsy(m:find('log("Reprisal v" .. rules.VERSION .. " loaded")', 1, true), "the loaded line is not written before the start is over")
   T.contains(m, '"[Reprisal] "')
-  T.contains(code["src/rules.lua"], 'R.VERSION = "0.2.0-beta"')
+  T.contains(code["src/rules.lua"], 'R.VERSION = "0.3.0-beta"')
 end)
 
 T.test("FB the fight-back: the arrival call is never made, the two calls are in one helper, the work is queued and the hook only names the controller", function()

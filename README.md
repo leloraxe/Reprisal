@@ -1,6 +1,6 @@
 # Reprisal - Boss Raids
 
-**Beta, 0.2.0-beta.** A Palworld mod (UE4SS Lua) for single player, co-op and dedicated servers. It
+**Beta, 0.3.0-beta.** A Palworld mod (UE4SS Lua) for single player, co-op and dedicated servers. It
 runs where the world runs: your own game in single player or in a world you host, or the dedicated server. Players who
 join need nothing. It needs no PalSchema and writes
 no data table. Tested with Palworld 1.0.5 and the Palworld UE4SS build 2281fa31.
@@ -24,7 +24,8 @@ Raids on your bases can now bring a boss:
 - **Loot straight into your inventory** when the boss dies, for your guild's members in the base or near the boss: gold,
   Dog Coins, Training Manuals, spheres and Pal Souls, with a chance at work books, a Lotus and a rare Rankup item;
   skill cards from boss level 40, and a Training Crystal that becomes certain from level 70. An alpha gives a second copy
-  of its own map drop instead.
+  of its own map drop instead. Each item shows on the left of your screen as it arrives, like an item you pick up; the
+  game's own raid reward still comes on its screen at the end of the raid.
 
 ## How a boss comes
 
@@ -48,8 +49,8 @@ Raids on your bases can now bring a boss:
 - Dead raiders' bodies disappear a few seconds after death (`bodySeconds`, 5 by default; 0 keeps them). Loot bags stay.
 - The negotiator's price to call off a boss raid is raised (`bossCancelPercent`, 300% by default, up to 1000%). The game
   sends him before his raid, so the boss roll of that raid is made when he stands: a hit raises his price, and the raid
-  then uses that roll. A raised price does not promise a boss: the raid must still have an eligible one. Still being
-  tested.
+  then uses that roll. A human raid brings its tower boss; a raid of Pals brings its alphas, whatever their own chance. A
+  raised price does not promise a boss: the raid must still have an eligible one. Still being tested.
 - A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old
   `"pals off"` is read as `"on"`. Still being tested.
 - In a world a player hosts, fifteen values can be set per world in the game's World Settings screen, as rows named
@@ -75,8 +76,9 @@ into the new `config.lua`.
 
 ## Known limits
 
-- Saya, Marcus, Axel, Victor and Bjorn have been seen as raiders; Zoe and Lily not yet. Bjorn's tower key is read from
+- Zoe, Saya, Marcus, Axel, Victor and Bjorn have been seen as raiders; Lily not yet. Bjorn's tower key is read from
   the game's text but has never been seen in a player's progress: if it is wrong, Bjorn never comes in a normal raid.
+- Reprisal's loot shows as lines on the left of the screen, not on the game's raid reward screen at the end of the raid.
 - The boss announcement is a system message; who sees it (everyone or the guild) is not confirmed yet.
 
 ## Inspired by
@@ -100,7 +102,8 @@ https://github.com/leloraxe/Reprisal/issues. Please include your
   <work folder>` (deliberate breaks, each must be caught by its named test).
 - Developer file interface: off unless `dev = true` in `config.lua`. Then `Scripts/cmd.txt` takes one line
   `<id> <verb> [base]` and `Scripts/reply.txt` answers `<id> OK|ERR <text>`. Verbs: `status`, `bases`, `roster <base>`,
-  `level <base>`, `beaten <base>`, `raid <base> [clan]`, `announce <text>`. With a clan (`Ninja`, `Police`...), the next raid
+  `level <base>`, `beaten <base>`, `raid <base> [clan]`, `announce <text>`, `cards <item> <count> [delay]` (one loot line on
+  every player's screen, nothing given). With a clan (`Ninja`, `Police`...), the next raid
   at that base becomes that clan's raid with its tower boss, whatever the game drew (no roll, no gate).
 
 Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published

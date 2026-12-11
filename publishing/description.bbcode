@@ -6,26 +6,28 @@ Your base has been raided a hundred times by the same men. Now, one day, their b
 
 [b]Tower bosses come with their clan.[/b] Zoe, Lily, Axel, Marcus, Victor, Saya and Bjorn can each lead a raid of their own faction, in the raid's last wave, with the game's own boss bar and a "Tower Boss Raid" message. A boss comes only if an online member of your guild has beaten its tower, so a late boss never spoils a player who has not met it yet. By default the raiders of your base's region bring that region's boss; switch on Random and any boss your guild has beaten can come, anywhere, with the whole raid turned to its clan.
 
-[b]Raids of Pals bring an alpha[/b] of your base's region, in wave 4. It drops what it drops on the map, and Reprisal gives that drop a second time.
+[b]Raids of Pals bring alphas[/b] found on the map, in wave 4: one by default, up to four if you like, at their own 15% chance per raid. Each drops what it drops on the map, and Reprisal gives that drop a second time.
 
-[b]The boss is scaled to you.[/b] Its level follows the players in the base, the strongest third of their Pals and the base level, from 20 up to 100 by default, above the game's own cap of 80. The men of its wave are raised to 15 levels below it. The level never drops during a raid, even when you go out to meet the raiders.
+[b]The boss is scaled to you.[/b] Its level follows the players in the base, the strongest third of their Pals and the base level, from 20 up to 100 by default, above the game's own cap of 80. The men of its wave, and the alphas, come at your level. The level never drops during a raid, even when you go out to meet the raiders.
 
 [img]https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/raid-bjorn-fight.webp[/img]
 
-[b]A boss is rare at first, then it comes.[/b] Every raid on your guild's bases raises the boss chance by 7%, and a boss brings it back to 0%. The chance is kept across restarts.
+[b]A boss is rare at first, then it comes.[/b] Every raid on your guild's bases raises the boss chance by 10%, and a boss brings it back to 0%. The chance is kept across restarts.
 
-[b]Loot straight into your inventory[/b] for your guild's members in the base or near the boss: gold, Dog Coins, Training Manuals, spheres and Pal Souls, with a chance at work books, a Lotus, skill cards, a Training Crystal and a rare Rankup item. The stronger the boss, the better the loot.
+[b]Loot straight into your inventory[/b] for your guild's members in the base or near the boss: gold, Dog Coins, Training Manuals, spheres and Pal Souls, with a chance at work books, a Lotus, skill cards, a Training Crystal and a rare Rankup item. The stronger the boss, the better the loot. Each item shows on the left of your screen as it arrives.
 
 [b]Also in the mod[/b], each one optional:
 [list]
 [*]Raiders you shoot on their way in stop and fight back, then march on once nobody is near them.
 [*]Dead raiders' bodies fade after a few seconds; loot bags stay.
-[*]The negotiator asks three times as much to call off a boss raid.
+[*]The negotiator asks three times as much to call off a boss raid, and when he does, a boss is coming.
 [/list]
 
-[img]https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/reprisal-settings.png[/img]
+[img]https://raw.githubusercontent.com/leloraxe/Reprisal/aae5982/assets/showcase/reprisal-settings.png[/img]
 
-In a world a player hosts, seven rows named "Reprisal: ..." sit under "Enable Raid Events" in the game's World Settings: the boss chance at the first raid, the chance gained per raid, the highest boss level, only bosses already beaten, the boss raid message, the negotiator's price and Random boss. A dedicated server reads config.lua.
+[img]https://raw.githubusercontent.com/leloraxe/Reprisal/aae5982/assets/showcase/reprisal-settings-raids.png[/img]
+
+In a world a player hosts, fifteen rows named "Reprisal: ..." sit under "Enable Raid Events" in the game's World Settings: the boss chance and its gain per raid, the highest boss level and a level bonus, only bosses already beaten, the boss raid message, the negotiator's price, Random boss, the alphas' chance, how many come and from where, the escort's level, raiders fighting back, and a loot bonus. A dedicated server reads config.lua.
 
 [b]Inspired by[/b] [url=https://www.nexusmods.com/palworld/mods/3176]Tower Boss Base Raid[/url] by tedious26, which first brought the tower bosses into base raids. Reprisal takes the idea its own way: a Lua mod that runs where the world runs with no PalSchema and no data table written, a boss only once your guild has beaten its tower, a level read from your base and your Pals, the boss leading its own clan in the raid's last wave, loot into your inventory, and alphas for raids of Pals. Go give the original some love too.
 
