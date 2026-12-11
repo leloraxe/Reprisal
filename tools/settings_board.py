@@ -20,24 +20,38 @@ W, H = 1280, 720
 INK, MUTED, REST, BAND = "#ffffff", "#d8aab8", "#a8808e", "#13040b"
 BG_IN, BG_MID, BG_OUT = "#571a35", "#341021", "#190611"   # dark wine red (PK, 2026-12-06: dark red, "a bit more blueish, but not blue"), was dark blue
 
+# The fifteen World Settings rows of 0.3.0 (PK, 2026-12-07) do not fit one board (eight cells at most): the boss rows on the
+# first board, the alphas, the raiders and the loot on the second. Names and defaults as the game's page shows them (src/menu.lua).
 BOARD = {
     "file": "reprisal-settings",
     "corners": "board-corners.svg",   # the shared corner frame, beside the board; never redrawn
     "emblem": "board-emblem.svg",     # the mod's emblem (its logo without the ground), beside the board; never redrawn
     "accent": "#ff6b5e", "accent_soft": "#ffb9b0",
     "title": "Your raids. Your odds.",
-    "subtitle": "Seven controls in World Settings.",
+    "subtitle": "Fifteen controls in World Settings. First, the boss.",
     "note": ["World Settings for local worlds", "config.lua for dedicated servers"],
     "rows": [
-        {"icon": "dice", "name": "Boss chance at the first raid", "value": "0%", "at": 0, "low": 0, "high": 100, "ends": ("0%", "100%")},
-        {"icon": "trend", "name": "Chance gained per raid", "value": "7%", "at": 7, "low": 0, "high": 25, "ends": ("Off", "25%")},
-        {"icon": "crown", "name": "Highest boss level", "value": "100", "at": 100, "low": 20, "high": 100, "ends": ("20", "100")},
+        {"icon": "dice", "name": "Boss chance after a boss raid", "value": "0%", "at": 0, "low": 0, "high": 100, "ends": ("0%", "100%")},
+        {"icon": "trend", "name": "Chance gained per raid", "value": "10%", "at": 10, "low": 0, "high": 40, "ends": ("Off", "40%")},
+        {"icon": "crown", "name": "Highest boss level", "value": "100", "at": 100, "low": 20, "high": 120, "ends": ("20", "120")},
+        {"icon": "chart", "name": "Boss level bonus", "value": "+0%", "at": 0, "low": 0, "high": 100, "ends": ("+0%", "+100%")},
         {"icon": "trophy", "name": "Only bosses you have beaten", "value": "On", "switch": True, "ends": ("Off", "On")},
         {"icon": "megaphone", "name": "Boss raid message", "value": "On", "switch": True, "ends": ("Off", "On")},
         {"icon": "coin", "name": "Boss raid cancel price", "value": "300%", "at": 300, "low": 100, "high": 1000, "ends": ("100%", "1000%")},
         {"icon": "shuffle", "name": "Random boss", "value": "Off", "switch": True, "ends": ("Off", "On")},
     ],
 }
+
+BOARD2 = dict(BOARD, file="reprisal-settings-raids", title="Your alphas. Your loot.",
+              subtitle="Then the alphas, the raiders and the loot.", rows=[
+    {"icon": "star", "name": "Alpha chance per raid of Pals", "value": "15%", "at": 15, "low": 0, "high": 100, "ends": ("0%", "100%")},
+    {"icon": "grid", "name": "Alphas per raid", "value": "1", "at": 1, "low": 0, "high": 4, "ends": ("Off", "4")},
+    {"icon": "range", "name": "Up to that many alphas", "value": "On", "switch": True, "ends": ("Off", "On")},
+    {"icon": "radius", "name": "Alphas from any region", "value": "On", "switch": True, "ends": ("Off", "On")},
+    {"icon": "shield", "name": "Escort at your level", "value": "On", "switch": True, "ends": ("Off", "On")},
+    {"icon": "swords", "name": "Raiders fight back", "value": "On", "switch": True, "ends": ("Off", "On")},
+    {"icon": "chest", "name": "Loot bonus", "value": "+0%", "at": 0, "low": 0, "high": 200, "ends": ("+0%", "+200%")},
+])
 
 # Drawn in a 30 x 30 box as an outline in the mod's accent colour; {c} is that colour, for the few filled dots.
 ICONS = {
@@ -55,6 +69,8 @@ ICONS = {
     "grid": '<rect x="4" y="4" width="22" height="22" rx="3"/><line x1="11.3" y1="4" x2="11.3" y2="26"/><line x1="18.7" y1="4" x2="18.7" y2="26"/><line x1="4" y1="11.3" x2="26" y2="11.3"/><line x1="4" y1="18.7" x2="26" y2="18.7"/>',
     "torch": '<path d="M15 2.5 C18.5 6.5 20 8.5 20 11.5 a5 5 0 0 1 -10 0 C10 8.5 12 7 15 2.5 Z"/><line x1="9.5" y1="18" x2="20.5" y2="18"/><path d="M11.5 18 L13.5 28 H16.5 L18.5 18"/>',
     "star": '<polygon points="15,3.5 17.9,11.5 26.4,11.8 19.8,17.1 22.1,25.2 15,20.5 7.9,25.2 10.2,17.1 3.6,11.8 12.1,11.5"/>',
+    "shield": '<path d="M15 3.5 L25 7 V14 C25 20 20.5 24.5 15 26.5 C9.5 24.5 5 20 5 14 V7 Z"/><polyline points="10.5,15 14,18.5 20,11.5"/>',
+    "swords": '<line x1="5" y1="5" x2="21" y2="21"/><line x1="25" y1="5" x2="9" y2="21"/><line x1="18" y1="24" x2="24" y2="18"/><line x1="6" y1="18" x2="12" y2="24"/>',
     "heart": '<path d="M15 26 C7 20 4 16 4 11.5 a5.5 5.5 0 0 1 11 -1.5 a5.5 5.5 0 0 1 11 1.5 C26 16 23 20 15 26 Z"/>',
 }
 
@@ -204,4 +220,5 @@ def draw(b, out):
 
 
 if __name__ == "__main__":
-    print(draw(BOARD, Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "assets" / "showcase"))
+    for b in (BOARD, BOARD2):
+        print(draw(b, Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "assets" / "showcase"))
