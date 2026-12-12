@@ -110,7 +110,7 @@ TAGLINE = [("Your base was raided. Now the ", INK), ("boss", BOARD["accent"]), (
 # alphas of raids of Pals. Game icons from Pal-Windows.pak: tools/boss_icons.py writes them into banner-bosses/.
 TILES = ["pal-ElecPanda", "pal-LilyQueen", "pal-ThunderDragonMan", "pal-Horus", "pal-BlackGriffon", "pal-MoonQueen",
          "pal-SnowTigerBeastman", "alpha"]
-LAYOUT = dict(word_w=1060, mark_gap=50, tag_size=60, tag_gap=54, icon=108, icon_gap=26, icon_gap_above=66)
+LAYOUT = dict(word_w=1060, mark_gap=50, tag_size=76, tag_gap=50, icon=152, icon_gap=34, icon_gap_above=60)   # PK, 12 Dec.: tagline and tiles too small on the Nexus card
 EMBLEM_BOX = (96, 104, 416, 408)    # the crown, its shadow included, in board-emblem.svg's 512 units
 TILE, TILE_OP = "#1c0610", 0.88
 

@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 import banner  # noqa: E402
 
 CLIP = Path.home() / "Videos/Screencasts/Screencast_20261206_215857.webm"
-SPAN = (20.0, 20.0)            # start, length: the first gallery clip
+SPAN = (21.8, 18.2)            # start, length: the end of the first gallery clip, to 0:40 (PK: cut the length, not the quality; just under 10 MB)
 FPS, WIDTH, QUALITY = 12, 1280, 78
 CPU = ["nice", "-n", "19", "taskset", "-c", "1-3"]   # PK at the machine: three cores at most
 OUT = MOD / ".local/banner-anim"            # private: the transparent layer, the master, the sheet
