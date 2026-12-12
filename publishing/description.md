@@ -2,8 +2,6 @@
 
 Your base has been raided a hundred times by the same opponents. Now, one day, their boss comes too. Reprisal lets a raid on your base bring a tower boss with its own clan's men, or an alpha in a raid of Pals, at a level that matches your base, and puts the loot straight into your inventory when it falls.
 
-![Bjorn & Bastigor, Jarl of Feybreak, lead the fourth and last wave of a Viking raid on a Sakurajima base: the game's own boss bar and WAVE 4/4.](https://raw.githubusercontent.com/leloraxe/Reprisal/d21d94447aca/assets/showcase/raid-bjorn-arrives.webp)
-
 **Tower bosses come with their clan.** Zoe, Lily, Axel, Marcus, Victor, Saya and Bjorn can each lead a raid of their own faction, in the raid's last wave, with the game's own boss bar and a "Tower Boss Raid" message. A boss comes only if an online member of your guild has beaten its tower, so a late boss never spoils a player who has not met it yet. By default the raiders of your base's region bring that region's boss; switch on Random and any boss your guild has beaten can come, anywhere, with the whole raid turned to its clan.
 
 **Raids of Pals bring alphas** found on the map, in wave 4: one by default, up to four if you like, at their own 15% chance per raid. Each drops what it drops on the map, and Reprisal gives that drop a second time.
