@@ -1,5 +1,6 @@
 """Draw Reprisal's two page images, with the same colours, frame and emblem as the settings board (tools/settings_board.py):
-- reprisal-banner (1920 x 1080): the first image of the mod page and its gallery thumbnail; emblem, name, promise, game image.
+- reprisal-banner (1920 x 1080): the first image of the mod page and its gallery thumbnail; the family layout: crown and name,
+  promise, the bosses' tiles, over a softened frame of a raid.
 - reprisal-header (1300 x 372): the Nexus "Header". No text (the page writes its own title over the left and bottom, and a phone
   shows only x 208-1092), so the emblem sits between x 700 and 1090.
 Usage: python3 tools/banner.py [output folder]   (default: assets/showcase/). Needs Fira Sans and rsvg-convert."""
@@ -101,34 +102,72 @@ def corners(w, h, cx, cy):
     return ('<g fill="none" stroke="%s" stroke-width="%s" stroke-opacity="0.85">%s</g>' % (BOARD["accent"], STROKE, "".join(lines)))
 
 
+# The family's banner layout (Growing Grounds' tools/banner, Palished's banner draft of 2026-12-11; PK, 2026-12-12: "from the design of
+# Palished and GG's, their new design, we redo the banner of Reprisal", then "IRock this"): the crown beside the 3D name, centred; the
+# promise on one line, one accent word; a row of tiles; the card corners. Draft: .local/banner-family-20261212/.
+TAGLINE = [("Your base was raided. Now the ", INK), ("boss", BOARD["accent"]), (" comes too.", INK)]
+# The seven tower bosses' Pals in tower order (Zoe, Lily, Axel, Marcus, Victor, Saya, Bjorn), then the game's alpha skull for the
+# alphas of raids of Pals. Game icons from Pal-Windows.pak: tools/boss_icons.py writes them into banner-bosses/.
+TILES = ["pal-ElecPanda", "pal-LilyQueen", "pal-ThunderDragonMan", "pal-Horus", "pal-BlackGriffon", "pal-MoonQueen",
+         "pal-SnowTigerBeastman", "alpha"]
+LAYOUT = dict(word_w=1060, mark_gap=50, tag_size=60, tag_gap=54, icon=108, icon_gap=26, icon_gap_above=66)
+EMBLEM_BOX = (96, 104, 416, 408)    # the crown, its shadow included, in board-emblem.svg's 512 units
+TILE, TILE_OP = "#1c0610", 0.88
+
+
+def _tile(k, x, y, sz):
+    if k == "alpha":                # the game's boss marker badge: red disc, white rim, the skull
+        r, cx, cy = sz * 0.30, x + sz / 2, y + sz / 2
+        return ('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#9c1f2c" stroke="#ffffff" stroke-width="3"/>'
+                '<image href="banner-bosses/boss-skull.png" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>'
+                % (cx, cy, r, cx - r * 0.78, cy - r * 0.78, r * 1.56, r * 1.56))
+    p = 6
+    return ('<clipPath id="c-%s"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f"/></clipPath>'
+            '<image href="banner-bosses/%s.png" x="%.1f" y="%.1f" width="%.1f" height="%.1f" clip-path="url(#c-%s)" '
+            'preserveAspectRatio="xMidYMid slice"/>' % (k, x + p, y + p, sz - 2 * p, sz - 2 * p, k, x + p, y + p, sz - 2 * p, sz - 2 * p, k))
+
+
 def banner():
-    """The family layout of the mod cards (Growing Grounds, Beryl, Palished): the emblem, the name in heavy italic capitals and
-    a two-line promise on the left; a real game image on the right, framed (PK, 2026-12-06: "Put an actual screen shot").
-    The image is banner-shot.png: the frame at 1:05 of PK's recording of Bjorn's raid (2026-12-06 21:58), cropped 520 px off each side and
-    45 / 303 px off the top / bottom (the window bar out, the boss bar and the hit in), never retouched."""
-    W, H = 1920, 1080
-    o = background(W, H)
-    # The content is laid out as it was inside the boards' 51 px corners, then grows with the card's corners (PK, 2026-12-11: "will
-    # increase slightly the size of the content inside the main banner and also make it cleaner"): by the frame's height (x 1.042),
-    # centred between the left and right corners (38 px on each side), its vertical middle kept. The game image becomes 875 x 656,
-    # still below the shot's own 920 x 690.
-    word_x, word_scale = 100, 1.22
-    x, y, w, h = 935, 202, 840, 630   # 4:3, as the shot
-    left = word_x - (DEPTH * SKEW + OUTLINE / 2) * word_scale   # the lettering's left ink
-    cx, cy = card_corner(W, H)
-    s = (H - 2 * cy) / (H - 2 * BOARD_CORNER)
-    o.append('<g transform="matrix(%.5f 0 0 %.5f %.2f %.2f)">'
-             % (s, s, (W - s * (x + w - left)) / 2 - s * left, (y + h / 2) * (1 - s)))
-    o.append('<image href="board-emblem.svg" x="60" y="170" width="280" height="280"/>')
-    o += wordmark("REPRISAL", word_scale, word_x, 468)   # the family's 3D lettering (PK, 2026-12-07: "Reprisal doesnt have the 3d text")
-    o.append(text(110, 680, "Your base was raided.", 56, ACCENT_SOFT, 500, italic=True))
-    o.append(text(110, 750, "Now the boss comes too.", 56, ACCENT_SOFT, 500, italic=True))
-    o.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#13040b"/>' % (x, y, w, h))
-    o.append('<image href="banner-shot.png" x="%d" y="%d" width="%d" height="%d" preserveAspectRatio="xMidYMid slice"/>' % (x, y, w, h))
-    o.append('<rect x="%.2f" y="%.2f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-opacity="0.5" stroke-width="2"/>'
-             % (x + 1, y + 1, w - 2, h - 2, ACCENT_SOFT))
+    """The backdrop is banner-backdrop.jpg: the frame at 1:05 of PK's recording of Bjorn's raid (2026-12-06 21:58), cut to
+    1400 x 788 at (280, 190) (inside the HUD's side lists, under the boss bar), scaled to 1920 x 1080, blurred (sigma 5), then
+    shaded here in the mod's wine red."""
+    W, H, L = 1920, 1080, LAYOUT
+    ws = L["word_w"] / word_width("REPRISAL")
+    wh = 100 * ws
+    mh = wh * 1.42                  # the crown a little taller than the letters
+    ms = mh / (EMBLEM_BOX[3] - EMBLEM_BOX[1])
+    mw = (EMBLEM_BOX[2] - EMBLEM_BOX[0]) * ms
+    group = mw + L["mark_gap"] + L["word_w"]
+    row = len(TILES) * L["icon"] + (len(TILES) - 1) * L["icon_gap"]
+    top = (H - (mh + L["tag_gap"] + L["tag_size"] + L["icon_gap_above"] + L["icon"])) / 2
+    x0 = (W - group) / 2
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, H, W, H),
+         '<defs><radialGradient id="shade" cx="50%%" cy="47%%" r="72%%"><stop offset="0" stop-color="%s" stop-opacity="0.48"/>'
+         '<stop offset="1" stop-color="%s" stop-opacity="0.88"/></radialGradient>' % (BG_MID, BG_OUT),
+         '<filter id="lift" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="9"/>'
+         '<feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope="0.55"/></feComponentTransfer>'
+         '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>',
+         '<filter id="soft" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="12"/>'
+         '<feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope="0.6"/></feComponentTransfer>'
+         '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>',
+         '<image href="banner-backdrop.jpg" x="0" y="0" width="%d" height="%d" preserveAspectRatio="xMidYMid slice"/>' % (W, H),
+         '<rect width="%d" height="%d" fill="%s" fill-opacity="0.12"/>' % (W, H, BG_IN),
+         '<rect width="%d" height="%d" fill="url(#shade)"/>' % (W, H),
+         '<g filter="url(#soft)">',
+         '<image href="board-emblem.svg" x="%.2f" y="%.2f" width="%.2f" height="%.2f"/>' % (x0 - EMBLEM_BOX[0] * ms, top - EMBLEM_BOX[1] * ms, 512 * ms, 512 * ms)]
+    o += wordmark("REPRISAL", ws, x0 + mw + L["mark_gap"] + (DEPTH * SKEW + OUTLINE / 2) * ws, top + (mh - wh) / 2 + wh * 0.04)
     o.append('</g>')
-    o.append(corners(W, H, cx, cy))
+    spans = "".join('<tspan fill="%s">%s</tspan>' % (c, t) for t, c in TAGLINE)
+    o.append('<text x="%d" y="%.1f" text-anchor="middle" font-family="Fira Sans" font-size="%d" font-weight="500" font-style="italic" '
+             'filter="url(#soft)" xml:space="preserve">%s</text>' % (W / 2, top + mh + L["tag_gap"] + L["tag_size"] * 0.78, L["tag_size"], spans))
+    iy = top + mh + L["tag_gap"] + L["tag_size"] + L["icon_gap_above"]
+    sz = L["icon"]
+    for j, k in enumerate(TILES):
+        x = (W - row) / 2 + j * (sz + L["icon_gap"])
+        o.append('<g filter="url(#lift)"><rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s" fill-opacity="%s"/>%s'
+                 '<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="none" stroke="%s" stroke-opacity="0.6" stroke-width="3"/></g>'
+                 % (x, iy, sz, sz, TILE, TILE_OP, _tile(k, x, iy, sz), x + 1.5, iy + 1.5, sz - 3, sz - 3, ACCENT_SOFT))
+    o.append(corners(W, H, *card_corner(W, H)))
     o.append('</svg>')
     return "\n".join(o) + "\n"
 
