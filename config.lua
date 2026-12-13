@@ -177,7 +177,7 @@ return {
   -- chance, 0 to 1, rolled once per raid at its first wave (0 = never by chance); the raid's boss rolls do not move it. A boss
   -- raid, tower boss or alphas, is always enhanced, with no chance roll, from the wave where the boss roll is known (waves already
   -- sent stay as they were). raidSizeMax: how far it may grow, +50 to +300 (percent), whole numbers (the World Settings row moves in
-  -- steps of 10). An enhanced raid rolls ONCE how much it grows, uniform from +50% up to this, and keeps it for all its waves:
+  -- steps of 10); 0, here only, means no raid is enhanced, in every world whatever its row says. An enhanced raid rolls ONCE how much it grows, uniform from +50% up to this, and keeps it for all its waves:
   -- the multiplier m is 1 + that/100 (1.5 to 2 by default). raidGrowth: false (the default); true also grows the wave with the
   -- raid's level, which the game draws from your base: x(1 + (L - 20) / 30), between x1 and x3, L being the average level of the
   -- game's members of that wave (level 20 or less: x1, 35: x1.5, 50: x2, 80 or more: x3). A wave holds round(the game's count x m

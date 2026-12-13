@@ -1690,6 +1690,11 @@ T.test("Z1 the three rows: right after Escort at your level, a chance slider by 
   T.eq(R.worldClean(none, d).alphaChancePercent, 0, "alphaCount=0 with no chance key: off")
   local old = R.parseWorlds("[" .. WID .. "]\nfightBack=0\n")[R.worldKey(WID)]
   T.eq(old.raidSizeMaxPercent, nil, "an older file has no such key")
+  -- config.lua's raidSizeMax of 0 (no raid is enhanced) is kept by the overlay, whatever the world's row says; any other value gives way
+  local vals = R.worldClean({ raidSizeMaxPercent = 200 }, d)
+  T.eq(R.worldOverlay({ raidSizeMax = 0 }, vals).raidSizeMax, 0, "config.lua's off switch wins")
+  T.eq(R.worldOverlay({ raidSizeMax = 100 }, vals).raidSizeMax, 200, "otherwise the world's row")
+  T.eq(R.worldOverlay({}, vals).raidSizeMax, 200, "a config that says nothing: the world's row")
   local cd = R.worldDefaults({ enhancedChance = 0.5, raidSizeMax = 150, raidGrowth = true })
   T.eq(R.worldClean(old, cd).raidSizeMaxPercent, 150, "missing: config.lua's value"); T.eq(R.worldClean(old, cd).enhancedChancePercent, 50)
   T.eq(R.worldClean(old, cd).raidGrowth, true)

@@ -1401,7 +1401,8 @@ function R.worldsText(worlds)
   return table.concat(out, "\n")
 end
 
--- A world's sixteen values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
+-- A world's sixteen values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel); config.lua's
+-- raidSizeMax of 0 (the config-only "no raid is enhanced") stays 0 whatever the world's row says.
 function R.worldOverlay(base, values)
   return {
     chanceStart = values.chanceStartPercent / 100,
@@ -1416,7 +1417,7 @@ function R.worldOverlay(base, values)
     alphasAnyRegion = values.alphasAnyRegion,
     raiseGoons = values.raiseEscort,
     enhancedChance = values.enhancedChancePercent / 100,
-    raidSizeMax = values.raidSizeMaxPercent,
+    raidSizeMax = (base.raidSizeMax or 1) <= 0 and 0 or values.raidSizeMaxPercent,   -- config.lua's 0 (no raid is enhanced) wins in every world
     raidGrowth = values.raidGrowth,
     fightBack = values.fightBack,
     lootBonus = values.lootBonusPercent,

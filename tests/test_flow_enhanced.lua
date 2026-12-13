@@ -212,7 +212,7 @@ end)
 T.test("EN the settings of a world: its chance, size and growth reach the raid (a world with them, and a world without takes config.lua's)", function()
   local ini = iniOf(WORLD_ID, { "enhancedChancePercent=100", "raidSizeMaxPercent=200", "raidGrowth=0" })
   local w = withWorld(world(), WORLD_ID)
-  local h = M.boot({ world = w, config = cfgSource(NOBOSS), prepare = writeIni(ini) })
+  local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.raidSizeMax = 100"), prepare = writeIni(ini) })   -- the tests pin config.lua's 0, which no world overrides
   M.script({ 0.999 })
   local _, seen = lists(h, w, { M.crowd(4) })
   T.eq(#seen[1], 12, "the world's up to +200% (the most, at the default draw) at a certain chance")
@@ -222,6 +222,13 @@ T.test("EN the settings of a world: its chance, size and growth reach the raid (
   local _, seen2 = lists(h2, w2, { M.crowd(4) })
   T.eq(#seen2[1], 4, "another world: config.lua's chance 0")
   T.contains(h2.logText(), "enhancedChance=0 raidSizeMax=0 raidGrowth=false")
+  -- config.lua's raidSizeMax of 0 (no raid is enhanced) wins in a world that has a section of its own, even at a certain chance
+  local w3 = withWorld(world(), WORLD_ID)
+  local h3 = M.boot({ world = w3, config = cfgSource(NOBOSS), prepare = writeIni(ini) })
+  local c3 = M.script({ 0.999 })
+  local inc3, seen3 = lists(h3, w3, { M.crowd(4), M.crowd(5) })
+  T.eq(#seen3[1], 4); T.eq(#seen3[2], 5); T.eq(h3.arrayGrew(inc3), 0); T.eq(c3.calls, 0, "no roll, no size")
+  T.contains(h3.logText(), "world settings: this world has its own")
 end)
 
 T.test("EN a raid whose bodies are gone at wave 2 (an empty handle list) is still one raid: counted once, one chance roll, the size kept; a boss raid too", function()
@@ -255,7 +262,7 @@ T.test("EN a world's own enhanced values reach a plain raid when no boss and no 
   local none = "cfg.bosses = {}\ncfg.alphas = false\n" .. NOGATE
   local ini = iniOf(WORLD_ID, { "enhancedChancePercent=100", "raidSizeMaxPercent=200", "raidGrowth=0" })
   local w = withWorld(world(), WORLD_ID)
-  local h = M.boot({ world = w, config = cfgSource(none), prepare = writeIni(ini) })
+  local h = M.boot({ world = w, config = cfgSource(none .. "\ncfg.raidSizeMax = 100"), prepare = writeIni(ini) })
   M.script({ 0.999 })
   local _, seen = lists(h, w, { M.crowd(4), M.crowd(5) })
   T.eq(#seen[1], 12, "the world's up to +200% at a certain chance, not config.lua's chance 0")
