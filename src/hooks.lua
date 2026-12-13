@@ -280,6 +280,9 @@ return function(X)
     at = R.bossWaveOf(rec)
     isLast = at ~= nil and rec.wave == at
     if alphaRaid and rec.alphaPick then bossId = rec.alphaPick.id end
+    -- the enhanced raid (config.enhancedChance, raidSize, raidGrowth): the wave grows once the boss roll is known, so the turn, the
+    -- boss and the goons' raise all see it
+    B.grow(inc, rec)
     if random and rec.chosenBoss then
       bossId = rec.chosenBoss
       -- from the wave of the choice on, the whole raid is the boss's clan (before the boss is written into slot 1)

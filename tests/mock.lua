@@ -824,7 +824,7 @@ function M.boot(opts)
     local text = f:read("a")
     f:close()
     f = assert(realOpen(dir .. "/config.lua", "w"))
-    f:write("local cfg = (function()\n" .. text .. "\nend)()\ncfg.chanceStart = 1.0\ncfg.minBossLevel = {}\ncfg.bossChoice = \"faction\"\nreturn cfg\n")
+    f:write("local cfg = (function()\n" .. text .. "\nend)()\ncfg.chanceStart = 1.0\ncfg.enhancedChance = 0.0\ncfg.raidSize = 100\ncfg.minBossLevel = {}\ncfg.bossChoice = \"faction\"\nreturn cfg\n")
     f:close()
   end
   if opts.loot and not opts.reuse then   -- Lua source of loot.lua (default: the real one)

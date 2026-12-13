@@ -14,6 +14,7 @@ local DEFAULTS = {
   alphas = true,
   fightBack = true,
   bossCancelPercent = 300, negotiator = "on", palShare = 33, levelBonus = 0, lootBonus = 0, alphaChance = 0.15, alphaCount = 1, alphaUpTo = true, alphasAnyRegion = true,
+  enhancedChance = 0.15, raidSize = 200, raidGrowth = false,
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
 }
 
@@ -316,6 +317,16 @@ function R.checkConfig(raw)
   cfg.alphasAnyRegion = raw.alphasAnyRegion ~= false
   if raw.alphasAnyRegion ~= nil and type(raw.alphasAnyRegion) ~= "boolean" then
     notes[#notes + 1] = "config alphasAnyRegion must be true or false, using true"
+  end
+  -- the ENHANCED RAID (PK, 2026-12-13: "similar to the alpha, I'd like the enhanced raid to have a 15% chance"; "on boss raid, it
+  -- automatically applies"): a raid with more raiders. It comes at its own fixed chance, rolled once per raid, and every boss raid
+  -- (tower boss or alphas) is one. raidSize: the game's count times this percent (100 = the game's, up to 4 times); raidGrowth: also
+  -- more as the raid's level (drawn from the base) rises (R.raidTarget)
+  cfg.enhancedChance = number(raw.enhancedChance, 0, 1, DEFAULTS.enhancedChance, "enhancedChance", notes)
+  cfg.raidSize = integer(raw.raidSize, 100, 400, DEFAULTS.raidSize, "raidSize", notes)
+  cfg.raidGrowth = raw.raidGrowth == true
+  if raw.raidGrowth ~= nil and type(raw.raidGrowth) ~= "boolean" then
+    notes[#notes + 1] = "config raidGrowth must be true or false, using false"
   end
   cfg.negotiator = DEFAULTS.negotiator
   if type(raw.negotiator) == "string" and R.NEGOTIATOR[raw.negotiator] then
@@ -833,6 +844,38 @@ function R.goonRaises(levels, count, target, from)
   return out
 end
 
+-- ---------------------------------------------------------------- more raiders per wave
+
+R.RAID_CAP = 40   -- a wave never holds more raiders than this, whatever the settings say
+
+-- The growth with the raid's level (the game draws that level from the base): 1 at level 20 and below, 1.5 at 35, 2 at 50, 3 at
+-- 80 and above. nil or a level that is not a number: 1 (nothing is known, nothing grows).
+function R.raidFactor(avgLevel)
+  if type(avgLevel) ~= "number" or avgLevel ~= avgLevel then return 1.0 end
+  local g = (avgLevel - 20) / 30
+  if g < 0 then g = 0 elseif g > 2 then g = 2 end
+  return 1.0 + g
+end
+
+-- How many members a wave of n (the game's own) holds: round(n x percent / 100 x factor), never below n, never above R.RAID_CAP
+-- (a wave the game made larger than the cap is left as it is). percent is the setting raidSize (100 = the game's count);
+-- growthOn adds the factor of the wave's average level. Returns the target, the factor used (1 with growth off) and whether the
+-- cap cut the number.
+function R.raidTarget(n, percent, growthOn, avgLevel)
+  if type(n) ~= "number" or n < 1 then return n, 1.0, false end
+  local factor = growthOn and R.raidFactor(avgLevel) or 1.0
+  local want = math.tointeger(math.floor(n * (type(percent) == "number" and percent or 100) / 100 * factor + 0.5 + 1e-9)) or n
+  local capped = want > R.RAID_CAP and n < R.RAID_CAP
+  if want > R.RAID_CAP then want = R.RAID_CAP end
+  if want < n then want = n end
+  return want, factor, capped
+end
+
+-- The source slot (1 to n) of the k-th added raider: the game's members in turn, from the first.
+function R.growSource(n, k)
+  return ((k - 1) % n) + 1
+end
+
 -- ---------------------------------------------------------------- loot
 
 -- Horizontal distance in cm, and whether it is within radius. A missing position is never "near".
@@ -1177,7 +1220,7 @@ end
 
 -- ---------------------------------------------------------------- the settings of a world (the World Settings page)
 
--- The fifteen settings a world may carry, in the order of the page. A slider holds a whole number from min to max, in steps of
+-- The eighteen settings a world may carry, in the order of the page. A slider holds a whole number from min to max, in steps of
 -- `step`; a switch holds true or false and is written 1 or 0 in the file. `off` marks a slider whose 0 reads "Off".
 R.WORLD_FIELDS = {
   { key = "chanceStartPercent", kind = "slider", min = 0, max = 100, step = 1, unit = "%" },
@@ -1195,6 +1238,9 @@ R.WORLD_FIELDS = {
   { key = "alphaUpTo", kind = "switch" },   -- cfg.alphaUpTo
   { key = "alphasAnyRegion", kind = "switch" },   -- cfg.alphasAnyRegion
   { key = "raiseEscort", kind = "switch" },   -- cfg.raiseGoons (PK: "Goon level and boss level separated with a checkmark")
+  { key = "enhancedChancePercent", kind = "slider", min = 0, max = 100, step = 5, unit = "%" },   -- cfg.enhancedChance x 100: a raid with more raiders
+  { key = "raidSizePercent", kind = "slider", min = 100, max = 400, step = 25, unit = "%" },   -- cfg.raidSize: the game's raiders per wave, times this, in an enhanced raid
+  { key = "raidGrowth", kind = "switch" },   -- cfg.raidGrowth: an enhanced raid also grows with the raid's level
   { key = "fightBack", kind = "switch" },
   { key = "lootBonusPercent", kind = "slider", min = 0, max = 200, step = 10, unit = "%", plus = true },   -- cfg.lootBonus
 }
@@ -1240,12 +1286,15 @@ function R.worldDefaults(cfg)
     alphaUpTo = cfg.alphaUpTo ~= false,
     alphasAnyRegion = cfg.alphasAnyRegion ~= false,
     raiseEscort = cfg.raiseGoons ~= false,
+    enhancedChancePercent = snap(F("enhancedChancePercent"), (cfg.enhancedChance or DEFAULTS.enhancedChance) * 100),
+    raidSizePercent = snap(F("raidSizePercent"), cfg.raidSize or DEFAULTS.raidSize),
+    raidGrowth = cfg.raidGrowth == true,
     fightBack = cfg.fightBack ~= false,
     lootBonusPercent = snap(F("lootBonusPercent"), cfg.lootBonus or DEFAULTS.lootBonus),
   }
 end
 
--- One world's fifteen values, each of them valid: a value that is missing or of the wrong kind takes the default.
+-- One world's eighteen values, each of them valid: a value that is missing or of the wrong kind takes the default.
 function R.worldClean(values, defaults)
   values = type(values) == "table" and values or {}
   local out = {}
@@ -1265,7 +1314,7 @@ function R.worldClean(values, defaults)
 end
 
 -- The file's text -> { [world key] = { key = number } } and the number of worlds. A line that is not a world heading or one of
--- the fifteen keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
+-- the eighteen keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
 -- reason only when the file holds more worlds than the mod will keep.
 function R.parseWorlds(text)
   if type(text) ~= "string" then return nil, "not a text" end
@@ -1290,7 +1339,7 @@ function R.parseWorlds(text)
   return worlds, n
 end
 
--- { [world key] = the fifteen clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
+-- { [world key] = the eighteen clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
 function R.worldsText(worlds)
   local ids = {}
   for id in pairs(worlds) do ids[#ids + 1] = id end
@@ -1307,7 +1356,7 @@ function R.worldsText(worlds)
   return table.concat(out, "\n")
 end
 
--- A world's fifteen values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
+-- A world's eighteen values as the raid code reads them. The ceiling never goes under the floor of config.lua (minLevel).
 function R.worldOverlay(base, values)
   return {
     chanceStart = values.chanceStartPercent / 100,
@@ -1323,6 +1372,9 @@ function R.worldOverlay(base, values)
     alphaUpTo = values.alphaUpTo,
     alphasAnyRegion = values.alphasAnyRegion,
     raiseGoons = values.raiseEscort,
+    enhancedChance = values.enhancedChancePercent / 100,
+    raidSize = values.raidSizePercent,
+    raidGrowth = values.raidGrowth,
     fightBack = values.fightBack,
     lootBonus = values.lootBonusPercent,
   }
@@ -1338,10 +1390,10 @@ end
 
 function R.worldLine(values)
   local function show(key) return R.worldShow(R.worldField(key), values[key]) end
-  return string.format("boss chance after a boss raid %s, %s gained per raid, highest boss level %s, boss level bonus %s, beaten bosses only %s, boss raid message %s, boss raid cancel price %s, random boss %s, alpha chance %s, alphas per raid %s, up to that many %s, alphas from any region %s, escort at your level %s, raiders fight back %s, loot bonus %s",
+  return string.format("boss chance after a boss raid %s, %s gained per raid, highest boss level %s, boss level bonus %s, beaten bosses only %s, boss raid message %s, boss raid cancel price %s, random boss %s, alpha chance %s, alphas per raid %s, up to that many %s, alphas from any region %s, escort at your level %s, enhanced raid chance %s, raiders in an enhanced raid %s, enhanced raid grows with the base %s, raiders fight back %s, loot bonus %s",
     show("chanceStartPercent"), show("chanceStepPercent"), show("maxBossLevel"), show("bossLevelBonus"),
     show("requireBeaten"), show("announce"), show("bossCancelPercent"), show("randomBoss"),
-    show("alphaChancePercent"), show("alphaCount"), show("alphaUpTo"), show("alphasAnyRegion"), show("raiseEscort"), show("fightBack"), show("lootBonusPercent"))
+    show("alphaChancePercent"), show("alphaCount"), show("alphaUpTo"), show("alphasAnyRegion"), show("raiseEscort"), show("enhancedChancePercent"), show("raidSizePercent"), show("raidGrowth"), show("fightBack"), show("lootBonusPercent"))
 end
 
 return R

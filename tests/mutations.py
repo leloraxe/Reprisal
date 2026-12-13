@@ -671,6 +671,25 @@ MUTATIONS = [
     ('a raid of Pals ignores the boss the negotiator foresaw', [(B, 'if alpha and pre and not pre.hit then pre = nil end', 'if alpha then pre = nil end')], 'NP roll: a raid of Pals whose negotiator foresaw a boss'),
     ('a raid of Pals takes a miss the negotiator foresaw', [(B, '    if alpha and pre and not pre.hit then pre = nil end\n', '')], 'NP roll: a raid of Pals whose negotiator foresaw no boss'),
     ('a world\'s alpha chance never reaches the config', [(W, '    cfg.alphaChance = o.alphaChance\n', '')], 'W3 saving a world'),
+    # the enhanced raid: more raiders per wave (2026-12-13)
+    ('the growth factor has no ceiling of x3', [(R, 'if g < 0 then g = 0 elseif g > 2 then g = 2 end', 'if g < 0 then g = 0 end')], 'Z1 the growth factor'),
+    ('the wave may end up below the game\'s own', [(R, '  if want < n then want = n end\n', '')], 'Z1 the target of a wave'),
+    ('no cap of 40 raiders', [(R, '  if want > R.RAID_CAP then want = R.RAID_CAP end\n', '')], 'Z1 the target of a wave'),
+    ('the target is cut, not rounded', [(R, 'n * (type(percent) == "number" and percent or 100) / 100 * factor + 0.5 + 1e-9', 'n * (type(percent) == "number" and percent or 100) / 100 * factor + 1e-9')], 'Z1 the target of a wave'),
+    ('the added raiders all copy the first member', [(R, '  return ((k - 1) % n) + 1', '  return 1')], 'Z1 the target of a wave'),
+    ('raidSize accepts under 100', [(R, 'integer(raw.raidSize, 100, 400,', 'integer(raw.raidSize, 1, 400,')], 'Z1 config enhancedChance'),
+    ('the enhanced chance is not checked', [(R, 'number(raw.enhancedChance, 0, 1,', 'number(raw.enhancedChance, 0, 100,')], 'Z1 config enhancedChance'),
+    ('the enhanced raid is rolled at every wave', [(B, '      elseif not rec.enhancedRolled then', '      else')], 'EN the roll: once per raid'),
+    ('a chance of 0 still rolls and says so', [(B, '        if chance > 0 then\n          local yes, draw', '        if true then\n          local yes, draw')], 'EN no enhanced raid'),
+    ('a boss raid is not enhanced', [(B, '      if rec.decided == "hit" then\n        rec.enhanced = true', '      if false then\n        rec.enhanced = true')], 'EN a tower boss raid is enhanced'),
+    ('a boss raid still takes the roll', [(B, '      if rec.decided == "hit" then\n        rec.enhanced = true\n        X.log("enhanced raid: boss raid")\n      elseif not rec.enhancedRolled then', '      if false then\n      elseif not rec.enhancedRolled then')], 'EN a boss raid takes no roll'),
+    ('the wave never grows', [(H, '    B.grow(inc, rec)\n', '')], 'EN an enhanced raid at 200%'),
+    ('the added raiders all copy the first member in the wave', [(B, 'appendMember(inc, n + k, from[R.growSource(n, k)])', 'appendMember(inc, n + k, from[1])')], 'EN an enhanced raid at 200%'),
+    ('MemberCount is not written', [(B, 'local wrote = pcall(function() inc.MemberCount = now end)', 'local wrote = true')], 'EN an enhanced raid at 200%'),
+    ('the cap of 40 is not said', [(B, '    if capped then\n      X.log', '    if false then\n      X.log')], 'EN growth with the raid'),
+    ('growth ignores the level', [(R, 'local factor = growthOn and R.raidFactor(avgLevel) or 1.0', 'local factor = 1.0')], 'EN growth with the raid'),
+    ('a world\'s raid size never reaches the config', [(W, 'cfg.enhancedChance, cfg.raidSize, cfg.raidGrowth = o.enhancedChance, o.raidSize, o.raidGrowth', 'cfg.enhancedChance, cfg.raidSize, cfg.raidGrowth = o.enhancedChance, 100, o.raidGrowth')], 'EN the settings of a world'),
+    ('the raid size row is not read from the page', [(R, '    raidSize = values.raidSizePercent,\n', '')], 'Z1 the three rows'),
 ]
 
 

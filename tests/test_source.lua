@@ -99,6 +99,11 @@ T.test("F7 no DataTable write, no row assignment, no write to a game object but 
       T.truthy(s:find(TITLE, 1, true), "the chosen row is written in G.setChosenRow")
       s = s:gsub(TITLE:gsub("%p", "%%%0"), "")
     end
+    if f == "src/boss.lua" then
+      -- the second write to the incident, B.grow's: the member count after the wave grew (the game's goal spacing and "all spawned" read it)
+      T.eq(count(s, "inc%.MemberCount = now"), 1, "MemberCount is written once, in B.grow")
+      s = s:gsub("inc%.MemberCount = now", "")
+    end
     for _, banned in ipairs({ "AddRow", "RemoveRow", "EmptyTable", "SetRow", "GetRowStruct" }) do T.notContains(s, banned, f) end
     for _, obj in ipairs({ "inc", "state", "inv", "comp", "ch", "model", "mgr", "dt", "row", "param", "handle", "slot", "arr", "setting", "sp", "ip", "actor" }) do
       T.falsy(s:find("%f[%w_]" .. obj .. "%.[%w_]+%s*=[^=]"), f .. ": assignment to " .. obj .. ".<field>")
@@ -109,6 +114,11 @@ T.test("F7 no DataTable write, no row assignment, no write to a game object but 
   for field in g:gmatch("%f[%w_]m%.([%w_]+) = ") do
     T.truthy(field == "CharacterID" or field == "Level" or field == "Otomo", "game.lua writes a member field other than CharacterID, Level, Otomo: " .. field)
   end
+  -- B.grow's added members: the same three fields, nothing else
+  for field in code["src/boss.lua"]:gmatch("%f[%w_]m%.([%w_]+) = ") do
+    T.truthy(field == "CharacterID" or field == "Level" or field == "Otomo", "boss.lua writes a member field other than CharacterID, Level, Otomo: " .. field)
+  end
+  T.contains(code["src/boss.lua"], "m.CharacterID = FName(from.id)"); T.contains(code["src/boss.lua"], "m.Level = from.level"); T.contains(code["src/boss.lua"], "m.Otomo = FName(from.otomo or \"no\")")
   T.contains(g, "m.CharacterID = FName(id)"); T.contains(g, "m.Level = level"); T.contains(g, "m.Otomo = FName(\"no\")")
   T.contains(g, "m.Otomo = FName(otomo or \"no\")")
   for _, f in ipairs({ "src/hooks.lua", "src/dev.lua", "src/world.lua", "src/fight.lua", "src/negotiator.lua", "Scripts/main.lua" }) do T.eq(count(code[f], "G%.setMemberKind%("), 0, f .. " rewrites the members") end
@@ -194,6 +204,8 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     alphaGate = "{ keys = gd.alphaKeySet, unreadable = gd.alphaUnreadable }",   -- plain values: spawner names set true, a boolean
     turnSkipped = "true", turnGrade = "picked", titleTried = "true", titleRow = "row",
     pre = "{ level = level, escort = math.max(d.escort, rec.pre and rec.pre.escort or 0), wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }",
+    enhanced = { ["true"] = true, yes = true }, enhancedRolled = "true",   -- B.grow: the enhanced raid's own answer and that it was rolled
+    grownWave = "rec.wave",   -- B.grow: the number of the wave it already looked at
     bossWave = "first",   -- the first wave of the alpha plan (numbers only)
   }
   local seen = 0

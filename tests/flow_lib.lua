@@ -10,10 +10,10 @@ local function cfgSource(extra)
   local f = assert(io.open(mod .. "/config.lua", "r"))
   local text = f:read("a")
   f:close()
-  -- the tests run with a chance of 1 and no minimum level (the rising chance and the minimum levels have tests of their own, which set them)
+  -- the tests run with a chance of 1, no enhanced raid and the game's own raider count, also in a boss raid (the enhanced raid's own tests ask for more) and no minimum level (the rising chance and the minimum levels have tests of their own, which set them)
   -- bossChoice "faction" is the default of the tests, the first behaviour: most of them are about a raid and its own faction's
   -- boss. The random mode's tests say so in their extra lines (RANDOM below).
-  return "local cfg = (function()\n" .. text .. "\nend)()\ncfg.chanceStart = 1.0\ncfg.alphaChance = 1.0\ncfg.minBossLevel = {}\ncfg.bossChoice = \"faction\"\n" .. (extra or "") .. "\nreturn cfg\n"
+  return "local cfg = (function()\n" .. text .. "\nend)()\ncfg.chanceStart = 1.0\ncfg.alphaChance = 1.0\ncfg.enhancedChance = 0.0\ncfg.raidSize = 100\ncfg.minBossLevel = {}\ncfg.bossChoice = \"faction\"\n" .. (extra or "") .. "\nreturn cfg\n"
 end
 
 local function rowOf(w, group)

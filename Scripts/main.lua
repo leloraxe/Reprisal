@@ -147,10 +147,10 @@ loadedLine((lootProblem and alphaProblem) and (lootProblem .. "; " .. alphaProbl
 local mins = {}
 for id, lv in pairs(cfg.minBossLevel) do mins[#mins + 1] = id .. "=" .. lv end
 table.sort(mins)
-log(string.format("config: chanceStart=%s chanceStep=%s minLevel=%d maxLevel=%d (0 = the game's cap) minBossLevel=%s playerRadiusCm=%s raiseGoons=%s requireBeaten=%s gateUnreadable=%s bossChoice=%s lootTo=%s announce=%s bodySeconds=%d bossCancelPercent=%d palShare=%d negotiator=%s fightBack=%s levelBonus=%d lootBonus=%d alphas=%s alphaExclude=%s dev=%s",
+log(string.format("config: chanceStart=%s chanceStep=%s minLevel=%d maxLevel=%d (0 = the game's cap) minBossLevel=%s playerRadiusCm=%s raiseGoons=%s requireBeaten=%s gateUnreadable=%s bossChoice=%s lootTo=%s announce=%s bodySeconds=%d bossCancelPercent=%d palShare=%d negotiator=%s fightBack=%s levelBonus=%d lootBonus=%d enhancedChance=%s raidSize=%d raidGrowth=%s alphas=%s alphaExclude=%s dev=%s",
   text.fmt(cfg.chanceStart), text.fmt(cfg.chanceStep), cfg.minLevel, cfg.maxLevel, #mins > 0 and table.concat(mins, ",") or "none",
   text.fmt(cfg.playerRadiusCm), tostring(cfg.raiseGoons),
-  tostring(cfg.requireBeaten), cfg.gateUnreadable, cfg.bossChoice, cfg.lootTo, tostring(cfg.announce), cfg.bodySeconds, cfg.bossCancelPercent, cfg.palShare, cfg.negotiator, tostring(cfg.fightBack), cfg.levelBonus, cfg.lootBonus,
+  tostring(cfg.requireBeaten), cfg.gateUnreadable, cfg.bossChoice, cfg.lootTo, tostring(cfg.announce), cfg.bodySeconds, cfg.bossCancelPercent, cfg.palShare, cfg.negotiator, tostring(cfg.fightBack), cfg.levelBonus, cfg.lootBonus, text.fmt(cfg.enhancedChance), cfg.raidSize, tostring(cfg.raidGrowth),
   tostring(cfg.alphas), #cfg.alphaExclude > 0 and table.concat(cfg.alphaExclude, ",") or "none", tostring(cfg.dev)))
 X.chance.load()   -- the rising chance's file, read once
 

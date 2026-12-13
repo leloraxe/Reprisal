@@ -1025,15 +1025,15 @@ T.test("W1 a world's values are made valid one by one: range, step, kind; what i
   T.eq(R.worldClean({ randomBoss = 0 }, R.worldDefaults({ bossChoice = "random" })).randomBoss, false, "0 is Off, not missing"); T.eq(R.worldClean({ randomBoss = "x" }, d).randomBoss, false, "not a number: the default")
 end)
 
-T.test("W1 the file: worlds in key order, fifteen keys each, read back the same; what is not a world or a key is passed over", function()
+T.test("W1 the file: worlds in key order, eighteen keys each, read back the same; what is not a world or a key is passed over", function()
   local d = R.worldDefaults(BASE)
   local worlds = {
     [R.worldKey(WID)] = R.worldClean({ chanceStartPercent = 20, chanceStepPercent = 0, maxBossLevel = 60, requireBeaten = false, announce = true }, d),
     ["000000000000000000000000000000AA"] = R.worldClean({}, d),
   }
   local text = R.worldsText(worlds)
-  T.eq(text, R.WORLDS_HEAD .. "\n\n[000000000000000000000000000000AA]\nchanceStartPercent=5\nchanceStepPercent=5\nmaxBossLevel=100\nbossLevelBonus=0\nrequireBeaten=1\nannounce=0\nbossCancelPercent=300\nrandomBoss=0\nalphaChancePercent=15\nalphaCount=1\nalphaUpTo=1\nalphasAnyRegion=1\nraiseEscort=1\nfightBack=1\nlootBonusPercent=0\n\n"
-    .. "[0123456789ABCDEF0123456789ABCDEF]\nchanceStartPercent=20\nchanceStepPercent=0\nmaxBossLevel=60\nbossLevelBonus=0\nrequireBeaten=0\nannounce=1\nbossCancelPercent=300\nrandomBoss=0\nalphaChancePercent=15\nalphaCount=1\nalphaUpTo=1\nalphasAnyRegion=1\nraiseEscort=1\nfightBack=1\nlootBonusPercent=0\n")
+  T.eq(text, R.WORLDS_HEAD .. "\n\n[000000000000000000000000000000AA]\nchanceStartPercent=5\nchanceStepPercent=5\nmaxBossLevel=100\nbossLevelBonus=0\nrequireBeaten=1\nannounce=0\nbossCancelPercent=300\nrandomBoss=0\nalphaChancePercent=15\nalphaCount=1\nalphaUpTo=1\nalphasAnyRegion=1\nraiseEscort=1\nenhancedChancePercent=15\nraidSizePercent=200\nraidGrowth=0\nfightBack=1\nlootBonusPercent=0\n\n"
+    .. "[0123456789ABCDEF0123456789ABCDEF]\nchanceStartPercent=20\nchanceStepPercent=0\nmaxBossLevel=60\nbossLevelBonus=0\nrequireBeaten=0\nannounce=1\nbossCancelPercent=300\nrandomBoss=0\nalphaChancePercent=15\nalphaCount=1\nalphaUpTo=1\nalphasAnyRegion=1\nraiseEscort=1\nenhancedChancePercent=15\nraidSizePercent=200\nraidGrowth=0\nfightBack=1\nlootBonusPercent=0\n")
   local back, n = R.parseWorlds(text)
   T.eq(n, 2)
   for id, vals in pairs(worlds) do
@@ -1052,7 +1052,7 @@ T.test("W1 the file: worlds in key order, fifteen keys each, read back the same;
   -- the seventh key: written 1 / 0, read back, and an ini of the older six-field version still loads (the key is missing: config.lua's value)
   local rd = R.worldDefaults({ bossChoice = "random" })
   local seven = R.worldsText({ [R.worldKey(WID)] = R.worldClean({ randomBoss = false }, rd) })
-  T.contains(seven, "bossCancelPercent=300\nrandomBoss=0\nalphaChancePercent=15\nalphaCount=1\nalphaUpTo=1\nalphasAnyRegion=1\nraiseEscort=1\nfightBack=1\nlootBonusPercent=0\n"); T.contains(R.worldsText({ [R.worldKey(WID)] = R.worldClean({}, rd) }), "randomBoss=1\n", "a world that says nothing takes config.lua's random")
+  T.contains(seven, "bossCancelPercent=300\nrandomBoss=0\nalphaChancePercent=15\nalphaCount=1\nalphaUpTo=1\nalphasAnyRegion=1\nraiseEscort=1\nenhancedChancePercent=15\nraidSizePercent=200\nraidGrowth=0\nfightBack=1\nlootBonusPercent=0\n"); T.contains(R.worldsText({ [R.worldKey(WID)] = R.worldClean({}, rd) }), "randomBoss=1\n", "a world that says nothing takes config.lua's random")
   local seven2 = R.parseWorlds(seven)[R.worldKey(WID)]
   T.eq(seven2.randomBoss, 0, "read back as the number the file holds")
   T.eq(R.worldClean(seven2, rd).randomBoss, false, "a stored Off wins over a config that says random")
@@ -1087,7 +1087,7 @@ T.test("W2 the boss level bonus (levelBonus): config 0-100, the page's fourth ro
   T.eq(R.worldShow(R.WORLD_FIELDS[4], 0), "+0%"); T.eq(R.worldShow(R.WORLD_FIELDS[4], 75), "+75%")
   T.contains(R.worldLine(R.worldClean({ bossLevelBonus = 75 }, d)), "boss level bonus +75%")
   -- the raid crew and the loot bonus (rows 9 to 12)
-  T.eq(R.WORLD_FIELDS[13].key, "raiseEscort"); T.eq(R.WORLD_FIELDS[14].key, "fightBack"); T.eq(R.WORLD_FIELDS[15].key, "lootBonusPercent")
+  T.eq(R.WORLD_FIELDS[13].key, "raiseEscort"); T.eq(R.WORLD_FIELDS[14].key, "enhancedChancePercent"); T.eq(R.WORLD_FIELDS[15].key, "raidSizePercent"); T.eq(R.WORLD_FIELDS[16].key, "raidGrowth"); T.eq(R.WORLD_FIELDS[17].key, "fightBack"); T.eq(R.WORLD_FIELDS[18].key, "lootBonusPercent"); T.eq(#R.WORLD_FIELDS, 18)
   T.eq(R.worldDefaults({ raiseGoons = false }).raiseEscort, false); T.eq(R.worldDefaults({}).raiseEscort, true)
   T.eq(R.worldOverlay(BASE, R.worldClean({ raiseEscort = 0 }, d)).raiseGoons, false, "Off: the goons keep the game's level")
   local cd = R.worldDefaults({ fightBack = false, lootBonus = 70 })
@@ -1096,7 +1096,7 @@ T.test("W2 the boss level bonus (levelBonus): config 0-100, the page's fourth ro
   T.eq(dd.fightBack, true, "a config without the line: on"); T.eq(dd.lootBonusPercent, 0)
   T.eq(dd.bodySeconds, nil, "the bodies are config.lua only (PK, 2026-12-07)"); T.eq(R.worldOverlay(BASE, R.worldClean({}, dd)).bodySeconds, nil, "a world never sets them")
   T.eq(dd.escortLevelGap, nil, "no gap any more (PK, 2026-12-07)")
-  T.eq(R.worldShow(R.WORLD_FIELDS[15], 150), "+150%")
+  T.eq(R.worldShow(R.WORLD_FIELDS[18], 150), "+150%")
   local co = R.worldOverlay(BASE, R.worldClean({ fightBack = 0, lootBonusPercent = 33 }, d))
   T.eq(co.fightBack, false); T.eq(co.lootBonus, 30); T.eq(co.goonLevelOffset, nil)
   T.eq(R.checkConfig({}).lootBonus, 0); T.eq(R.checkConfig({ lootBonus = 200 }).lootBonus, 200); T.eq(R.checkConfig({ lootBonus = 201 }).lootBonus, 0)
@@ -1155,7 +1155,7 @@ T.test("W1 a world's values as the raid code reads them, and as a line of the lo
   local o = R.worldOverlay(BASE, v)
   T.eq(o.chanceStart, 0.2); T.eq(o.chanceStep, 0.04); T.eq(o.maxLevel, 60); T.eq(o.requireBeaten, false); T.eq(o.announce, true)
   T.eq(R.worldOverlay({ minLevel = 30 }, R.worldClean({ maxBossLevel = 20 }, d)).maxLevel, 30, "the ceiling never goes under config.lua's floor")
-  T.eq(R.worldLine(v), "boss chance after a boss raid 20%, 4% gained per raid, highest boss level 60, boss level bonus +0%, beaten bosses only Off, boss raid message On, boss raid cancel price 300%, random boss Off, alpha chance 15%, alphas per raid 1, up to that many On, alphas from any region On, escort at your level On, raiders fight back On, loot bonus +0%")
+  T.eq(R.worldLine(v), "boss chance after a boss raid 20%, 4% gained per raid, highest boss level 60, boss level bonus +0%, beaten bosses only Off, boss raid message On, boss raid cancel price 300%, random boss Off, alpha chance 15%, alphas per raid 1, up to that many On, alphas from any region On, escort at your level On, enhanced raid chance 15%, raiders in an enhanced raid 200%, enhanced raid grows with the base Off, raiders fight back On, loot bonus +0%")
   local vr = R.worldClean({ randomBoss = true }, d)
   T.eq(R.worldOverlay(BASE, vr).bossChoice, "random", "On: bossChoice random"); T.eq(R.worldOverlay(BASE, v).bossChoice, "faction", "Off: faction")
   T.eq(R.worldOverlay(BASE, R.worldClean({}, R.worldDefaults({ bossChoice = "random" }))).bossChoice, "random", "a world that says nothing, over a random config")
@@ -1165,7 +1165,7 @@ T.test("W1 a world's values as the raid code reads them, and as a line of the lo
   T.eq(R.worldOverlay(BASE, R.worldClean({ bossCancelPercent = 640 }, d)).bossCancelPercent, 640)
   T.eq(R.worldShow(R.WORLD_FIELDS[7], 640), "640%")
   T.eq(R.worldShow(R.WORLD_FIELDS[2], 0), "Off"); T.eq(R.worldShow(R.WORLD_FIELDS[1], 0), "0%", "only the gain per raid reads Off at 0")
-  T.eq(#R.WORLD_FIELDS, 15)
+  T.eq(#R.WORLD_FIELDS, 18)
   T.eq(R.WORLD_FIELDS[7].key, "bossCancelPercent"); T.eq(R.WORLD_FIELDS[7].min, 100); T.eq(R.WORLD_FIELDS[7].max, 1000); T.eq(R.WORLD_FIELDS[7].step, 10)
 end)
 
@@ -1550,6 +1550,100 @@ T.test("RB title rows: each group's wave-1 row, whatever the order the table lis
   T.eq(t[N], nil, "a group with no wave-1 row has none")
   T.eq(t.G, nil); T.eq(t.H, nil, "a row with no name is skipped")
   T.eq(next(R.firstRows(nil)), nil)
+end)
+
+-- ================================================================ more raiders per wave (raidSize, raidGrowth), 2026-12-13
+
+T.test("Z1 the growth factor of the raid's level: x1 up to 20, 1.5 at 35, 2 at 50, 3 from 80, nothing known: x1", function()
+  T.eq(R.raidFactor(1), 1.0); T.eq(R.raidFactor(20), 1.0); T.eq(R.raidFactor(35), 1.5); T.eq(R.raidFactor(50), 2.0)
+  T.eq(R.raidFactor(65), 2.5); T.eq(R.raidFactor(80), 3.0); T.eq(R.raidFactor(120), 3.0, "never above x3")
+  T.eq(R.raidFactor(27.5), 1.25, "an average that is not whole")
+  T.eq(R.raidFactor(nil), 1.0); T.eq(R.raidFactor("39"), 1.0); T.eq(R.raidFactor(0 / 0), 1.0)
+end)
+
+T.test("Z1 the target of a wave: round(n x size x factor), never below the game's n, never above 40", function()
+  local function t(...) local a, b, c = R.raidTarget(...); return a, b, c end
+  T.eq((t(7, 100, false, 39)), 7, "the defaults: the game's own wave")
+  T.eq((t(7, 100, false, 80)), 7, "no growth asked: the level does not count")
+  local n, f = t(7, 200, false, 80); T.eq(n, 14); T.eq(f, 1.0, "growth off: the factor reads 1")
+  T.eq((t(7, 150, false)), 11, "10.5 rounds up"); T.eq((t(5, 125, false)), 6, "6.25 rounds down"); T.eq((t(5, 150, false)), 8, "7.5 rounds up")
+  T.eq((t(7, 400, false)), 28)
+  T.eq(math.type((t(7, 200, false))), "integer")
+  n, f = t(7, 100, true, 35); T.eq(n, 11); T.eq(f, 1.5, "growth alone: 7 x 1.5 = 10.5")
+  n, f = t(9, 100, true, 50); T.eq(n, 18); T.eq(f, 2.0)
+  n, f = t(9, 100, true, 20); T.eq(n, 9); T.eq(f, 1.0, "level 20: no growth")
+  n, f = t(9, 100, true, 5); T.eq(n, 9); T.eq(f, 1.0, "below 20: never fewer")
+  T.eq((t(9, 200, true, 50)), 36, "both: 9 x 2 x 2")
+  local cut, _, capped = t(9, 400, true, 80)
+  T.eq(cut, 40, "9 x 4 x 3 = 108, cut to 40"); T.eq(capped, true, "and it says so")
+  cut, _, capped = t(10, 400, false); T.eq(cut, 40); T.eq(capped, false, "exactly 40 is not a cut")
+  T.eq((t(7, 100, true, nil)), 7, "a level that cannot be read: no growth")
+  T.eq((t(45, 400, false)), 45, "a wave the game made larger than the cap is left alone")
+  local same, _, c2 = t(45, 400, false); T.eq(same, 45); T.eq(c2, false)
+  T.eq((t(7, nil, false)), 7); T.eq((t(7, 50, false)), 7, "below 100 never shrinks a wave")
+  T.eq((t(0, 200, false)), 0, "an empty wave stays empty")
+  T.eq(R.RAID_CAP, 40)
+  T.eq(R.growSource(5, 1), 1); T.eq(R.growSource(5, 5), 5); T.eq(R.growSource(5, 6), 1); T.eq(R.growSource(5, 12), 2)
+  T.eq(R.growSource(1, 7), 1)
+end)
+
+T.test("Z1 config enhancedChance, raidSize and raidGrowth: 0.15, 200 and false by default, a chance 0 to 1, a whole number 100 to 400, a boolean, with notes", function()
+  local c, notes = R.checkConfig({})
+  T.eq(c.enhancedChance, 0.15); T.eq(c.raidSize, 200); T.eq(c.raidGrowth, false); T.eq(#notes, 0)
+  c, notes = R.checkConfig({ enhancedChance = 0.4, raidSize = 250, raidGrowth = true })
+  T.eq(c.enhancedChance, 0.4); T.eq(c.raidSize, 250); T.eq(c.raidGrowth, true); T.eq(#notes, 0)
+  T.eq(R.checkConfig({ enhancedChance = 0 }).enhancedChance, 0, "0: never by chance"); T.eq(R.checkConfig({ enhancedChance = 1 }).enhancedChance, 1)
+  for _, bad in ipairs({ -0.1, 1.5, 15, "0.2", true, 0 / 0 }) do
+    c, notes = R.checkConfig({ enhancedChance = bad })
+    T.eq(c.enhancedChance, 0.15, "enhancedChance " .. tostring(bad) .. ": the default"); T.truthy(#notes > 0 and notes[1]:find("enhancedChance", 1, true), "and a note names it")
+  end
+  T.eq(R.checkConfig({ raidSize = 100 }).raidSize, 100); T.eq(R.checkConfig({ raidSize = 400 }).raidSize, 400)
+  for _, bad in ipairs({ 99, 401, 0, -100, "200", true, 1 / 0, 0 / 0 }) do
+    c, notes = R.checkConfig({ raidSize = bad })
+    T.eq(c.raidSize, 200, "raidSize " .. tostring(bad) .. ": the default"); T.truthy(#notes > 0 and notes[1]:find("raidSize", 1, true), "and a note names it")
+  end
+  c, notes = R.checkConfig({ raidSize = 150.5 }); T.eq(c.raidSize, 150, "a fraction is cut to a whole number"); T.eq(math.type(c.raidSize), "integer")
+  for _, bad in ipairs({ 1, "yes", {} }) do
+    c, notes = R.checkConfig({ raidGrowth = bad })
+    T.eq(c.raidGrowth, false, "raidGrowth " .. tostring(bad) .. ": off"); T.contains(notes[1], "config raidGrowth must be true or false, using false")
+  end
+  T.eq(R.checkConfig({ raidGrowth = false }).raidGrowth, false)
+end)
+
+T.test("Z1 the three rows: right after Escort at your level, a chance slider by 5, a 100-400 slider by 25 and an On/Off, kept and read back, config.lua's values by default", function()
+  T.eq(R.WORLD_FIELDS[13].key, "raiseEscort"); T.eq(R.WORLD_FIELDS[14].key, "enhancedChancePercent"); T.eq(R.WORLD_FIELDS[15].key, "raidSizePercent"); T.eq(R.WORLD_FIELDS[16].key, "raidGrowth")
+  local e = R.worldField("enhancedChancePercent")
+  T.eq(e.kind, "slider"); T.eq(e.min, 0); T.eq(e.max, 100); T.eq(e.step, 5); T.eq(e.unit, "%"); T.falsy(e.plus); T.falsy(e.off)
+  T.eq(R.worldShow(e, 15), "15%"); T.eq(R.worldShow(e, 0), "0%")
+  local f = R.worldField("raidSizePercent")
+  T.eq(f.kind, "slider"); T.eq(f.min, 100); T.eq(f.max, 400); T.eq(f.step, 25); T.eq(f.unit, "%"); T.falsy(f.plus); T.falsy(f.off)
+  T.eq(R.worldField("raidGrowth").kind, "switch")
+  T.eq(R.worldShow(f, 100), "100%"); T.eq(R.worldShow(f, 275), "275%")
+  local d = R.worldDefaults(BASE)
+  T.eq(d.enhancedChancePercent, 15, "15% by default"); T.eq(d.raidSizePercent, 200, "twice the raiders by default"); T.eq(d.raidGrowth, false)
+  local d2 = R.worldDefaults({ enhancedChance = 0.4, raidSize = 300, raidGrowth = true })
+  T.eq(d2.enhancedChancePercent, 40); T.eq(d2.raidSizePercent, 300); T.eq(d2.raidGrowth, true)
+  T.eq(R.worldDefaults({ raidSize = 310 }).raidSizePercent, 300, "steps of 25"); T.eq(R.worldDefaults({ enhancedChance = 0.12 }).enhancedChancePercent, 10, "steps of 5")
+  T.eq(R.worldClean({ raidSizePercent = 80 }, d).raidSizePercent, 100); T.eq(R.worldClean({ raidSizePercent = 900 }, d).raidSizePercent, 400)
+  T.eq(R.worldClean({ raidSizePercent = 212 }, d).raidSizePercent, 200); T.eq(R.worldClean({ enhancedChancePercent = 130 }, d).enhancedChancePercent, 100)
+  T.eq(R.worldClean({ raidGrowth = 1 }, d).raidGrowth, true); T.eq(R.worldClean({ raidGrowth = 0 }, d).raidGrowth, false)
+  local o = R.worldOverlay(BASE, R.worldClean({ enhancedChancePercent = 35, raidSizePercent = 175, raidGrowth = true }, d))
+  T.eq(o.enhancedChance, 0.35); T.eq(o.raidSize, 175); T.eq(o.raidGrowth, true)
+  T.eq(R.worldOverlay(BASE, R.worldClean({}, d)).raidSize, 200)
+  T.contains(R.worldLine(R.worldClean({ enhancedChancePercent = 35, raidSizePercent = 175, raidGrowth = true }, d)), "enhanced raid chance 35%, raiders in an enhanced raid 175%, enhanced raid grows with the base On, raiders fight back")
+  -- the file: written, read back, and an older file with no such key takes config.lua's values
+  local vals = R.worldClean({ enhancedChancePercent = 5, raidSizePercent = 225, raidGrowth = true }, d)
+  local text = R.worldsText({ [R.worldKey(WID)] = vals })
+  T.contains(text, "raiseEscort=1\nenhancedChancePercent=5\nraidSizePercent=225\nraidGrowth=1\nfightBack=1\n")
+  local back = R.parseWorlds(text)[R.worldKey(WID)]
+  T.eq(back.enhancedChancePercent, 5); T.eq(back.raidSizePercent, 225); T.eq(back.raidGrowth, 1)
+  local c = R.worldClean(back, d)
+  T.eq(c.enhancedChancePercent, 5); T.eq(c.raidSizePercent, 225); T.eq(c.raidGrowth, true)
+  local old = R.parseWorlds("[" .. WID .. "]\nfightBack=0\n")[R.worldKey(WID)]
+  T.eq(old.raidSizePercent, nil, "an older file has no such key")
+  local cd = R.worldDefaults({ enhancedChance = 0.5, raidSize = 150, raidGrowth = true })
+  T.eq(R.worldClean(old, cd).raidSizePercent, 150, "missing: config.lua's value"); T.eq(R.worldClean(old, cd).enhancedChancePercent, 50)
+  T.eq(R.worldClean(old, cd).raidGrowth, true)
 end)
 
 T.finish("test_rules")

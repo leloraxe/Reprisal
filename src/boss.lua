@@ -566,10 +566,83 @@ return function(X)
       d.clamped and (" clamped to " .. d.clamped) or "", tostring(d.level or d.reason))
   end
 
+  -- THE ENHANCED RAID (config.enhancedChance, raidSize, raidGrowth): more raiders per wave, inside the wave hook, after the roll
+  -- of the boss (B.decide, pure) and before the turn to another clan, the boss and the goons' raise, so they all see the grown
+  -- wave. A raid is enhanced by its own fixed roll, made once at the first wave this reaches (rec.enhancedRolled, never twice,
+  -- never for chance 0), or because its boss roll hit (rec.decided == "hit": a tower boss or alphas), from that wave on; the
+  -- answer is kept in rec.enhanced and every later wave follows it. This is the one place that resizes the member array, on purpose: the game's
+  -- spawn loop reads the array's length at every turn, so members appended here are spawned. Each added raider copies the
+  -- CharacterID, Level and Otomo of one of the game's own members, in turn from the first (R.growSource), read before anything
+  -- else writes. MemberCount (goal spacing, "all spawned") is written to the new length and read back. Once per wave
+  -- (rec.grownWave). Returns the new member count, or nil when the wave stays as the game made it.
+  local function appendMember(inc, i, from)
+    local ok, arr = pcall(function() return inc.InvaderMember end)
+    if not ok or arr == nil then return false end
+    local m
+    if not pcall(function() m = arr[i] end) or m == nil then return false end   -- an index one past the end grows the array by one
+    local w1 = pcall(function() m.CharacterID = FName(from.id) end)
+    local w2 = pcall(function() m.Level = from.level end)
+    local w3 = pcall(function() m.Otomo = FName(from.otomo or "no") end)
+    return w1 and w2 and w3
+  end
+
+  function B.grow(inc, rec)
+    if rec.grownWave == rec.wave then return nil end
+    rec.grownWave = rec.wave
+    if not rec.enhanced then
+      if rec.decided == "hit" then
+        rec.enhanced = true
+        X.log("enhanced raid: boss raid")
+      elseif not rec.enhancedRolled then
+        rec.enhancedRolled = true
+        local chance = cfg.enhancedChance or 0
+        if chance > 0 then
+          local yes, draw = R.roll(chance, X.rng)
+          rec.enhanced = yes
+          X.log(string.format("enhanced raid: roll %s against %d%%: %s", draw and string.format("%.2f", draw) or "n/a", math.floor(chance * 100 + 0.5), yes and "yes" or "no"))
+        end
+      end
+    end
+    if not rec.enhanced then return nil end
+    local percent, growth = cfg.raidSize or 100, cfg.raidGrowth == true
+    if percent <= 100 and not growth then return nil end
+    local n = G.memberCount(inc)
+    if not n or n < 1 then return nil end
+    local from, sum, counted = {}, 0, 0
+    for i = 1, n do
+      local m = G.memberInfo(inc, i)
+      if type(m) ~= "table" or type(m.id) ~= "string" or m.id == "" or type(m.level) ~= "number" then
+        X.log(string.format("raid size: wave %d NOT grown, member %d of %d is not readable", rec.wave, i, n))
+        return nil
+      end
+      from[i] = m
+      sum, counted = sum + m.level, counted + 1
+    end
+    local avg = sum / counted
+    local target, factor, capped = R.raidTarget(n, percent, growth, avg)
+    if capped then
+      X.log(string.format("raid size: wave %d capped at %d members (the game's %d, size %d%%, growth x%.2f at level %s)", rec.wave, R.RAID_CAP, n, percent,
+        factor, X.text.fmt(math.floor(avg * 10 + 0.5) / 10)))
+    end
+    if target <= n then return nil end
+    local failed = 0
+    for k = 1, target - n do
+      if not appendMember(inc, n + k, from[R.growSource(n, k)]) then failed = failed + 1 end
+    end
+    local now = G.memberCount(inc) or n
+    local wrote = pcall(function() inc.MemberCount = now end)
+    local back = G.readNum(inc, "MemberCount")
+    X.log(string.format("raid size: wave %d grew from %d to %d members (size %d%%, %s), MemberCount %s%s%s", rec.wave, n, now, percent,
+      growth and string.format("growth x%.2f at level %s", factor, X.text.fmt(math.floor(avg * 10 + 0.5) / 10)) or "growth off",
+      X.text.fmt(back), failed > 0 and (", " .. failed .. " added member(s) not fully written") or "",
+      (wrote and back == now) and "" or (", MemberCount NOT written (wanted " .. now .. ")")))
+    return now
+  end
+
   -- RANDOM MODE: from the wave where the boss was chosen, the whole raid is the boss's clan ("you can't have goons from another boss
   -- clan"). At each wave seam, inside the wave hook, every member slot gets the CharacterID and the Otomo of the same slot taken
   -- from the boss faction's group in the raid table (read at start-up, X.prep.members): the same grade, the same wave (the
-  -- target's last wave when it has fewer). Levels stay as the game set them. The array is never resized: the kinds are spread by
+  -- target's last wave when it has fewer). Levels stay as the game set them. The array is not resized here (B.grow, before this, may have): the kinds are spread by
   -- Number, then cycled over the slots the incident already has. Same faction as the raid: nothing. Rows missing: one line, the
   -- members stay and the boss still comes. Returns true when members were rewritten.
   function B.turnRaid(inc, rec, group)
@@ -630,7 +703,7 @@ return function(X)
   end
 
   -- The last wave of a boss raid whose roll said boss, inside the hook that fires at the wave start: rewrite member 1 into the
-  -- boss and raise the goons. `rec` is the raid's record (already marked placed). Never grows the array. The level comes from
+  -- boss and raise the goons. `rec` is the raid's record (already marked placed). Never grows the array (B.grow does, before). The level comes from
   -- rec.pre (prepared outside any frame, refreshed at each wave before the last): nothing is worked out here, and a level
   -- that fell below the boss's minimum since the roll places no boss. Every way out settles the clan's counter once.
   -- picks: the alphas of this wave (a raid of Pals; bossId is then nil), written into the first slots. The clan's chance goes back

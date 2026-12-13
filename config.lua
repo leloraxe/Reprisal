@@ -1,7 +1,7 @@
 -- Reprisal 0.3.0-beta: settings. Edit, then restart the server.
 -- This file is plain Lua: a mistake here (a missing comma) leaves the mod idle and says so in reprisal.log.
--- THE WORLD SETTINGS PAGE: in a world a player hosts, fifteen of these values can be set per world in the game's World Settings
--- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, levelBonus (the row "Boss level bonus"), requireBeaten, announce, bossCancelPercent, bossChoice (the row "Random boss"), alphaChance (the row "Alpha chance per raid of Pals"), alphaCount, alphaUpTo, alphasAnyRegion, raiseGoons (the row "Escort at your level"), fightBack and lootBonus. They are kept in
+-- THE WORLD SETTINGS PAGE: in a world a player hosts, eighteen of these values can be set per world in the game's World Settings
+-- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, levelBonus (the row "Boss level bonus"), requireBeaten, announce, bossCancelPercent, bossChoice (the row "Random boss"), alphaChance (the row "Alpha chance per raid of Pals"), alphaCount, alphaUpTo, alphasAnyRegion, raiseGoons (the row "Escort at your level"), enhancedChance (the row "Enhanced raid chance"), raidSize (the row "Raiders in an enhanced raid"), raidGrowth (the row "Enhanced raid grows with your base"), fightBack and lootBonus. They are kept in
 -- world-settings.ini beside this file and win over the lines below for that world; a world with none of its own follows this
 -- file. A dedicated server has no such screen: it reads this file, unless world-settings.ini holds a section for its world.
 -- Keep world-settings.ini and reprisal-state.txt when updating the mod.
@@ -173,6 +173,22 @@ return {
   -- (BOSS_IceNarwhal), Whalaska Ignis (BOSS_IceNarwhal_Fire), Neptilius (BOSS_PoseidonOrca), Jormuntide (BOSS_Umihebi).
   -- An empty list { } excludes none; a line you take out is an alpha that can come.
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
+
+  -- THE ENHANCED RAID (PK, 2026-12-13: "similar to the alpha, I'd like the enhanced raid to have a 15% chance"; "on boss raid, it
+  -- automatically applies"): a raid with more raiders in every wave. enhancedChance: its own fixed chance, 0 to 1, rolled once per
+  -- raid at its first wave (0 = never by chance); the raid's boss rolls do not move it. A boss raid, tower boss or alphas, is
+  -- always enhanced, from the wave where the boss roll is known (waves already sent stay as they were). raidSize: the raiders of
+  -- an enhanced wave as a percent of the game's own count, 100 (the game's count) to 400, whole numbers (the World Settings row
+  -- moves in steps of 25). raidGrowth: false (the default); true also grows the wave with the raid's level, which the game
+  -- draws from your base: the size is multiplied by 1 + (L - 20) / 30, between x1 and x3, L being the average level of the
+  -- game's members of that wave (level 20 or less: x1, 35: x1.5, 50: x2, 80 or more: x3). A wave holds round(the game's count x
+  -- raidSize / 100 x that factor) raiders, never fewer than the game's, never more than 40. Each added raider copies one of the
+  -- game's own members of the wave (same Pal, level and partner, in turn from the first). The boss, the alphas and the escort's
+  -- raise come after, on the grown wave. A negotiator's visit is never touched. In a hosted world these are the rows
+  -- "Reprisal: Enhanced raid chance", "Reprisal: Raiders in an enhanced raid" and "Reprisal: Enhanced raid grows with your base".
+  enhancedChance = 0.15,
+  raidSize = 200,
+  raidGrowth = false,
 
   -- RAIDERS FIGHT BACK (PK, 2026-12-05: "they are just dummies, they rush and keep rushing despite being shot"). In the game as it
   -- ships, a raider marching to its goal spot ignores being hit: it only fights once it arrives. true (the default): the first hit

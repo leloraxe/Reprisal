@@ -1,4 +1,4 @@
--- Reprisal: its fifteen rows in the game's World Settings screen (the title menu, for a world the player hosts).
+-- Reprisal: its eighteen rows in the game's World Settings screen (the title menu, for a world the player hosts).
 -- Loaded as `return function(X) ... end`. This is the one file that touches the game's menus, and the only one that uses
 -- NotifyOnNewObject: the screen's classes are loaded when the player opens it, so the hooks are registered then, each behind
 -- a StaticFindObject and a native-flag check, like the raid hooks. A dedicated server never builds this screen: there the
@@ -65,6 +65,12 @@ return function(X)
       "On: a raid of Pals can bring any alpha of the map that your guild has beaten. Off: only alphas of the raided base's region." },
     raiseEscort = { "Reprisal: Escort at your level",
       "On: the raiders who come with a boss or alphas are raised to your level: the average of the guild's players in the base and their strongest Pals. Off: they keep the game's level. A raider is never lowered." },
+    enhancedChancePercent = { "Reprisal: Enhanced raid chance",
+      "Chance that a raid is enhanced, with more raiders in every wave: 0-100%; default: 15%. It is fixed, rolled once per raid. A boss raid, tower boss or alphas, is always enhanced. 0%: only boss raids." },
+    raidSizePercent = { "Reprisal: Raiders in an enhanced raid",
+      "How many raiders each wave of an enhanced raid brings, as a percent of the game's own count: 100-400%; default: 200%. 100% is the game's count. At most 40 raiders in a wave. The boss, the alphas and the escort come on top of the larger wave." },
+    raidGrowth = { "Reprisal: Enhanced raid grows with your base",
+      "On: the waves of an enhanced raid also grow with the raid's level, which the game draws from your base: x1 at level 20 or below, x1.5 at level 35, x2 at level 50, up to x3 at level 80 or more, on top of the row above. Off: the size above only. Never more than 40 raiders." },
     fightBack = { "Reprisal: Raiders fight back",
       "On: the first hit on a raider marching to your base makes its whole wave stop and fight. Off: the game's own raiders, who only fight once they arrive." },
     lootBonusPercent = { "Reprisal: Loot bonus",
@@ -153,7 +159,7 @@ return function(X)
     column.Slot:SetPosition({ X = position.X + size * 1.3, Y = position.Y })
   end
 
-  -- One of the fifteen rows at the end of the list, spaced like the game's rows.
+  -- One of the eighteen rows at the end of the list, spaced like the game's rows.
   local function addOwn(panel, row)
     panel:AddChild(row):SetPadding({ Left = 8, Top = 4, Right = 5, Bottom = 0 })
   end
@@ -202,11 +208,11 @@ return function(X)
     end
   end
 
-  -- Put the fifteen rows right under the game's "Enable Raid Events" (PK, 2026-12-05: "right under them"). The list takes a
-  -- row only at its end, so the rows that follow the anchor are taken off and put back after the fifteen, each with its own
+  -- Put the eighteen rows right under the game's "Enable Raid Events" (PK, 2026-12-05: "right under them"). The list takes a
+  -- row only at its end, so the rows that follow the anchor are taken off and put back after the eighteen, each with its own
   -- slot settings, all read before anything moves: the game's rows (and another mod's) keep their order and their look.
   -- Growing Grounds moves its rows the same way under its own anchor; the two moves keep each other's order whichever runs
-  -- first. Returns false when the anchor is not a row of the list: the fifteen rows then stay at its end.
+  -- first. Returns false when the anchor is not a row of the list: the eighteen rows then stay at its end.
   local function place(panel, anchor, group)
     local anchorName = fullName(anchor)
     local count = panel:GetChildrenCount()
@@ -257,7 +263,7 @@ return function(X)
     return true
   end
 
-  -- Make the fifteen rows (or find them again), put them under "Enable Raid Events", and show the draft in them.
+  -- Make the eighteen rows (or find them again), put them under "Enable Raid Events", and show the draft in them.
   -- Returns true, or false and what is missing. The game's own rows are moved only by place(), never changed.
   local function attach(state)
     state.ready = false
@@ -308,7 +314,7 @@ return function(X)
     if screens[state.name] ~= state then return end
     local ok, done, why = pcall(attach, state)
     if ok and done then
-      X.log("World Settings: Reprisal's fifteen rows are in place (" .. (state.isNew and "a new world" or (state.own and "this world's own values" or "config.lua's values")) .. ")")
+      X.log("World Settings: Reprisal's eighteen rows are in place (" .. (state.isNew and "a new world" or (state.own and "this world's own values" or "config.lua's values")) .. ")")
       return
     end
     state.tries = state.tries + 1
