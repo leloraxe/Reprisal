@@ -213,8 +213,11 @@ T.test("RB title: an empty handle list after our title write is still the same r
     h.wave(inc)
     seen[i + 1] = h.members(inc)
   end
+  -- a fire after the last wave with an empty list: only the title row tells it from the first wave of a new raid (the tracker restarts
+  -- a record whose last wave is played)
+  M.refill(inc, M.crowd(9, "Male_Ninja01", 39), { handles = 0 }); h.wave(inc)
   T.eq(#h.linesWith("older record under this raid's key was dropped"), 0, "no new raid")
-  T.eq(#h.linesWith("its row is our title row: the same raid goes on"), 2, "said at waves 2 and 3")
+  T.eq(#h.linesWith("its row is our title row: the same raid goes on"), 3, "said at waves 2, 3 and the fire after the last")
   T.eq(#h.linesWith("boss chosen at random"), 1, "one draw per raid")
   T.eq(#h.linesWith("raid turned to Labman"), 3, "waves 2 and 3 still turn")
   T.eq(#h.linesWith("wave 3/3 of Invader_Group_NPC_Grade3_Ninja"), 1, "wave 3 is counted as wave 3")
