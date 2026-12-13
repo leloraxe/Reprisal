@@ -171,9 +171,12 @@ return function(X)
 
   -- What kind of fire this is, from the incident itself, in the frame's own reads (no new read): returns nil when the fire is not a wave
   -- start of a raid this mod handles (a negotiator visit, a second fire inside one wave, no address, an unknown or non-human group, no
-  -- boss switched on for it; each logs its own line once and counts the raid where it should), else its plain values: key, row (the
+  -- boss switched on for it; each logs its own line once), else its plain values: key, row (the
   -- game's own row, even when the title is ours), ours (the row is our title row), group, faction (nil for a raid of Pals), alphaRaid,
   -- random (any switched-on boss may come: the roll chooses) and bossId (the faction's boss, nil in random mode and for an alpha).
+  -- A raid that can take no boss (a raid of Pals with no alphas, a faction with no boss, no boss switched on) is returned too, as
+  -- { plain = true, why = <how it is counted>, key, row, ours, group }: it still counts for its clan and can still be an enhanced raid
+  -- (onWave). Only what is not a raid wave start at all (a visit, no address, a second fire, no group) returns nil.
   local function classify(inc)
     if G.readNum(inc, "InvaderType") ~= 1 then
       X.stats.visits = X.stats.visits + 1
@@ -209,8 +212,7 @@ return function(X)
         alphaRaid = true
       else
         once("notnpc-" .. key, "raid ignored: " .. group .. " is not a human faction group")
-        countPlain(key, "a raid of Pals")
-        return nil
+        return { plain = true, why = "a raid of Pals", key = key, row = row, ours = ours, group = group }
       end
     end
     -- bossChoice "faction": the raid's own faction decides the boss. "random": every human-faction raid may take any switched-on
@@ -222,13 +224,11 @@ return function(X)
     elseif random then
       if #B.bossIds() == 0 then
         once("noboss-" .. key, "raid ignored: no boss is switched on" .. (X.prep.bossesChecked and "" or " (boss ids not checked yet)"))
-        countPlain(key, "no boss is switched on")
-        return nil
+        return { plain = true, why = "no boss is switched on", key = key, row = row, ours = ours, group = group }
       end
     elseif not bossId then
       once("noboss-" .. key, "raid ignored: no boss for faction " .. faction .. (X.prep.bossesChecked and "" or " (boss ids not checked yet)"))
-      countPlain(key, "no boss for its faction")
-      return nil
+      return { plain = true, why = "no boss for its faction", key = key, row = row, ours = ours, group = group }
     end
     return { key = key, row = row, ours = ours, group = group, faction = faction, alphaRaid = alphaRaid, random = random, bossId = bossId }
   end
@@ -247,6 +247,17 @@ return function(X)
     if not inc or not G.isInvaderIncident(inc) then return end
     local c = classify(inc)
     if not c then return end
+    if c.plain then
+      -- a raid that takes no boss: counted for its clan as before; when enhancedChance is above 0 its wave is also counted by the
+      -- tracker (it has a wave number) and it takes its own roll for the enhanced raid, like every raid (B.grow)
+      if (cfg.enhancedChance or 0) <= 0 then countPlain(c.key, c.why); return end
+      local total = X.prep.waves and X.prep.waves[c.group] or nil
+      local rec = tracker:step(c.key, { row = c.row, now = X.now(), resetAfter = cfg.raidIdleResetSeconds, total = total,
+        fresh = (G.handleCount(inc) == 0) and not c.ours })
+      countPlain(c.key, c.why)
+      B.grow(inc, rec)
+      return
+    end
     local key, row, ours, group, faction = c.key, c.row, c.ours, c.group, c.faction
     local alphaRaid, random, bossId = c.alphaRaid, c.random, c.bossId
     local total = X.prep.waves and X.prep.waves[group] or nil
@@ -275,6 +286,8 @@ return function(X)
     X.log(string.format("wave %d/%s of %s (%s)%s%s", rec.wave, total and tostring(total) or "?", group, faction or "Pals", mark,
       (rec.wave == 1 and rec.fromInit) and ", prepared at the raid's start" or ""))
     -- an alpha raid decides by its own wave at the latest: a roll after it could say boss with no wave left to place it
+    -- the wave's average level goes on the record before the roll: the alphas' count (R.alphaCountFor) reads it when the roll hits
+    if alphaRaid and cfg.raidGrowth then B.readWave(inc, rec) end
     if X.dev then X.dev.decide(rec, group) end   -- dev: a forced raid takes no roll, the clan's boss
     if not rec.decided and (not rec.bossWave or rec.wave <= R.lastBossWave(rec)) then B.decide(rec, bossId) end   -- pure: plain values prepared outside this frame
     at = R.bossWaveOf(rec)

@@ -1,7 +1,7 @@
 -- Reprisal 0.3.0-beta: settings. Edit, then restart the server.
 -- This file is plain Lua: a mistake here (a missing comma) leaves the mod idle and says so in reprisal.log.
--- THE WORLD SETTINGS PAGE: in a world a player hosts, eighteen of these values can be set per world in the game's World Settings
--- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, levelBonus (the row "Boss level bonus"), requireBeaten, announce, bossCancelPercent, bossChoice (the row "Random boss"), alphaChance (the row "Alpha chance per raid of Pals"), alphaCount, alphaUpTo, alphasAnyRegion, raiseGoons (the row "Escort at your level"), enhancedChance (the row "Enhanced raid chance"), raidSize (the row "Raiders in an enhanced raid"), raidGrowth (the row "Enhanced raid grows with your base"), fightBack and lootBonus. They are kept in
+-- THE WORLD SETTINGS PAGE: in a world a player hosts, sixteen of these values can be set per world in the game's World Settings
+-- screen, as rows named "Reprisal: ...": chanceStart, chanceStep, maxLevel, levelBonus (the row "Boss level bonus"), requireBeaten, announce, bossCancelPercent, bossChoice (the row "Random boss"), alphaChance (the row "Alpha chance per raid of Pals"), alphasAnyRegion, raiseGoons (the row "Escort at your level"), enhancedChance (the row "Enhanced raid chance"), raidSizeMax (the row "Enhanced raid size, up to"), raidGrowth (the row "Enhanced raid grows with your base"), fightBack and lootBonus. They are kept in
 -- world-settings.ini beside this file and win over the lines below for that world; a world with none of its own follows this
 -- file. A dedicated server has no such screen: it reads this file, unless world-settings.ini holds a section for its world.
 -- Keep world-settings.ini and reprisal-state.txt when updating the mod.
@@ -146,24 +146,23 @@ return {
   -- both); when that flag cannot be read, gateUnreadable decides, as for a tower. No alpha eligible: the raid is counted, no roll.
   -- On a hit, alphas are drawn at random among the eligible (any region by default, alphasAnyRegion below) and placed in the
   -- first members of wave 4 of the raid, or of its last wave when the group has fewer than 4 ("3 to 4 waves, not 5": a 5-wave
-  -- group still sends its wave 5), and of the waves before it when alphaCount brings several; the goons of those waves are
+  -- group still sends its wave 5), and of the waves before it when its size brings several alphas; the goons of those waves are
   -- raised as for a tower boss and the Pals of the raid stay their own. The alpha drops what it drops on the map (through the game), and
   -- Reprisal gives a second copy of that drop (read from the game's DT_PalDropItem), not the tower boss loot. An alpha raid is a SURPRISE (PK, 2026-12-05): it is never
   -- announced, whatever announce says.
   -- bossChoice only concerns human raids (and, with alphasAnyRegion false, lets every region's alphas come). true (default): on.
   -- false: a raid of Pals is only counted, as before.
   alphas = true,
-  -- SEVERAL ALPHAS (PK, 2026-12-07). alphaCount: how many alphas a raid of Pals brings when its roll hits, 1 to 4; 0 = none (as
-  -- alphas = false, but the table stays loaded for the World Settings page). alphaUpTo: true (the default), from 1 to alphaCount
-  -- at random; false, always alphaCount. They are spread over the waves, one always in the last alpha wave (wave 4, or the last):
+  -- SEVERAL ALPHAS (PK, 2026-12-07; 2026-12-13: the count follows the raid's size). A raid of Pals that gets alphas is a boss raid,
+  -- so it is always an enhanced raid (see below), and it brings as many alphas as its size says: max(1, min(4, round(m x g))),
+  -- m being the size multiplier it rolled (1.5 to 4) and g the growth with your base (1 unless raidGrowth is on): +50% to +149%
+  -- brings 2 (m 1.5 to 2.49), up to 4. They are spread over the waves, one always in the last alpha wave (wave 4, or the last):
   -- 2 alphas in 4 waves come at waves 2 and 4. An alpha comes at your level (as the escort), never below its map level. One roll
-  -- per raid; each alpha drops its own loot.
-  alphaCount = 1,
-  alphaUpTo = true,
+  -- per raid; each alpha drops its own loot. The old keys alphaCount and alphaUpTo are gone: one note, ignored.
   -- THE ALPHAS' OWN CHANCE (PK, 2026-12-07: "the alpha basically become your fixed chance, per crazy pals raids", "15%"). Each raid of
-  -- Pals rolls once at this chance (0 to 1), whatever the clan's rising boss chance is; the raid still raises that one, and a
+  -- Pals rolls once at this chance (0 to 1; 0 = no alphas at all), whatever the clan's rising boss chance is; the raid still raises that one, and a
   -- placed alpha does not put it back to chanceStart. The negotiator's early roll is a boss roll: a raid of Pals does not use it.
-  alphaChance = 0.15,
+  alphaChance = 0.20,
   -- ALPHAS OF ANY REGION (PK, 2026-12-07: "id like if its random region. It can be the two same boss, if the odds bring it to be").
   -- true (the default): a raid of Pals can bring any alpha of the map the guild has beaten, each alpha drawn on its own (the same
   -- one can come twice). false: only alphas of the raided base's region (the region of the game's raid-of-Pals group, set by the
@@ -174,20 +173,20 @@ return {
   -- An empty list { } excludes none; a line you take out is an alpha that can come.
   alphaExclude = { "BOSS_IceNarwhal", "BOSS_IceNarwhal_Fire", "BOSS_PoseidonOrca", "BOSS_Umihebi" },
 
-  -- THE ENHANCED RAID (PK, 2026-12-13: "similar to the alpha, I'd like the enhanced raid to have a 15% chance"; "on boss raid, it
-  -- automatically applies"): a raid with more raiders in every wave. enhancedChance: its own fixed chance, 0 to 1, rolled once per
-  -- raid at its first wave (0 = never by chance); the raid's boss rolls do not move it. A boss raid, tower boss or alphas, is
-  -- always enhanced, from the wave where the boss roll is known (waves already sent stay as they were). raidSize: the raiders of
-  -- an enhanced wave as a percent of the game's own count, 100 (the game's count) to 400, whole numbers (the World Settings row
-  -- moves in steps of 25). raidGrowth: false (the default); true also grows the wave with the raid's level, which the game
-  -- draws from your base: the size is multiplied by 1 + (L - 20) / 30, between x1 and x3, L being the average level of the
-  -- game's members of that wave (level 20 or less: x1, 35: x1.5, 50: x2, 80 or more: x3). A wave holds round(the game's count x
-  -- raidSize / 100 x that factor) raiders, never fewer than the game's, never more than 40. Each added raider copies one of the
-  -- game's own members of the wave (same Pal, level and partner, in turn from the first). The boss, the alphas and the escort's
-  -- raise come after, on the grown wave. A negotiator's visit is never touched. In a hosted world these are the rows
-  -- "Reprisal: Enhanced raid chance", "Reprisal: Raiders in an enhanced raid" and "Reprisal: Enhanced raid grows with your base".
-  enhancedChance = 0.15,
-  raidSize = 200,
+  -- THE ENHANCED RAID (PK, 2026-12-13): a raid with more raiders in every wave, on each raid. enhancedChance: its own fixed
+  -- chance, 0 to 1, rolled once per raid at its first wave (0 = never by chance); the raid's boss rolls do not move it. A boss
+  -- raid, tower boss or alphas, is always enhanced, with no chance roll, from the wave where the boss roll is known (waves already
+  -- sent stay as they were). raidSizeMax: how far it may grow, +50 to +300 (percent), whole numbers (the World Settings row moves in
+  -- steps of 10). An enhanced raid rolls ONCE how much it grows, uniform from +50% up to this, and keeps it for all its waves:
+  -- the multiplier m is 1 + that/100 (1.5 to 2 by default). raidGrowth: false (the default); true also grows the wave with the
+  -- raid's level, which the game draws from your base: x(1 + (L - 20) / 30), between x1 and x3, L being the average level of the
+  -- game's members of that wave (level 20 or less: x1, 35: x1.5, 50: x2, 80 or more: x3). A wave holds round(the game's count x m
+  -- x that factor) raiders, never fewer than the game's, never more than 40. Each added raider copies one of the game's own
+  -- members of the wave (same Pal, level and partner, in turn from the first). The boss, the alphas and the escort's raise come
+  -- after, on the grown wave. A negotiator's visit is never touched. In a hosted world these are the rows "Reprisal: Enhanced raid
+  -- chance", "Reprisal: Enhanced raid size, up to" and "Reprisal: Enhanced raid grows with your base".
+  enhancedChance = 0.50,
+  raidSizeMax = 100,
   raidGrowth = false,
 
   -- RAIDERS FIGHT BACK (PK, 2026-12-05: "they are just dummies, they rush and keep rushing despite being shot"). In the game as it

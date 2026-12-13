@@ -139,18 +139,19 @@ T.test("AB placement: the alpha takes member 1 of wave 3 of 3, wave 4 of 4, wave
   end
 end)
 
-T.test("AB several alphas: alphaCount 4, exactly: one per wave of a 4-wave raid, each drawn on its own; one roll, one reset; each death its own loot", function()
+T.test("AB several alphas: a size of +300% (x4) brings 4, one per wave of a 4-wave raid, each drawn on its own; one roll, one reset; each death its own loot", function()
   local w, ps = aworld()
-  local h = aboot(w, "cfg.alphaCount = 4\ncfg.alphaUpTo = false")
-  M.script({ 0.34, 0.0, 0.99, 0.6 })   -- no count draw (exactly 4); each among the four on its own: Two, One, Five, Four
+  local h = aboot(w, "cfg.raidSizeMax = 300")
+  M.script({ 0.999, 0.34, 0.0, 0.99, 0.6 })   -- the size first (+300%, x4); each alpha among the four on its own: Two, One, Five, Four
   local inc, seen = palRaid(h, w, G4)
   local want = { "BOSS_AlphaTwo/52/no", "BOSS_AlphaOne/52/no", "BOSS_AlphaFive/52/no", "BOSS_AlphaFour/52/no" }
   for i = 1, 4 do
     T.eq(seen[i][1], want[i], "wave " .. i)
     for s = 2, #seen[i] do T.eq(seen[i][s], "LizardMan/52/no", "wave " .. i .. " goon " .. s .. " raised to your level") end
-    T.eq(#seen[i], 4 + i, "the array keeps its length")
+    T.eq(#seen[i], 4 * (4 + i), "the wave of the game's own count, four times")
   end
-  T.eq(h.arrayGrew(inc), 0)
+  T.contains(h.logText(), "enhanced raid: size +300% (up to +300%)")
+  T.contains(h.logText(), "alpha count: size x4.00, growth off -> 4 alpha(s)")
   T.contains(h.logText(), "alphas chosen: 4 among 4, at waves 1, 2, 3, 4: BOSS_AlphaTwo (Alpha Two), BOSS_AlphaOne (Alpha One), BOSS_AlphaFive (Alpha Five), BOSS_AlphaFour (Alpha Four)")
   T.eq(#h.linesWith("boss AFTER write"), 4)
   T.eq(#h.linesWith("alphas placed"), 1, "said once, and the clan's boss chance is left alone")
@@ -165,39 +166,46 @@ T.test("AB several alphas: alphaCount 4, exactly: one per wave of a 4-wave raid,
   T.truthy(ps[1].counts.PalCrystal_Ex and ps[1].counts.PalCrystal_Ex >= 4 * 3, "four drops")
 end)
 
-T.test("AB several alphas: up to 2 draws the count first (1: wave 4 only; 2: waves 2 and 4); the same alpha twice; Off; a small wave", function()
+T.test("AB several alphas: the size sets the count (x1 with no enhancement: one at wave 4; x1.5 and x2: two, waves 2 and 4); the same alpha twice; chance 0: no alphas", function()
   local w = aworld()
-  local h = aboot(w, "cfg.alphaCount = 2")
-  M.script({ 0.0, 0.34 })                                -- the count: 1 of up to 2; then the alpha
+  local h = aboot(w, "cfg.raidSizeMax = 0")
+  M.script({ 0.34 })                                     -- no size draw: the alpha
   local _, seen = palRaid(h, w, G4)
   T.eq(seen[4][1], "BOSS_AlphaTwo/52/no", "one alpha: wave 4, as always")
   for i = 1, 3 do T.eq(seen[i][1], "LizardMan/20/no") end
   T.eq(#h.linesWith("boss AFTER write"), 1)
+  T.contains(h.logText(), "alpha count: size x1.00, growth off -> 1 alpha(s)")
   local w2 = aworld()
-  local h2 = aboot(w2, "cfg.alphaCount = 2")
-  M.script({ 0.9, 0.34, 0.0 })                           -- the count: 2; then Two and One
+  local h2 = aboot(w2, "cfg.raidSizeMax = 50")
+  M.script({ 0.9, 0.34, 0.0 })                           -- the size (+50%: x1.5, 2 alphas); then Two and One
   local _, seen2 = palRaid(h2, w2, G4)
   T.eq(seen2[2][1], "BOSS_AlphaTwo/52/no", "PK: 2 in 4 waves come at waves 2 and 4"); T.eq(seen2[4][1], "BOSS_AlphaOne/52/no")
-  T.eq(seen2[3][1], "LizardMan/20/no", "wave 3 is the game's own")
-  T.contains(h2.logText(), "alphas chosen: 2 among 4 (up to 2), at waves 2, 4")
+  T.eq(seen2[3][1], "LizardMan/20/no", "wave 3 is the game's own Pals, grown")
+  T.eq(#seen2[3], 11, "x1.5 of 7")
+  T.contains(h2.logText(), "alphas chosen: 2 among 4, at waves 2, 4")
+  T.contains(h2.logText(), "alpha count: size x1.50, growth off -> 2 alpha(s)")
   local w3 = aworld()
-  local h3 = aboot(w3, "cfg.alphaCount = 2\ncfg.alphaUpTo = false")
-  M.script({ 0.34, 0.34 })
+  local h3 = aboot(w3, "cfg.raidSizeMax = 100")
+  M.script({ 0.999, 0.34, 0.34 })
   local _, seen3 = palRaid(h3, w3, G4)
   T.eq(seen3[2][1], TWO); T.eq(seen3[4][1], TWO, "the same alpha twice when the dice say so (PK, 2026-12-07)")
+  T.contains(h3.logText(), "alpha count: size x2.00, growth off -> 2 alpha(s)")
   local w4 = aworld()
-  local h4 = aboot(w4, "cfg.alphaCount = 0")
+  local h4 = aboot(w4, "cfg.alphaChance = 0.0")
   palRaid(h4, w4, G3)
-  T.eq(#h4.linesWith("boss AFTER write"), 0, "Off: a raid of Pals is only counted")
+  T.eq(#h4.linesWith("boss AFTER write"), 0, "chance 0: a raid of Pals is only counted")
   T.eq(#h4.linesWith("alpha chosen"), 0)
   T.contains(h4.logText(), "raid counted (a raid of Pals)")
-  local w5 = aworld()
-  local h5 = aboot(w5, "cfg.alphaCount = 3\ncfg.alphaUpTo = false")
-  M.script({ 0.34, 0.0, 0.99 })
-  local inc5 = F.playAnnounced(h5, w5, rowOf(w5, G1), { 2 }, "LizardMan", 20)
-  T.contains(h5.logText(), "alphas: the wave holds 2 member(s), 2 of 3 alpha(s) written")
-  T.eq(#h5.linesWith("boss AFTER write"), 2)
-  T.eq(h5.arrayGrew(inc5), 0, "never more members than the game made")
+end)
+
+T.test("AB several alphas: the old keys alphaCount and alphaUpTo are noted and ignored, never an error", function()
+  local w = aworld()
+  local h = aboot(w, "cfg.alphaCount = 4\ncfg.alphaUpTo = false\ncfg.raidSizeMax = 0")
+  T.eq(#h.linesWith("config alphaCount is gone, ignored"), 1)
+  T.eq(#h.linesWith("config alphaUpTo is gone, ignored"), 1)
+  M.script({ 0.34 })
+  local _, seen = palRaid(h, w, G4)
+  T.eq(seen[4][1], "BOSS_AlphaTwo/52/no"); T.eq(#h.linesWith("boss AFTER write"), 1, "one alpha, not four")
 end)
 
 T.test("AB levels: an alpha and its escort come at your level, the plain average; the base level and the bonus are for tower bosses", function()

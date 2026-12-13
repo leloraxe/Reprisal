@@ -148,7 +148,7 @@ return function(X)
   -- ALPHAS: can a raid of Pals bring one? The start-up check keeps no alpha at all when config.alphas is false (nothing is even read
   -- then), when alphas.lua is not loaded, or when none of its ids is a row of the game's table.
   function B.alphasOn()
-    return (cfg.alphaCount or 1) > 0 and X.prep.alphas ~= nil and #X.prep.alphas > 0
+    return cfg.alphas ~= false and (cfg.alphaChance or 0) > 0 and X.prep.alphas ~= nil and #X.prep.alphas > 0
   end
 
   -- Is any kind of boss possible at all? (the chance only counts when one could come)
@@ -175,13 +175,17 @@ return function(X)
       guessed and ", the gate being unreadable and config.gateUnreadable \"boss\"" or ""), list
   end
 
-  -- The draw of an alpha raid: how many (config.alphaCount, or from 1 to it with config.alphaUpTo), which (each one uniform by
-  -- X.rng(), R.pickAlphas) and in which waves (R.alphaPlan, from `earliest`, the first wave not gone yet); kept in the record.
+  -- The draw of an alpha raid: how many (R.alphaCountFor: the raid's size, rolled just before in B.decide, times the growth with the
+  -- wave's average level; no wave read yet means growth x1, and the log says so), which (each one uniform by X.rng(), R.pickAlphas) and in which waves (R.alphaPlan, from `earliest`, the first wave not gone yet); kept in the record.
   -- One alpha draws exactly as it always did.
   function B.chooseAlpha(rec, eligible, earliest)
     local last = R.lastBossWave(rec) or 1
-    local n = cfg.alphaCount or 1
-    if cfg.alphaUpTo and n > 1 then n = R.pickIndex(X.rng(), n) end
+    local m = rec.sizeM or 1
+    local growth = cfg.raidGrowth == true
+    local g = R.growthFactor(growth, rec.waveAvg)
+    local n = R.alphaCountFor(m, g)
+    X.log(string.format("alpha count: size x%.2f, growth %s -> %d alpha(s)", m,
+      growth and (rec.waveAvg and string.format("x%.2f at level %s", g, X.text.fmt(math.floor(rec.waveAvg * 10 + 0.5) / 10)) or "x1.00 (no wave average on the record)") or "off", n))
     local plan, first = R.alphaPlan(n, last, earliest or rec.wave)
     local picks = R.pickAlphas(eligible, n, X.rng)
     rec.alphaPicks, rec.alphaPick, rec.alphaNext, rec.alphaPlan = picks, picks[1], 0, plan
@@ -194,8 +198,7 @@ return function(X)
       local names, waves = {}, {}
       for i, p in ipairs(picks) do names[i] = p.id .. " (" .. p.name .. ")" end
       for w = 1, last do if plan[w] then waves[#waves + 1] = plan[w] > 1 and (w .. " (x" .. plan[w] .. ")") or tostring(w) end end
-      X.log(string.format("alphas chosen: %d among %d%s, at waves %s: %s", #picks, #eligible,
-        (cfg.alphaUpTo and (cfg.alphaCount or 1) > 1) and (" (up to " .. cfg.alphaCount .. ")") or "", table.concat(waves, ", "), table.concat(names, ", ")))
+      X.log(string.format("alphas chosen: %d among %d, at waves %s: %s", #picks, #eligible, table.concat(waves, ", "), table.concat(names, ", ")))
     end
     return picks[1]
   end
@@ -333,7 +336,11 @@ return function(X)
       X.log(string.format("%s: step %d, %s: %sboss%s, it comes at %s%s", alpha and "alpha chance" or "boss chance", step, pct, says,
         (alpha and pre) and " (alphas: this raid is of Pals)" or "",
         alpha and ("wave " .. tostring(R.bossWaveOf(rec) or "?")) or "the last wave", drew))
-      if alpha then B.chooseAlpha(rec, eligible, earliest or rec.wave) elseif random then B.chooseBoss(rec, eligible) end
+      if alpha then
+        -- an alpha raid is a boss raid, so always enhanced: its size is rolled now, before its alphas are drawn (they follow it)
+        B.enhance(rec, "boss raid")
+        B.chooseAlpha(rec, eligible, earliest or rec.wave)
+      elseif random then B.chooseBoss(rec, eligible) end
     else
       rec.decided = "miss"
       local now = rec.raisedTo
@@ -566,11 +573,13 @@ return function(X)
       d.clamped and (" clamped to " .. d.clamped) or "", tostring(d.level or d.reason))
   end
 
-  -- THE ENHANCED RAID (config.enhancedChance, raidSize, raidGrowth): more raiders per wave, inside the wave hook, after the roll
+  -- THE ENHANCED RAID (config.enhancedChance, raidSizeMax, raidGrowth): more raiders per wave, inside the wave hook, after the roll
   -- of the boss (B.decide, pure) and before the turn to another clan, the boss and the goons' raise, so they all see the grown
-  -- wave. A raid is enhanced by its own fixed roll, made once at the first wave this reaches (rec.enhancedRolled, never twice,
-  -- never for chance 0), or because its boss roll hit (rec.decided == "hit": a tower boss or alphas), from that wave on; the
-  -- answer is kept in rec.enhanced and every later wave follows it. This is the one place that resizes the member array, on purpose: the game's
+  -- wave. EVERY raid can be one, a raid with no boss included (hooks.lua, the plain path). A raid is enhanced by its own fixed
+  -- roll, made once at the first wave this reaches (rec.enhancedRolled, never twice, never for chance 0), or because its boss roll
+  -- hit (rec.decided == "hit": a tower boss or alphas), with no chance roll. The answer is kept in rec.enhanced and every later
+  -- wave follows it. An enhanced raid rolls ONCE how much it grows (B.enhance: +50% up to raidSizeMax, rec.sizeExtra and rec.sizeM)
+  -- and keeps it for all its waves. This is the one place that resizes the member array, on purpose: the game's
   -- spawn loop reads the array's length at every turn, so members appended here are spawned. Each added raider copies the
   -- CharacterID, Level and Otomo of one of the game's own members, in turn from the first (R.growSource), read before anything
   -- else writes. MemberCount (goal spacing, "all spawned") is written to the new length and read back. Once per wave
@@ -586,42 +595,71 @@ return function(X)
     return w1 and w2 and w3
   end
 
+  -- The raid is enhanced, from now on: its extra size is rolled once (pure: plain values only, so B.decide can call it). `why` is
+  -- the line's reason when there was no chance roll ("boss raid"). A raid already enhanced keeps the size it rolled.
+  function B.enhance(rec, why)
+    if rec.enhanced or (cfg.raidSizeMax or 100) <= 0 then return end
+    rec.enhanced = true
+    if why then X.log("enhanced raid: " .. why) end
+    local max = cfg.raidSizeMax or 100
+    rec.sizeExtra = R.rollExtra(max, X.rng)
+    rec.sizeM = R.sizeMultiplier(rec.sizeExtra)
+    X.log(string.format("enhanced raid: size +%d%% (up to +%d%%)", rec.sizeExtra, max))
+  end
+
+  -- The members of the wave as the game made them, read ONCE per wave, before anything writes (a plain copy per slot), and the
+  -- wave's average level (rec.waveAvg, plain, read by B.decide for the alphas' count). Returns the list, or nil and the index of
+  -- the first member that is not readable. Nothing is read twice in one wave.
+  function B.readWave(inc, rec)
+    if rec.waveRead == rec.wave then return rec.waveMembers, rec.waveBad end
+    rec.waveRead = rec.wave
+    rec.waveMembers, rec.waveBad, rec.waveAvg = nil, nil, nil
+    local n = G.memberCount(inc)
+    if not n or n < 1 then return nil end
+    local from, sum = {}, 0
+    for i = 1, n do
+      local m = G.memberInfo(inc, i)
+      if type(m) ~= "table" or type(m.id) ~= "string" or m.id == "" or type(m.level) ~= "number" then
+        rec.waveBad = string.format("%d of %d", i, n)
+        return nil, rec.waveBad
+      end
+      from[i] = m
+      sum = sum + m.level
+    end
+    rec.waveMembers, rec.waveAvg = from, sum / n
+    return from
+  end
+
   function B.grow(inc, rec)
     if rec.grownWave == rec.wave then return nil end
     rec.grownWave = rec.wave
+    if (cfg.raidSizeMax or 100) <= 0 then return nil end   -- config.lua raidSizeMax 0: no raid is enhanced, a boss raid either
     if not rec.enhanced then
       if rec.decided == "hit" then
-        rec.enhanced = true
-        X.log("enhanced raid: boss raid")
+        B.enhance(rec, "boss raid")
       elseif not rec.enhancedRolled then
         rec.enhancedRolled = true
         local chance = cfg.enhancedChance or 0
         if chance > 0 then
           local yes, draw = R.roll(chance, X.rng)
-          rec.enhanced = yes
           X.log(string.format("enhanced raid: roll %s against %d%%: %s", draw and string.format("%.2f", draw) or "n/a", math.floor(chance * 100 + 0.5), yes and "yes" or "no"))
+          if yes then B.enhance(rec) end
         end
       end
     end
-    if not rec.enhanced then return nil end
-    local percent, growth = cfg.raidSize or 100, cfg.raidGrowth == true
-    if percent <= 100 and not growth then return nil end
-    local n = G.memberCount(inc)
-    if not n or n < 1 then return nil end
-    local from, sum, counted = {}, 0, 0
-    for i = 1, n do
-      local m = G.memberInfo(inc, i)
-      if type(m) ~= "table" or type(m.id) ~= "string" or m.id == "" or type(m.level) ~= "number" then
-        X.log(string.format("raid size: wave %d NOT grown, member %d of %d is not readable", rec.wave, i, n))
-        return nil
-      end
-      from[i] = m
-      sum, counted = sum + m.level, counted + 1
+    if not rec.enhanced then rec.waveMembers = nil; return nil end
+    local growth = cfg.raidGrowth == true
+    local from, bad = B.readWave(inc, rec)
+    local n = from and #from
+    if not n then
+      if bad then X.log(string.format("raid size: wave %d NOT grown, member %s is not readable", rec.wave, bad)) end
+      return nil
     end
-    local avg = sum / counted
-    local target, factor, capped = R.raidTarget(n, percent, growth, avg)
+    local avg = rec.waveAvg
+    local target, factor, capped = R.raidTarget(n, rec.sizeM or 1, growth, avg)
+    rec.waveMembers = nil
     if capped then
-      X.log(string.format("raid size: wave %d capped at %d members (the game's %d, size %d%%, growth x%.2f at level %s)", rec.wave, R.RAID_CAP, n, percent,
+      X.log(string.format("raid size: wave %d capped at %d members (the game's %d, size +%d%%, growth x%.2f at level %s)", rec.wave, R.RAID_CAP, n, rec.sizeExtra or 0,
         factor, X.text.fmt(math.floor(avg * 10 + 0.5) / 10)))
     end
     if target <= n then return nil end
@@ -632,7 +670,7 @@ return function(X)
     local now = G.memberCount(inc) or n
     local wrote = pcall(function() inc.MemberCount = now end)
     local back = G.readNum(inc, "MemberCount")
-    X.log(string.format("raid size: wave %d grew from %d to %d members (size %d%%, %s), MemberCount %s%s%s", rec.wave, n, now, percent,
+    X.log(string.format("raid size: wave %d grew from %d to %d members (size +%d%%, %s), MemberCount %s%s%s", rec.wave, n, now, rec.sizeExtra or 0,
       growth and string.format("growth x%.2f at level %s", factor, X.text.fmt(math.floor(avg * 10 + 0.5) / 10)) or "growth off",
       X.text.fmt(back), failed > 0 and (", " .. failed .. " added member(s) not fully written") or "",
       (wrote and back == now) and "" or (", MemberCount NOT written (wanted " .. now .. ")")))

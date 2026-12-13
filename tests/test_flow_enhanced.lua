@@ -1,4 +1,4 @@
--- test_flow_enhanced: the enhanced raid (config.enhancedChance, raidSize, raidGrowth): more raiders per wave, rolled once per raid,
+-- test_flow_enhanced: the enhanced raid (config.enhancedChance, raidSizeMax, raidGrowth): more raiders per wave, rolled once per raid,
 -- and always in a boss raid. The tests' config has no enhanced raid by chance and the game's own count (flow_lib.lua): each test asks.
 -- Needs REPRISAL_MOD and REPRISAL_TEST_TMP. Run under lua5.4 and lua. The shared setup is in flow_lib.lua.
 local here = debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)/[^/]*$") or "."
@@ -28,9 +28,9 @@ end
 
 local MIXED = { { "Male_Ninja01", 10 }, { "Male_Ninja02", 20 }, { "Female_Ninja01", 30 } }
 
-T.test("EN no enhanced raid: chance 0 (the tests' config) at 200%, a boss-less raid keeps the game's count, no draw, no line, the array untouched", function()
+T.test("EN no enhanced raid: chance 0 (the tests' config) at up to +100%, a boss-less raid keeps the game's count, no draw, no line, the array untouched", function()
   local w = world()
-  local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.raidSize = 200\ncfg.raidGrowth = true") })
+  local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.raidSizeMax = 100\ncfg.raidGrowth = true") })
   local c = M.script({ 0.0 })
   local inc, seen, counts = lists(h, w, { M.crowd(5), M.crowd(7), M.crowd(9) })
   T.eq(c.calls, 0, "chance 0 draws nothing")
@@ -44,13 +44,14 @@ end)
 T.test("EN the roll: once per raid at its first wave, kept for the later waves; a yes grows every wave, a no none; both logged", function()
   for _, case in ipairs({ { 0.10, "yes" }, { 0.5, "no" } }) do
     local w = world()
-    local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 0.15\ncfg.raidSize = 200") })
-    local c = M.script({ case[1], 0.01, 0.01 })   -- a later draw would say yes: the answer is the first one
+    local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 0.15\ncfg.raidSizeMax = 100") })
+    local c = M.script({ case[1], 0.999, 0.01 })   -- the roll, then the size (+100%); a later draw would say yes: the answer is the first one
     local inc, seen, counts = lists(h, w, { M.crowd(5), M.crowd(7), M.crowd(9) })
-    T.eq(c.calls, 1, "one draw for the raid, not one per wave")
+    T.eq(c.calls, case[2] == "yes" and 2 or 1, "one draw for the raid (and one for its size when it is enhanced), not one per wave")
     local lines = h.linesWith("enhanced raid")
-    T.eq(#lines, 1); T.contains(lines[1], string.format("enhanced raid: roll %.2f against 15%%: %s", case[1], case[2]))
+    T.eq(#lines, case[2] == "yes" and 2 or 1); T.contains(lines[1], string.format("enhanced raid: roll %.2f against 15%%: %s", case[1], case[2]))
     if case[2] == "yes" then
+      T.contains(lines[2], "enhanced raid: size +100% (up to +100%)")
       T.eq(#seen[1], 10); T.eq(#seen[2], 14); T.eq(#seen[3], 18)
       T.eq(counts[1], 10); T.eq(counts[2], 14); T.eq(counts[3], 18)
       T.eq(#h.linesWith("raid size: wave"), 3)
@@ -66,71 +67,75 @@ end)
 
 T.test("EN the chance is a hard edge: 1 always, 0 never (no draw either way), a draw equal to the chance says no", function()
   local w = world()
-  local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSize = 200") })
+  local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 100") })
   local c = M.script({ 0.999 })
   local _, seen = lists(h, w, { M.crowd(5), M.crowd(7) })
-  T.eq(#seen[1], 10); T.eq(#seen[2], 14); T.eq(c.calls, 0, "a certain chance draws nothing")
+  T.eq(#seen[1], 10); T.eq(#seen[2], 14); T.eq(c.calls, 1, "a certain chance draws nothing for the roll: the one draw is the size")
   T.eq(#h.linesWith("enhanced raid: roll n/a against 100%: yes"), 1)
   local w2 = world()
-  local h2 = M.boot({ world = w2, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 0.5\ncfg.raidSize = 200") })
+  local h2 = M.boot({ world = w2, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 0.5\ncfg.raidSizeMax = 100") })
   M.script({ 0.5 })
   local _, seen2 = lists(h2, w2, { M.crowd(5) })
   T.eq(#seen2[1], 5, "0.50 is not below 50%")
 end)
 
-T.test("EN an enhanced raid at 200%: each wave doubled from the game's own members, copies in turn from the first, MemberCount written and read back", function()
+T.test("EN an enhanced raid at +100%: each wave doubled from the game's own members, copies in turn from the first, MemberCount written and read back", function()
   local w = world()
-  local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSize = 200") })
+  local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 100") })
+  M.script({ 0.999 })
   local inc, seen, counts = lists(h, w, { MIXED, { { "Male_Ninja01", 12 }, { "Male_Ninja02", 14 } }, { { "Female_Ninja01", 40 } } })
   T.eq(table.concat(seen[1], " "), "Male_Ninja01/10/no Male_Ninja02/20/no Female_Ninja01/30/no Male_Ninja01/10/no Male_Ninja02/20/no Female_Ninja01/30/no")
   T.eq(table.concat(seen[2], " "), "Male_Ninja01/12/no Male_Ninja02/14/no Male_Ninja01/12/no Male_Ninja02/14/no")
   T.eq(table.concat(seen[3], " "), "Female_Ninja01/40/no Female_Ninja01/40/no")
   T.eq(counts[1], 6); T.eq(counts[2], 4); T.eq(counts[3], 2)
-  T.eq(#h.linesWith("raid size: wave 1 grew from 3 to 6 members (size 200%, growth off), MemberCount 6"), 1)
+  T.eq(#h.linesWith("raid size: wave 1 grew from 3 to 6 members (size +100%, growth off), MemberCount 6"), 1)
   T.eq(#h.linesWith("raid size: wave 2 grew from 2 to 4 members"), 1); T.eq(#h.linesWith("raid size: wave 3 grew from 1 to 2 members"), 1)
   T.notContains(h.logText(), "NOT")
-  -- 250%: 3 x 2.5 = 7.5 rounds to 8, the copies cycle (slots 1, 2, 3, 1, 2)
+  -- +150%: 3 x 2.5 = 7.5 rounds to 8, the copies cycle (slots 1, 2, 3, 1, 2)
   local w2 = world()
-  local h2 = M.boot({ world = w2, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSize = 250") })
+  local h2 = M.boot({ world = w2, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 150") })
+  M.script({ 0.999 })
   local _, seen2, counts2 = lists(h2, w2, { MIXED })
   T.eq(#seen2[1], 8); T.eq(counts2[1], 8)
   T.eq(seen2[1][7], "Male_Ninja01/10/no"); T.eq(seen2[1][8], "Male_Ninja02/20/no")
-  -- 100%: nothing to add, the array is left alone
+  -- raidSizeMax 0 (config.lua only): no raid is enhanced, not even at a certain chance
   local w3 = world()
-  local h3 = M.boot({ world = w3, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSize = 100") })
+  local h3 = M.boot({ world = w3, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 0") })
+  local c3 = M.script({ 0.0 })
   local inc3, seen3 = lists(h3, w3, { MIXED })
-  T.eq(#seen3[1], 3); T.eq(h3.arrayGrew(inc3), 0); T.eq(#h3.linesWith("raid size"), 0)
+  T.eq(#seen3[1], 3); T.eq(h3.arrayGrew(inc3), 0); T.eq(#h3.linesWith("raid size"), 0); T.eq(#h3.linesWith("enhanced raid"), 0); T.eq(c3.calls, 0)
 end)
 
 T.test("EN growth with the raid's level: x1 at 20, 1.5 at 35, 2 at 50, 3 from 80; the average of the game's members; the cap of 40 is said", function()
-  local function run(level, size, growth, n)
+  local function run(level, max, growth, n)
     local w = world()
-    local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSize = " .. size .. "\ncfg.raidGrowth = " .. tostring(growth)) })
+    local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = " .. max .. "\ncfg.raidGrowth = " .. tostring(growth)) })
+    M.script({ 0.999 })   -- the size: the most, +100% (m 2) at max 100
     local inc, seen, counts = lists(h, w, { M.crowd(n or 6, nil, level) })
     return #seen[1], counts[1], h
   end
-  T.eq((run(20, 100, true)), 6); T.eq((run(35, 100, true)), 9); T.eq((run(50, 100, true)), 12); T.eq((run(80, 100, true)), 18); T.eq((run(120, 100, true)), 18)
-  T.eq((run(50, 100, false)), 6, "growth off: the level does not count")
-  T.eq((run(50, 200, true)), 24, "both multiply")
-  local n, mc, h = run(80, 400, true, 9)
+  T.eq((run(20, 100, true)), 12); T.eq((run(35, 100, true)), 18); T.eq((run(50, 100, true)), 24); T.eq((run(80, 100, true)), 36); T.eq((run(120, 100, true)), 36)
+  T.eq((run(50, 100, false)), 12, "growth off: the level does not count")
+  local n, mc, h = run(80, 300, true, 9)
   T.eq(n, 40); T.eq(mc, 40)
-  T.contains(h.logText(), "raid size: wave 1 capped at 40 members (the game's 9, size 400%, growth x3.00 at level 80)")
-  T.contains(h.logText(), "raid size: wave 1 grew from 9 to 40 members (size 400%, growth x3.00 at level 80), MemberCount 40")
-  -- the average of mixed levels: 10, 20, 30 -> 20: no growth at all
+  T.contains(h.logText(), "raid size: wave 1 capped at 40 members (the game's 9, size +300%, growth x3.00 at level 80)")
+  T.contains(h.logText(), "raid size: wave 1 grew from 9 to 40 members (size +300%, growth x3.00 at level 80), MemberCount 40")
+  -- the average of mixed levels: 10, 20, 30 -> 20: no growth from the level, only the size (3 x 1.5 = 4.5 -> 5)
   local w = world()
-  local hm = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSize = 100\ncfg.raidGrowth = true") })
+  local hm = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 50\ncfg.raidGrowth = true") })
   local _, seen = lists(hm, w, { MIXED })
-  T.eq(#seen[1], 3, "the average level 20 is x1")
+  T.eq(#seen[1], 5, "the average level 20 is x1: the size alone")
 end)
 
 T.test("EN a tower boss raid is enhanced whatever the chance: from the roll's wave, every wave doubled, the boss in slot 1 of its wave, the goons raised across the grown wave", function()
   local w = world()
-  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSize = 200") })   -- enhancedChance 0, chanceStart 1: the boss comes
-  local c = M.script({ 0.99 })
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSizeMax = 100") })   -- enhancedChance 0, chanceStart 1: the boss comes
+  local c = M.script({ 0.99 })   -- the size: +100%
   local inc, seen, counts = lists(h, w, { M.crowd(5), M.crowd(7), M.crowd(9) })
-  T.eq(c.calls, 0)
+  T.eq(c.calls, 1, "one draw: the size")
   T.eq(#seen[1], 10); T.eq(#seen[2], 14); T.eq(#seen[3], 18)
   T.eq(counts[3], 18)
+  T.eq(#h.linesWith("enhanced raid: size +100% (up to +100%)"), 1, "rolled once, not per wave")
   T.eq(#h.linesWith("enhanced raid: boss raid"), 1, "said once")
   T.eq(#h.linesWith("enhanced raid: roll"), 0, "a boss raid needs no roll")
   T.eq(seen[3][1], "GYM_MoonQueen/52/no", "the boss still leads its wave")
@@ -141,22 +146,24 @@ end)
 
 T.test("EN a boss raid takes no roll: a chance that would say no does not matter; one already enhanced by its roll keeps its single line", function()
   local w = world()
-  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSize = 200\ncfg.enhancedChance = 0.15") })
-  local c = M.script({ 0.9 })
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSizeMax = 100\ncfg.enhancedChance = 0.15") })
+  local c = M.script({ 0.999 })
   local _, seen = lists(h, w, { M.crowd(5), M.crowd(7), M.crowd(9) })
-  T.eq(#seen[1], 10); T.eq(#seen[3], 18); T.eq(c.calls, 0, "the boss makes the raid enhanced: no draw")
+  T.eq(#seen[1], 10); T.eq(#seen[3], 18); T.eq(c.calls, 1, "the boss makes the raid enhanced: no chance draw, only the size")
   T.eq(#h.linesWith("enhanced raid: boss raid"), 1); T.eq(#h.linesWith("enhanced raid: roll"), 0)
-  -- the roll says yes at a certain chance and the boss comes in the same raid: one enhancement, the roll's, no second line
+  -- a certain chance and the boss in the same raid: the boss roll is known first, so the raid is enhanced as a boss raid, once, with no chance roll
   local w2 = world()
-  local h2 = M.boot({ world = w2, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSize = 200\ncfg.enhancedChance = 1.0") })
+  local h2 = M.boot({ world = w2, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSizeMax = 100\ncfg.enhancedChance = 1.0") })
+  M.script({ 0.999 })
   local _, seen2 = lists(h2, w2, { M.crowd(5), M.crowd(7), M.crowd(9) })
-  T.eq(#seen2[3], 18); T.eq(#h2.linesWith("enhanced raid"), 1)
+  T.eq(#seen2[3], 18); T.eq(#h2.linesWith("enhanced raid"), 2, "the boss roll comes first: its line and its size"); T.eq(#h2.linesWith("enhanced raid: boss raid"), 1); T.eq(#h2.linesWith("enhanced raid: roll"), 0)
   T.eq(seen2[3][1], "GYM_MoonQueen/52/no")
 end)
 
 T.test("EN a boss raid whose boss roll is known only at wave 2: wave 1 stays as the game made it, the later waves grow", function()
   local w = world()
-  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSize = 200") })
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSizeMax = 100") })
+  M.script({ 0.999 })
   local inc = F.raid(w)                                      -- no OnInitialized: nothing prepared before wave 1
   local real = M.runOnce
   M.runOnce = function() return 0 end                       -- the preparation queued by wave 1 has not run yet
@@ -170,20 +177,23 @@ T.test("EN a boss raid whose boss roll is known only at wave 2: wave 1 stays as 
   T.eq(#h.linesWith("enhanced raid: boss raid"), 1); T.eq(#h.linesWith("raid size: wave 1"), 0); T.eq(#h.linesWith("raid size: wave 2 grew from 7 to 14"), 1)
 end)
 
-T.test("EN an alpha raid is enhanced whatever the chance: every wave grown, the alpha in slot 1 of its wave, the goons raised across it", function()
+T.test("EN an alpha raid is enhanced whatever the chance: its size is rolled before its alphas (m 2: two alphas, waves 2 and 4), every wave grown, the goons raised across it", function()
   local w = aworld({ { alphas = ALL_BEATEN } })
-  local h = aboot(w, "cfg.raidSize = 200")
-  M.script({ 0.34 })
+  local h = aboot(w, "cfg.raidSizeMax = 100")
+  local c = M.script({ 0.999, 0.34, 0.34 })   -- the size (+100%), then the two alphas
   local inc, seen = palRaid(h, w, G4)
+  T.eq(c.calls, 3, "the size, then one draw per alpha")
   for i = 1, 4 do T.eq(#seen[i], 2 * (4 + i), "wave " .. i .. " doubled") end
-  T.eq(seen[4][1], F.TWO, "the alpha leads wave 4")
+  T.eq(seen[2][1], F.TWO, "the first alpha leads wave 2"); T.eq(seen[4][1], F.TWO, "the last alpha leads wave 4")
   for s = 2, #seen[4] do T.eq(seen[4][s], "LizardMan/52/no", "goon " .. s .. " raised") end
   T.eq(seen[3][1], "LizardMan/20/no", "no alpha in wave 3, a grown wave of the game's Pals")
   T.eq(#h.linesWith("enhanced raid: boss raid"), 1)
+  T.contains(h.logText(), "enhanced raid: size +100% (up to +100%)")
+  T.contains(h.logText(), "alpha count: size x2.00, growth off -> 2 alpha(s)")
   T.contains(h.logText(), "goons: 15 of 15 raised to 52")
   -- a raid of Pals with no alpha hit and chance 0: the game's own count
   local w2 = aworld({ { alphas = {} } })
-  local h2 = aboot(w2, "cfg.raidSize = 200\ncfg.alphaChance = 0.0")
+  local h2 = aboot(w2, "cfg.raidSizeMax = 100\ncfg.alphaChance = 0.0")
   local inc2, seen2 = palRaid(h2, w2, G4)
   for i = 1, 4 do T.eq(#seen2[i], 4 + i) end
   T.eq(h2.arrayGrew(inc2), 0)
@@ -191,7 +201,7 @@ end)
 
 T.test("EN a negotiator's visit never rolls and never grows", function()
   local w = world()
-  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.enhancedChance = 1.0\ncfg.raidSize = 400") })
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 300") })
   local v = w.newIncident({ row = NINJA, members = { { "U_Negotiator", 10 } }, invaderType = 2 })
   local c = M.script({ 0.0 })
   h.wave(v)
@@ -200,17 +210,107 @@ T.test("EN a negotiator's visit never rolls and never grows", function()
 end)
 
 T.test("EN the settings of a world: its chance, size and growth reach the raid (a world with them, and a world without takes config.lua's)", function()
-  local ini = iniOf(WORLD_ID, { "enhancedChancePercent=100", "raidSizePercent=300", "raidGrowth=0" })
+  local ini = iniOf(WORLD_ID, { "enhancedChancePercent=100", "raidSizeMaxPercent=200", "raidGrowth=0" })
   local w = withWorld(world(), WORLD_ID)
   local h = M.boot({ world = w, config = cfgSource(NOBOSS), prepare = writeIni(ini) })
+  M.script({ 0.999 })
   local _, seen = lists(h, w, { M.crowd(4) })
-  T.eq(#seen[1], 12, "the world's 300% at a certain chance")
-  T.contains(h.logText(), "enhanced raid chance 100%, raiders in an enhanced raid 300%, enhanced raid grows with the base Off")
+  T.eq(#seen[1], 12, "the world's up to +200% (the most, at the default draw) at a certain chance")
+  T.contains(h.logText(), "enhanced raid chance 100%, enhanced raid size up to +200%, enhanced raid grows with the base Off")
   local w2 = withWorld(world(), "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")
   local h2 = M.boot({ world = w2, config = cfgSource(NOBOSS), prepare = writeIni(ini) })
   local _, seen2 = lists(h2, w2, { M.crowd(4) })
   T.eq(#seen2[1], 4, "another world: config.lua's chance 0")
-  T.contains(h2.logText(), "enhancedChance=0 raidSize=100 raidGrowth=false")
+  T.contains(h2.logText(), "enhancedChance=0 raidSizeMax=0 raidGrowth=false")
+end)
+
+T.test("EN the size is rolled once per raid: +50% at the floor, the maximum honoured, kept for every wave, one line", function()
+  local function run(max, draws)
+    local w = world()
+    local h = M.boot({ world = w, config = cfgSource(NOBOSS .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = " .. max) })
+    local c = M.script(draws)   -- a chance of 1 draws nothing: the first draw is the size, a later one would change it
+    local _, seen = lists(h, w, { M.crowd(6), M.crowd(8), M.crowd(10) })
+    return h, seen, c
+  end
+  local h, seen, c = run(300, { 0.0, 0.999, 0.999 })
+  T.eq(c.calls, 1, "one draw for the raid, not one per wave")
+  T.eq(#seen[1], 9); T.eq(#seen[2], 12); T.eq(#seen[3], 15, "x1.5 on every wave: the floor kept")
+  T.eq(#h.linesWith("enhanced raid: size +50% (up to +300%)"), 1)
+  h, seen = run(300, { 0.999, 0.0, 0.0 })
+  T.eq(#seen[1], 24); T.eq(#seen[2], 32); T.eq(#seen[3], 40, "x4: +300%, the cap of 40 at wave 3"); T.eq(#h.linesWith("enhanced raid: size +300% (up to +300%)"), 1)
+  h, seen = run(50, { 0.999 })
+  T.eq(#seen[1], 9, "a maximum of +50% is always +50%"); T.contains(h.logText(), "enhanced raid: size +50% (up to +50%)")
+  h, seen = run(100, { 0.5 })
+  T.eq(#seen[1], 11, "the middle of +50..+100 is +75%: 6 x 1.75 = 10.5"); T.contains(h.logText(), "enhanced raid: size +75% (up to +100%)")
+end)
+
+T.test("EN every raid is eligible: a raid of Pals with no alphas and a faction with no boss roll once and grow at chance 1, never at chance 0; the boss logic is as it was", function()
+  for _, case in ipairs({ { "alphas off", "cfg.alphas = false" }, { "alpha chance 0", "cfg.alphaChance = 0.0" } }) do
+    local w = aworld()
+    local h = aboot(w, case[2] .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 100")
+    M.script({ 0.999 })
+    local inc, seen = palRaid(h, w, F.G3)
+    for i = 1, 3 do T.eq(#seen[i], 2 * (4 + i), case[1] .. ": wave " .. i .. " doubled") end
+    T.eq(#h.linesWith("raid size: wave"), 3); T.eq(#h.linesWith("alpha chosen"), 0); T.eq(F.bossWrites(), 0, "no boss")
+    T.contains(h.logText(), "raid counted (a raid of Pals)")
+    T.eq(#h.linesWith("raid counted (a raid of Pals)"), 1, "counted once, not at every wave")
+    local w0 = aworld()
+    local h0 = aboot(w0, case[2] .. "\ncfg.enhancedChance = 0.0\ncfg.raidSizeMax = 100")
+    local c0 = M.script({ 0.0 })
+    local inc0, seen0 = palRaid(h0, w0, F.G3)
+    for i = 1, 3 do T.eq(#seen0[i], 4 + i) end
+    T.eq(h0.arrayGrew(inc0), 0); T.eq(c0.calls, 0); T.eq(#h0.linesWith("raid size"), 0)
+    T.contains(h0.logText(), "raid counted (a raid of Pals)")
+  end
+  -- a faction with no boss (Sorajima), three waves of the game's own count
+  local function sorajima(extra, draws)
+    local w = world()
+    local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\n" .. extra) })
+    M.script(draws or { 0.999 })
+    local inc = announced(h, w, rowOf(w, "Invader_Group_NPC_Grade1_Sorajima"), M.crowd(3))
+    local seen = {}
+    for i, n in ipairs({ 3, 4, 5 }) do
+      if i > 1 then M.refill(inc, M.crowd(n)) end
+      h.wave(inc); seen[i] = h.members(inc)
+    end
+    return h, inc, seen
+  end
+  local h, _, seen = sorajima("cfg.enhancedChance = 1.0\ncfg.raidSizeMax = 100")
+  T.contains(h.logText(), "no boss for faction Sorajima")
+  T.eq(#seen[1], 6); T.eq(#seen[2], 8); T.eq(#seen[3], 10); T.eq(#h.linesWith("raid counted (no boss for its faction)"), 1)
+  local h2, inc2, seen2 = sorajima("cfg.enhancedChance = 0.0\ncfg.raidSizeMax = 100")
+  T.eq(#seen2[1], 3); T.eq(#seen2[3], 5); T.eq(h2.arrayGrew(inc2), 0); T.eq(#h2.linesWith("enhanced raid"), 0)
+  T.contains(h2.logText(), "raid counted (no boss for its faction)")
+  -- the roll at a chance in between: once for the raid, at its first wave
+  local w3 = world()
+  local h3 = M.boot({ world = w3, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.enhancedChance = 0.5\ncfg.raidSizeMax = 100") })
+  local c3 = M.script({ 0.2, 0.999, 0.01 })
+  local inc3 = announced(h3, w3, rowOf(w3, "Invader_Group_NPC_Grade1_Sorajima"), M.crowd(3))
+  h3.wave(inc3); M.refill(inc3, M.crowd(3)); h3.wave(inc3)
+  T.eq(c3.calls, 2, "the roll and the size, once"); T.eq(#h3.members(inc3), 6)
+  T.contains(h3.logText(), "enhanced raid: roll 0.20 against 50%: yes")
+  -- a negotiator's visit is still never touched
+  local v = w3.newIncident({ row = rowOf(w3, "Invader_Group_NPC_Grade1_Sorajima"), members = { { "U_Negotiator", 10 } }, invaderType = 2 })
+  h3.wave(v); T.eq(#h3.members(v), 1)
+end)
+
+T.test("EN the alphas follow the size and the growth: m 2 at x1.5 from the wave's level brings 3, drawn after the size, the wave grown to match", function()
+  local w = aworld()
+  local h = aboot(w, "cfg.raidSizeMax = 100\ncfg.raidGrowth = true")
+  local c = M.script({ 0.999, 0.34, 0.0, 0.5 })            -- the size, then three alphas
+  local _, seen = F.playAnnounced(h, w, rowOf(w, F.G4), { 5, 6, 7, 8 }, "LizardMan", 35)
+  T.eq(c.calls, 4, "the size first, then one draw per alpha")
+  T.contains(h.logText(), "alpha count: size x2.00, growth x1.50 at level 35 -> 3 alpha(s)")
+  T.eq(#seen[1], 15); T.eq(#seen[4], 24)
+  T.eq(seen[1][1], "LizardMan/35/no"); T.eq(seen[2][1], "BOSS_AlphaTwo/52/no"); T.eq(seen[3][1], "BOSS_AlphaOne/52/no"); T.eq(seen[4][1], "BOSS_AlphaFour/52/no")
+  T.contains(h.logText(), "alphas chosen: 3 among 4, at waves 2, 3, 4")
+  local li, lc, ls = nil, nil, nil
+  for i, l in ipairs(h.linesWith("")) do
+    if not li and l:find("enhanced raid: size", 1, true) then li = i end
+    if not lc and l:find("alpha count", 1, true) then lc = i end
+    if not ls and l:find("alphas chosen", 1, true) then ls = i end
+  end
+  T.truthy(li and lc and ls and li < lc and lc < ls, "the size line, then the count, then the choice")
 end)
 
 T.finish("test_flow_enhanced")

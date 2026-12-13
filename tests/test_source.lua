@@ -206,6 +206,8 @@ T.test("F7 no game object kept at module level, none stored in the records", fun
     pre = "{ level = level, escort = math.max(d.escort, rec.pre and rec.pre.escort or 0), wave = wave, text = B.levelText(d), notes = d.notes, gid = copyGid(base.gid), pos = copyPos(base.pos) }",
     enhanced = { ["true"] = true, yes = true }, enhancedRolled = "true",   -- B.grow: the enhanced raid's own answer and that it was rolled
     grownWave = "rec.wave",   -- B.grow: the number of the wave it already looked at
+    sizeExtra = "R.rollExtra(max, X.rng)", sizeM = "R.sizeMultiplier(rec.sizeExtra)",   -- B.enhance: the size rolled once, plain numbers
+    waveRead = "rec.wave", waveBad = 'string.format("%d of %d", i, n)', waveMembers = "nil",   -- B.readWave: plain copies of the wave, a text, and the wave read
     bossWave = "first",   -- the first wave of the alpha plan (numbers only)
   }
   local seen = 0
@@ -372,7 +374,7 @@ T.test("R4 the chance: one roll in decide, only for an eligible raid, the counte
   T.falsy(without(b, block(b, "function B.chooseAlpha", "function B.count")):find("X%.rng%("), "boss.lua draws only in chooseAlpha and chooseBoss, and through R.roll")
   T.contains(block(b, "function B.chooseBoss", "function B.count"), "X.rng()")
   T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.pickAlphas(eligible, n, X.rng)")
-  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "n = R.pickIndex(X.rng(), n)")
+  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.alphaCountFor(m, g)")
   T.eq(count(h, "X%.rng"), 0, "hooks.lua rolls nothing itself")
   local dec = block(b, "function B.decide", "function B.settle")
   T.contains(dec, "R.roll(chance, X.rng)")
