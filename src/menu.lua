@@ -56,7 +56,7 @@ return function(X)
     bossCancelPercent = { "Reprisal: Boss raid cancel price",
       "What the negotiator asks to cancel a boss raid, as a percent of the game's own price: 100-1000%; default: 300%. 100% is the game's price." },
     alphaChancePercent = { "Reprisal: Alpha chance per raid of Pals",
-      "Chance that a raid of Pals brings alphas: 0-100%; default: 20%. It is fixed: it does not rise from raid to raid, and alphas leave the boss chance as it is. How many alphas come follows the raid's size: 1 to 4. 0%: no alphas." },
+      "Chance that a raid of Pals brings alphas: 0-100%; default: 20%. It is fixed: it does not rise from raid to raid, and alphas leave the boss chance as it is. How many alphas come follows the raid's size: 1 to 4. 0%: no alphas. alphas = false in config.lua turns alphas off for every world, whatever this row says." },
     alphasAnyRegion = { "Reprisal: Alphas from any region",
       "On: a raid of Pals can bring any alpha of the map that your guild has beaten. Off: only alphas of the raided base's region." },
     raiseEscort = { "Reprisal: Escort at your level",
