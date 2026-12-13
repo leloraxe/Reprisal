@@ -283,7 +283,7 @@ return function(X)
     end
     X.stats.waves = X.stats.waves + 1
     if restart then X.log("an older record under this raid's key was dropped (" .. restart .. "): this is a new raid, the count starts again") end
-    local at = R.bossWaveOf(rec)   -- the wave that takes the boss: the last, or wave 4 of an alpha raid
+    local at = R.bossWaveOf(rec)   -- the wave that takes the boss: the last, or the first planned alpha wave
     local isLast = at ~= nil and rec.wave == at
     local mark = ""
     if total and rec.wave == total then mark = ", LAST WAVE"

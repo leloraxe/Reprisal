@@ -145,8 +145,8 @@ return {
   -- beaten it (the key of the player's NormalBossDefeatFlag is the alpha's spawner name; a spawner that holds two alphas unlocks
   -- both); when that flag cannot be read, gateUnreadable decides, as for a tower. No alpha eligible: the raid is counted, no roll.
   -- On a hit, alphas are drawn at random among the eligible (any region by default, alphasAnyRegion below) and placed in the
-  -- first members of wave 4 of the raid, or of its last wave when the group has fewer than 4 ("3 to 4 waves, not 5": a 5-wave
-  -- group still sends its wave 5), and of the waves before it when its size brings several alphas; the goons of those waves are
+  -- first members of the waves they drew (SEVERAL ALPHAS below: each alpha draws its wave up to wave 4, or up to the last wave
+  -- when the group has fewer than 4; "3 to 4 waves, not 5": a 5-wave group still sends its wave 5); the goons of those waves are
   -- raised as for a tower boss and the Pals of the raid stay their own. The alpha drops what it drops on the map (through the game), and
   -- Reprisal gives a second copy of that drop (read from the game's DT_PalDropItem), not the tower boss loot. An alpha raid is a SURPRISE (PK, 2026-12-05): it is never
   -- announced, whatever announce says.

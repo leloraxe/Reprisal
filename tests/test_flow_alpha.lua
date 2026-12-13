@@ -646,11 +646,9 @@ T.test("AB alpha count by chance: x1.5 brings 1 alpha and a 50% chance of a 2nd,
   h = play("cfg.raidSizeMax = 70", { 0.999, 0.71, 0.34, 0.5 })
   T.contains(h.logText(), "alpha count: size x1.70, growth off -> 1 + roll 0.71 against 70%: 1 alpha(s)")
   -- x2.0: two, no count roll (the next draws are the picks)
-  for _, r in ipairs({ 0.0, 0.5, 0.999 }) do
-    h, seen, c = play("cfg.raidSizeMax = 100", { 0.999, 0.34, 0.0, 0.0, 0.999 })
-    T.contains(h.logText(), "alpha count: size x2.00, growth off -> 2 alpha(s)")
-    T.eq(c.calls, 5, "no count draw at x2.00"); T.eq(#h.linesWith("boss AFTER write"), 2)
-  end
+  h, seen, c = play("cfg.raidSizeMax = 100", { 0.999, 0.34, 0.0, 0.0, 0.999 })
+  T.contains(h.logText(), "alpha count: size x2.00, growth off -> 2 alpha(s)")
+  T.eq(c.calls, 5, "no count draw at x2.00"); T.eq(#h.linesWith("boss AFTER write"), 2)
   -- x4.0: four, no count draw either
   h, _, c = play("cfg.raidSizeMax = 300", { 0.999, 0.34, 0.0, 0.99, 0.6, 0.0, 0.3, 0.6, 0.999 })
   T.contains(h.logText(), "alpha count: size x4.00, growth off -> 4 alpha(s)"); T.eq(c.calls, 9)
