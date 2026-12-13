@@ -51,11 +51,14 @@ Raids on your bases can now bring a boss:
   sends him before his raid, so the boss roll of that raid is made when he stands: a hit raises his price, and the raid
   then uses that roll. A human raid brings its tower boss; a raid of Pals brings its alphas, whatever their own chance. A
   raised price does not promise a boss: the raid must still have an eligible one. Still being tested.
+- **Enhanced raids**: a raid can bring more raiders in every wave, rolled once per raid (`enhancedChance`, 50% by default; `raidSizeMax`, up to +100%
+  by default). A boss raid, a tower boss or alphas, is always enhanced; `enhancedBoss = false` (the row "Reprisal: Enhanced boss raids") makes it roll
+  the same chance as any raid, and a raid of Pals that is not enhanced brings 1 alpha.
 - A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old
   `"pals off"` is read as `"on"`. Still being tested.
-- In a world a player hosts, fifteen values can be set per world in the game's World Settings screen, as rows named
+- In a world a player hosts, seventeen values can be set per world in the game's World Settings screen, as rows named
   "Reprisal: ..." under "Enable Raid Events": the boss chance and its gain per raid, the highest boss level, a boss level
-  bonus, beaten bosses only, the boss raid message, the cancel price, random boss, the alphas' own chance, alphas from any region, whether the escort is raised to your level (`raiseGoons`), raiders fight
+  bonus, beaten bosses only, the boss raid message, the cancel price, random boss, the alphas' own chance, alphas from any region, whether the escort is raised to your level (`raiseGoons`), the enhanced raid (its chance, its size and whether it grows with your base, and `enhancedBoss`: whether a boss raid is always enhanced), raiders fight
   back, and a loot bonus (`lootBonus`, +0% to +200% on every amount). The last one, "Reprisal: Random boss", chooses between Regional (Off, the
   default of `config.lua`'s `bossChoice`) and Random (On) for that world. A dedicated server reads `config.lua` (or its own section of
   `world-settings.ini`, if one was copied there).

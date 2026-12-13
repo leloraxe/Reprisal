@@ -358,8 +358,9 @@ return function(X)
         (alpha and pre) and " (alphas: this raid is of Pals)" or "",
         alpha and "the alphas' waves are drawn next" or "it comes at the last wave", drew))
       if alpha then
-        -- an alpha raid is a boss raid, so always enhanced: its size is rolled now, before its alphas are drawn (they follow it)
-        B.enhance(rec, "boss raid")
+        -- an alpha raid is a boss raid: always enhanced (cfg.enhancedBoss on) or enhanced by its one chance roll (off); either way
+        -- its size is known now, before its alphas are drawn (they follow it: a raid that is not enhanced counts as x1, one alpha)
+        B.settleEnhanced(rec)
         B.chooseAlpha(rec, eligible, earliest or rec.wave)
       elseif random then B.chooseBoss(rec, eligible) end
     else
@@ -634,6 +635,25 @@ return function(X)
     X.log(string.format("enhanced raid: size +%d%% (up to +%d%%)", rec.sizeExtra, max))
   end
 
+  -- Whether the raid is enhanced, settled once (pure: plain values only; B.decide calls it for the alphas, B.grow for every wave).
+  -- A boss raid (rec.decided == "hit": a tower boss or alphas) is enhanced with no roll while cfg.enhancedBoss is on (the default).
+  -- With it off, a boss raid rolls enhancedChance once like any raid; the one roll is kept in rec.enhancedRolled and never made
+  -- twice, so a raid that rolled before its boss roll said hit keeps that answer. A chance of 0 makes no roll.
+  function B.settleEnhanced(rec)
+    if rec.enhanced or (cfg.raidSizeMax or 100) <= 0 then return end   -- config.lua raidSizeMax 0: no raid is enhanced, a boss raid either
+    local boss = rec.decided == "hit"
+    if boss and cfg.enhancedBoss ~= false then B.enhance(rec, "boss raid"); return end
+    if rec.enhancedRolled then return end
+    rec.enhancedRolled = true
+    local chance = cfg.enhancedChance or 0
+    if chance > 0 then
+      local yes, draw = R.roll(chance, X.rng)
+      X.log(string.format("enhanced raid: roll %s against %d%%: %s%s", draw and string.format("%.2f", draw) or "n/a", math.floor(chance * 100 + 0.5), yes and "yes" or "no",
+        boss and " (boss raids roll like any raid: enhancedBoss off)" or ""))
+      if yes then B.enhance(rec) end
+    end
+  end
+
   -- The members of the wave as the game made them, read ONCE per wave, before anything writes (a plain copy per slot), and the
   -- wave's average level (rec.waveAvg, plain, read by B.decide for the alphas' count). Returns the list, or nil and the index of
   -- the first member that is not readable. Nothing is read twice in one wave.
@@ -661,19 +681,7 @@ return function(X)
     if rec.grownWave == rec.wave then return nil end
     rec.grownWave = rec.wave
     if (cfg.raidSizeMax or 100) <= 0 then return nil end   -- config.lua raidSizeMax 0: no raid is enhanced, a boss raid either
-    if not rec.enhanced then
-      if rec.decided == "hit" then
-        B.enhance(rec, "boss raid")
-      elseif not rec.enhancedRolled then
-        rec.enhancedRolled = true
-        local chance = cfg.enhancedChance or 0
-        if chance > 0 then
-          local yes, draw = R.roll(chance, X.rng)
-          X.log(string.format("enhanced raid: roll %s against %d%%: %s", draw and string.format("%.2f", draw) or "n/a", math.floor(chance * 100 + 0.5), yes and "yes" or "no"))
-          if yes then B.enhance(rec) end
-        end
-      end
-    end
+    B.settleEnhanced(rec)
     if not rec.enhanced then rec.waveMembers = nil; return nil end
     local growth = cfg.raidGrowth == true
     local from, bad = B.readWave(inc, rec)

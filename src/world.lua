@@ -7,10 +7,10 @@ return function(X)
   local W = {}
   local path = X.root .. "world-settings.ini"
   local tmp = path .. ".new"
-  -- what config.lua says, kept apart: the sixteen fields of cfg are rewritten when a world brings its own
+  -- what config.lua says, kept apart: the seventeen fields of cfg are rewritten when a world brings its own
   local base = { chanceStart = cfg.chanceStart, chanceStep = cfg.chanceStep, maxLevel = cfg.maxLevel, minLevel = cfg.minLevel, levelBonus = cfg.levelBonus,
     requireBeaten = cfg.requireBeaten, announce = cfg.announce, bossCancelPercent = cfg.bossCancelPercent, bossChoice = cfg.bossChoice,
-    alphas = cfg.alphas, alphaChance = cfg.alphaChance, alphasAnyRegion = cfg.alphasAnyRegion, raiseGoons = cfg.raiseGoons, enhancedChance = cfg.enhancedChance, raidSizeMax = cfg.raidSizeMax, raidGrowth = cfg.raidGrowth, fightBack = cfg.fightBack, lootBonus = cfg.lootBonus }
+    alphas = cfg.alphas, alphaChance = cfg.alphaChance, alphasAnyRegion = cfg.alphasAnyRegion, raiseGoons = cfg.raiseGoons, enhancedChance = cfg.enhancedChance, raidSizeMax = cfg.raidSizeMax, raidGrowth = cfg.raidGrowth, enhancedBoss = cfg.enhancedBoss, fightBack = cfg.fightBack, lootBonus = cfg.lootBonus }
   local defaults = R.worldDefaults(base)
   local worlds, loaded, unusable = {}, false, nil
   local applied   -- nil: nothing put into cfg yet; "": config.lua; a world key: that world's own values
@@ -111,6 +111,7 @@ return function(X)
     cfg.alphaChance = o.alphaChance
     cfg.raiseGoons, cfg.fightBack, cfg.lootBonus = o.raiseGoons, o.fightBack, o.lootBonus
     cfg.enhancedChance, cfg.raidSizeMax, cfg.raidGrowth = o.enhancedChance, o.raidSizeMax, o.raidGrowth
+    cfg.enhancedBoss = o.enhancedBoss
     if cfg.fightBack and X.hooks and X.hooks.wantHit then X.hooks.wantHit() end   -- a world that turns it on over a config that has it off
     X.log(values and ("world settings: this world has its own (World Settings page): " .. R.worldLine(values))
       or "world settings: none kept for this world, config.lua decides")
