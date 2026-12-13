@@ -49,8 +49,6 @@ In a world a player hosts, fifteen rows named **Reprisal: ...** sit under **Enab
 
 ![The first eight World Settings rows with their defaults: boss chance after a boss raid 0%, chance gained per raid 10%, highest boss level 100, boss level bonus +0%, only bosses you have beaten On, boss raid message On, boss raid cancel price 300%, random boss Off.](https://raw.githubusercontent.com/leloraxe/Reprisal/aae5982/assets/showcase/reprisal-settings.png)
 
-![The other seven rows: alpha chance per raid of Pals 15%, alphas per raid 1, up to that many alphas On, alphas from any region On, escort at your level On, raiders fight back On, loot bonus +0%.](https://raw.githubusercontent.com/leloraxe/Reprisal/aae5982/assets/showcase/reprisal-settings-raids.png)
-
 ## Install in 3 steps
 
 You need a compatible [UE4SS loader for Palworld](https://www.nexusmods.com/palworld/mods/2237). Install Reprisal where the world runs: your own game for single player or a world you host, or the dedicated server. Players who join need nothing.
