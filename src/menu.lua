@@ -62,7 +62,7 @@ return function(X)
     raiseEscort = { "Reprisal: Escort at your level",
       "On: the raiders who come with a boss or alphas are raised to your level: the average of the guild's players in the base and their strongest Pals. Off: they keep the game's level. A raider is never lowered." },
     enhancedChancePercent = { "Reprisal: Enhanced raid chance",
-      "Chance that a raid is enhanced, with more raiders in every wave: 0-100%; default: 50%. It is fixed, rolled once per raid. A boss raid, tower boss or alphas, is always enhanced, unless the row Enhanced boss raids is Off. 0%: only boss raids." },
+      "Chance that a raid is enhanced, with more raiders in every wave: 0-100%; default: 50%. It is fixed, rolled once per raid. A boss raid, tower boss or alphas, is always enhanced, unless the row Enhanced boss raids is Off. 0%: only boss raids, and none while Enhanced boss raids is Off." },
     raidSizeMaxPercent = { "Reprisal: Enhanced raid size, up to",
       "How much bigger an enhanced raid is: each one rolls once, between +50% and this, +50% to +300%; default: +100%. +100% doubles the game's raiders in every wave. At most 40 raiders in a wave. The boss, the alphas and the escort come on top of the larger wave. A raid of Pals brings more alphas the bigger it is." },
     raidGrowth = { "Reprisal: Enhanced raid grows with your base",

@@ -493,6 +493,17 @@ T.test("EN enhancedBoss off, an alpha raid that is not enhanced counts as x1: on
   T.truthy(ir and is and ic and ir < is and is < ic, "the roll, the size, then the count")
 end)
 
+T.test("EN enhancedBoss off and raidGrowth on, an alpha raid that is not enhanced still brings one alpha: the growth counts only for an enhanced raid", function()
+  local w = aworld()
+  local h = aboot(w, "cfg.raidSizeMax = 100\ncfg.raidGrowth = true\ncfg.enhancedChance = 0.15\ncfg.enhancedBoss = false")
+  local c = M.script({ 0.5, 0.34, 0.3 })   -- the roll (no), the alpha, its wave: 2
+  local inc, seen = F.playAnnounced(h, w, rowOf(w, F.G4), { 5, 6, 7, 8 }, "LizardMan", 80)
+  T.eq(c.calls, 3, "the roll, a pick and a wave: no count roll at x1")
+  T.eq(h.arrayGrew(inc), 0)
+  T.contains(h.logText(), "alpha count: size x1.00, growth x1.00 (not enhanced) -> 1 alpha(s) (at least 1)")
+  T.eq(#h.linesWith("alpha chosen"), 1)
+end)
+
 T.test("EN enhancedBoss off, the negotiator's rule A: the foreseen alphas roll the chance once, then follow the size (1 alpha when it says no)", function()
   local function stand(h, v) h.init(v); h.wave(v); for _ = 1, 6 do M.runOnce() end end
   local w = aworld()

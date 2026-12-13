@@ -319,7 +319,7 @@ function R.checkConfig(raw)
     notes[#notes + 1] = "config alphasAnyRegion must be true or false, using true"
   end
   -- the ENHANCED RAID (PK, 2026-12-13): a raid with more raiders. Every raid rolls once at enhancedChance, and every boss raid
-  -- (tower boss or alphas) is one. raidSizeMax: an enhanced raid rolls once how much it grows, +50% up to this (R.rollExtra);
+  -- (tower boss or alphas) is one while enhancedBoss is on (the default). raidSizeMax: an enhanced raid rolls once how much it grows, +50% up to this (R.rollExtra);
   -- raidGrowth: also more as the raid's level (drawn from the base) rises (R.raidTarget)
   cfg.enhancedChance = number(raw.enhancedChance, 0, 1, DEFAULTS.enhancedChance, "enhancedChance", notes)
   -- 0 is not on the page (50 to 300): config.lua only, "no raid is enhanced, a boss raid either" (the tests' fixtures use it)

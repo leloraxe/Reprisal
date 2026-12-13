@@ -733,6 +733,7 @@ MUTATIONS = [
     ('the alpha chance defaults to 15%', [(R, 'alphaChance = 0.20,', 'alphaChance = 0.15,')], 'Z1 config enhancedChance'),
     ('the enhanced chance defaults to 15%', [(R, 'enhancedChance = 0.50,', 'enhancedChance = 0.15,')], 'Z1 config enhancedChance'),
     # enhancedBoss (2026-12-13): a boss raid is forced (On) or rolls the chance once like any raid (Off)
+    ('the growth counts for an alpha raid that is not enhanced', [(B, 'local growth = cfg.raidGrowth == true and rec.enhanced == true', 'local growth = cfg.raidGrowth == true')], 'EN enhancedBoss off and raidGrowth on'),
     ('enhancedBoss defaults to off', [(R, 'cfg.enhancedBoss = raw.enhancedBoss ~= false', 'cfg.enhancedBoss = raw.enhancedBoss == true')], 'Z2 config enhancedBoss'),
     ('enhancedBoss accepts a non-boolean without a note', [(R, 'if raw.enhancedBoss ~= nil and type(raw.enhancedBoss) ~= "boolean" then', 'if false then')], 'Z2 config enhancedBoss'),
     ('a boss raid is forced whatever enhancedBoss says', [(B, 'if boss and cfg.enhancedBoss ~= false then B.enhance(rec, "boss raid"); return end', 'if boss then B.enhance(rec, "boss raid"); return end')], 'EN enhancedBoss off, a tower boss raid rolls'),

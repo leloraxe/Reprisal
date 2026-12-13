@@ -184,10 +184,11 @@ return function(X)
     local last = R.lastBossWave(rec) or 1
     local from = math.min(math.max(1, earliest or rec.wave or 1), last)
     local m = rec.sizeM or 1
-    local growth = cfg.raidGrowth == true
+    -- the growth counts only for a raid that is enhanced (its waves grow by it); one that is not counts as x1, growth included
+    local growth = cfg.raidGrowth == true and rec.enhanced == true
     local g = R.growthFactor(growth, rec.waveAvg)
     local n, c = R.alphaCountFor(m, g, X.rng)
-    local why = growth and (rec.waveAvg and string.format("x%.2f at level %s", g, X.text.fmt(math.floor(rec.waveAvg * 10 + 0.5) / 10)) or "x1.00 (no wave average on the record)") or "off"
+    local why = (cfg.raidGrowth == true and not growth) and "x1.00 (not enhanced)" or growth and (rec.waveAvg and string.format("x%.2f at level %s", g, X.text.fmt(math.floor(rec.waveAvg * 10 + 0.5) / 10)) or "x1.00 (no wave average on the record)") or "off"
     if c.roll then
       X.log(string.format("alpha count: size x%.2f, growth %s -> %d + roll %.2f against %s%%: %d alpha(s)", m, why, c.base, c.roll,
         X.text.fmt(math.floor(c.chance * 1000 + 0.5) / 10), n))
@@ -604,8 +605,9 @@ return function(X)
   -- THE ENHANCED RAID (config.enhancedChance, raidSizeMax, raidGrowth): more raiders per wave, inside the wave hook, after the roll
   -- of the boss (B.decide, pure) and before the turn to another clan, the boss and the goons' raise, so they all see the grown
   -- wave. EVERY raid can be one, a raid with no boss included (hooks.lua, the plain path). A raid is enhanced by its own fixed
-  -- roll, made once at the first wave this reaches (rec.enhancedRolled, never twice, never for chance 0), or because its boss roll
-  -- hit (rec.decided == "hit": a tower boss or alphas), with no chance roll. The answer is kept in rec.enhanced and every later
+  -- roll, made once at the first wave this reaches (rec.enhancedRolled, never twice, never for chance 0), or, while cfg.enhancedBoss is
+  -- on (the default), because its boss roll hit (rec.decided == "hit": a tower boss or alphas), with no chance roll; with it off,
+  -- a boss raid rolls like any raid (B.settleEnhanced). The answer is kept in rec.enhanced and every later
   -- wave follows it. An enhanced raid rolls ONCE how much it grows (B.enhance: +50% up to raidSizeMax, rec.sizeExtra and rec.sizeM)
   -- and keeps it for all its waves. This is the one place that resizes the member array, on purpose: the game's
   -- spawn loop reads the array's length at every turn, so members appended here are spawned. Each added raider copies the

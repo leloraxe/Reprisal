@@ -191,7 +191,7 @@ return {
   raidGrowth = false,
   -- enhancedBoss (PK, 2026-12-13): true (the default), a boss raid is always enhanced, as written above. false: a boss raid is not
   -- forced: it rolls enhancedChance once like any other raid (one roll per raid, kept in the log as "enhanced raid: roll ...").
-  -- The alphas follow the size, so a raid of Pals that is not enhanced counts as x1 and brings 1 alpha (x growth, if raidGrowth is on).
+  -- The alphas follow the size, so a raid of Pals that is not enhanced counts as x1 and brings 1 alpha (raidGrowth only counts for an enhanced raid).
   -- The tower boss itself is never multiplied, enhanced or not.
   enhancedBoss = true,
 
