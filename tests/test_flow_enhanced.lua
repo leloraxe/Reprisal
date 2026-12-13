@@ -180,9 +180,9 @@ end)
 T.test("EN an alpha raid is enhanced whatever the chance: its size is rolled before its alphas (m 2: two alphas, waves 2 and 4), every wave grown, the goons raised across it", function()
   local w = aworld({ { alphas = ALL_BEATEN } })
   local h = aboot(w, "cfg.raidSizeMax = 100")
-  local c = M.script({ 0.999, 0.34, 0.34 })   -- the size (+100%), then the two alphas
+  local c = M.script({ 0.999, 0.34, 0.34, 0.3, 0.999 })   -- the size (+100%), then the two alphas, then their waves: 2 and 4
   local inc, seen = palRaid(h, w, G4)
-  T.eq(c.calls, 3, "the size, then one draw per alpha")
+  T.eq(c.calls, 5, "the size, then a pick and a wave per alpha, no count roll at x2.00")
   for i = 1, 4 do T.eq(#seen[i], 2 * (4 + i), "wave " .. i .. " doubled") end
   T.eq(seen[2][1], F.TWO, "the first alpha leads wave 2"); T.eq(seen[4][1], F.TWO, "the last alpha leads wave 4")
   for s = 2, #seen[4] do T.eq(seen[4][s], "LizardMan/52/no", "goon " .. s .. " raised") end
@@ -380,13 +380,14 @@ end)
 T.test("EN the alphas follow the size and the growth: m 2 at x1.5 from the wave's level brings 3, drawn after the size, the wave grown to match", function()
   local w = aworld()
   local h = aboot(w, "cfg.raidSizeMax = 100\ncfg.raidGrowth = true")
-  local c = M.script({ 0.999, 0.34, 0.0, 0.5 })            -- the size, then three alphas
+  local c = M.script({ 0.999, 0.34, 0.0, 0.5, 0.3, 0.6, 0.999 })   -- the size, then three alphas, then their waves: 2, 3, 4
   local _, seen = F.playAnnounced(h, w, rowOf(w, F.G4), { 5, 6, 7, 8 }, "LizardMan", 35)
-  T.eq(c.calls, 4, "the size first, then one draw per alpha")
+  T.eq(c.calls, 7, "the size first, then a pick and a wave per alpha")
   T.contains(h.logText(), "alpha count: size x2.00, growth x1.50 at level 35 -> 3 alpha(s)")
   T.eq(#seen[1], 15); T.eq(#seen[4], 24)
   T.eq(seen[1][1], "LizardMan/35/no"); T.eq(seen[2][1], "BOSS_AlphaTwo/52/no"); T.eq(seen[3][1], "BOSS_AlphaOne/52/no"); T.eq(seen[4][1], "BOSS_AlphaFour/52/no")
-  T.contains(h.logText(), "alphas chosen: 3 among 4, at waves 2, 3, 4")
+  T.contains(h.logText(), "alphas chosen: 3 among 4: ")
+  T.contains(h.logText(), "alpha plan: 3 alpha(s) at waves 2, 3, 4 (of waves 1..4)")
   local li, lc, ls = nil, nil, nil
   for i, l in ipairs(h.linesWith("")) do
     if not li and l:find("enhanced raid: size", 1, true) then li = i end

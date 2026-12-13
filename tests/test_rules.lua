@@ -1116,15 +1116,48 @@ T.test("W2 the boss level bonus (levelBonus): config 0-100, the page's fourth ro
   base.levelBonus = 100; T.eq((R.bossLevel(base)), 100)
 end)
 
-T.test("AB2 the alpha plan: spread over the waves, one always in the last alpha wave; the escort level; pickAlphas draws each on its own", function()
+T.test("AB2 the alpha plan: each alpha draws its own wave, none forced to the last; the escort level; pickAlphas draws each on its own", function()
   local function waves(plan, last) local t = {}; for w = 1, last do if plan[w] then t[#t + 1] = w .. "x" .. plan[w] end end; return table.concat(t, " ") end
-  T.eq(waves(R.alphaPlan(1, 4, 1), 4), "4x1", "one alpha: the last alpha wave, as before")
-  T.eq(waves(R.alphaPlan(2, 4, 1), 4), "2x1 4x1", "PK: 2 in 4 waves come at waves 2 and 4")
-  T.eq(waves(R.alphaPlan(3, 4, 1), 4), "2x1 3x1 4x1")
-  T.eq(waves(R.alphaPlan(4, 4, 1), 4), "1x1 2x1 3x1 4x1")
-  T.eq(waves(R.alphaPlan(4, 2, 1), 2), "1x2 2x2", "a 2-wave group takes two per wave")
-  T.eq(waves(R.alphaPlan(4, 4, 3), 4), "3x3 4x1", "a roll made late: the waves gone give their alphas to the first one left")
-  T.eq(select(2, R.alphaPlan(2, 4, 1)), 2, "the first wave that brings one")
+  local function seq0(list) local i = 0; return function() i = i + 1; return list[i] end end
+  local function noDraw() error("no draw expected") end
+  -- each alpha draws its own wave from `earliest` to `last`, uniform: one draw each, in order, no forced alpha at the end
+  T.eq(waves(R.alphaPlan(2, 4, 1, seq0({ 0.0, 0.0 })), 4), "1x2", "both in the same wave, the first")
+  T.eq(waves(R.alphaPlan(2, 4, 1, seq0({ 0.3, 0.3 })), 4), "2x2", "both in one wave, not the last")
+  T.eq(waves(R.alphaPlan(2, 4, 1, seq0({ 0.0, 0.3 })), 4), "1x1 2x1", "both early: nothing at the end")
+  T.eq(waves(R.alphaPlan(2, 4, 1, seq0({ 0.0, 0.999 })), 4), "1x1 4x1", "spread")
+  T.eq(waves(R.alphaPlan(2, 4, 1, seq0({ 0.999, 0.0 })), 4), "1x1 4x1", "the order of the draws does not matter")
+  T.eq(waves(R.alphaPlan(4, 4, 1, seq0({ 0.0, 0.3, 0.6, 0.999 })), 4), "1x1 2x1 3x1 4x1")
+  T.eq(waves(R.alphaPlan(1, 4, 1, seq0({ 0.2 })), 4), "1x1", "one alpha: its own wave, not forced to the last")
+  T.eq(R.alphaPlan(1, 4, 1, seq0({ 0.249 }))[1], 1); T.eq(R.alphaPlan(1, 4, 1, seq0({ 0.25 }))[2], 1, "uniform: quarters")
+  T.eq(R.alphaPlan(1, 4, 1, seq0({ 0.5 }))[3], 1); T.eq(R.alphaPlan(1, 4, 1, seq0({ 0.75 }))[4], 1)
+  T.eq(waves(R.alphaPlan(3, 4, 3, seq0({ 0.0, 0.5, 0.999 })), 4), "3x1 4x2", "earliest 3: the waves gone are never drawn")
+  T.eq(waves(R.alphaPlan(2, 4, 3, seq0({ 0.0, 0.0 })), 4), "3x2")
+  T.eq(waves(R.alphaPlan(2, 4, 0, seq0({ 0.0, 0.0 })), 4), "1x2", "earliest below 1 reads as 1")
+  T.eq(waves(R.alphaPlan(4, 2, 1, seq0({ 0.0, 0.0, 0.999, 0.999 })), 2), "1x2 2x2", "a 2-wave group")
+  T.eq(waves(R.alphaPlan(2, 4, 4, noDraw), 4), "4x2", "earliest = last: no choice, no draw")
+  T.eq(waves(R.alphaPlan(2, 3, 9, noDraw), 3), "3x2", "earliest past last: the last")
+  T.eq(select(2, R.alphaPlan(2, 4, 1, seq0({ 0.6, 0.3 }))), 2, "the first wave that brings one is the smallest drawn")
+  T.eq(select(2, R.alphaPlan(2, 4, 1, seq0({ 0.999, 0.999 }))), 4)
+  -- a wave never takes more alphas than it holds: the extra move to the next planned wave, or are dropped
+  local fit = { [2] = 3, [4] = 1 }
+  local stay, extra, to = R.fitAlphaPlan(fit, 2, 1)
+  T.eq(stay, 1); T.eq(extra, 2); T.eq(to, 4); T.eq(fit[2], 1); T.eq(fit[4], 3, "two moved to wave 4")
+  fit = { [2] = 2, [3] = 1, [4] = 1 }
+  stay, extra, to = R.fitAlphaPlan(fit, 2, 1)
+  T.eq(to, 3, "the NEXT planned wave"); T.eq(fit[3], 2); T.eq(fit[4], 1)
+  fit = { [3] = 2, [4] = 1 }
+  stay, extra, to = R.fitAlphaPlan(fit, 4, 0)
+  T.eq(stay, 1); T.eq(extra, 0, "a room under 1 changes nothing: the placement says why"); T.eq(fit[4], 1)
+  fit = { [2] = 4 }
+  stay, extra, to = R.fitAlphaPlan(fit, 2, 3)
+  T.eq(stay, 3); T.eq(extra, 1); T.eq(to, nil, "no later wave: dropped"); T.eq(fit[2], 3)
+  fit = { [2] = 2, [3] = 1 }
+  stay, extra, to = R.fitAlphaPlan(fit, 2, 2)
+  T.eq(stay, 2); T.eq(extra, 0); T.eq(fit[2], 2); T.eq(fit[3], 1, "it holds them all: nothing moves")
+  fit = { [2] = 2, [3] = 1 }
+  stay, extra = R.fitAlphaPlan(fit, 2, nil)
+  T.eq(stay, 2); T.eq(extra, 0, "an unread room: the plan as it is")
+  T.eq(fit[3], 1)
   T.eq(R.lastBossWave({ bossWave = 3, alphaLast = 4 }), 4); T.eq(R.lastBossWave({ total = 3 }), 3)
   T.eq(R.escortLevel(52.46, 100), 52); T.eq(R.escortLevel(52.5, 100), 53); T.eq(R.escortLevel(90, 80), 80, "never above the ceiling"); T.eq(R.escortLevel(0.2, 80), 1)
   local function seq(list) local i = 0; return function() i = i + 1; return list[i] end end
@@ -1601,11 +1634,27 @@ T.test("Z1 the size roll: once, uniform from +50 up to the maximum, never under 
   T.eq(R.SIZE_MIN, 50); T.eq(R.SIZE_MAX, 300)
 end)
 
-T.test("Z1 the alphas follow the size: max(1, min(4, round(m x growth))), the table of PK", function()
-  T.eq(R.alphaCountFor(1.5, 1.0), 2, "x1.5 rounds up to 2"); T.eq(R.alphaCountFor(2.0, 1.0), 2); T.eq(R.alphaCountFor(4.0, 1.0), 4)
-  T.eq(R.alphaCountFor(2.0, 1.5), 3, "x2 with the growth of 1.5"); T.eq(R.alphaCountFor(4.0, 3.0), 4, "never over 4")
-  T.eq(R.alphaCountFor(1.0, 1.0), 1, "no size: one"); T.eq(R.alphaCountFor(1.49, 1.0), 1); T.eq(R.alphaCountFor(2.49, 1.0), 2); T.eq(R.alphaCountFor(2.5, 1.0), 3, "x2.5 rounds up to 3")
-  T.eq(R.alphaCountFor(0.2, 1.0), 1, "at least one"); T.eq(R.alphaCountFor(nil, nil), 1); T.eq(math.type(R.alphaCountFor(3.0, 1.0)), "integer")
+T.test("Z1 the alphas follow the size by chance: floor(m x growth) and one more with the probability of the rest, 1 to 4, one draw", function()
+  local function pin(r) return function() return r end end
+  local function noDraw() error("no draw expected") end
+  local function cnt(m, g, r) return (R.alphaCountFor(m, g, r)) end
+  T.eq(cnt(1.5, 1.0, pin(0.4)), 2, "x1.5 with roll 0.4: the second alpha comes"); T.eq(cnt(1.5, 1.0, pin(0.6)), 1, "roll 0.6: only one")
+  T.eq(cnt(1.5, 1.0, pin(0.5)), 1, "the roll must fall below the chance"); T.eq(cnt(1.5, 1.0, pin(0.0)), 2)
+  T.eq(cnt(1.7, 1.0, pin(0.69)), 2); T.eq(cnt(1.7, 1.0, pin(0.71)), 1, "x1.7: 70%")
+  T.eq(cnt(2.0, 1.0, noDraw), 2, "x2.0: exactly two, no roll"); T.eq(cnt(2.0, 1.0, pin(0.999)), 2); T.eq(cnt(2.0, 1.0, pin(0.0)), 2, "whatever the roll")
+  T.eq(cnt(4.0, 1.0, noDraw), 4, "x4.0: four, no roll"); T.eq(cnt(4.0, 3.0, noDraw), 4, "never over 4, no roll")
+  T.eq(cnt(2.0, 1.5, noDraw), 3, "x2 with the growth of 1.5 is 3.0: exactly three")
+  T.eq(cnt(2.5, 1.0, pin(0.4)), 3, "x2.5: two, and 50% for a third"); T.eq(cnt(2.5, 1.0, pin(0.6)), 2)
+  T.eq(cnt(3.5, 1.0, pin(0.4)), 4); T.eq(cnt(3.5, 1.0, pin(0.6)), 3)
+  T.eq(cnt(3.9, 1.0, pin(0.89)), 4, "x3.9: 90% for the fourth"); T.eq(cnt(3.9, 1.0, pin(0.91)), 3)
+  T.eq(cnt(4.5, 1.0, noDraw), 4, "x4.5 is cut at 4, no roll")
+  T.eq(cnt(1.0, 1.0, noDraw), 1, "no size: one, no roll"); T.eq(cnt(0.2, 1.0, noDraw), 1, "at least one"); T.eq(cnt(nil, nil, noDraw), 1)
+  T.eq(math.type(cnt(1.5, 1.0, pin(0.4))), "integer"); T.eq(math.type(cnt(3.0, 1.0, noDraw)), "integer")
+  local calls = 0
+  local n, info = R.alphaCountFor(1.7, 1.0, function() calls = calls + 1; return 0.42 end)
+  T.eq(calls, 1, "one draw"); T.eq(n, 2); T.eq(info.base, 1); T.eq(info.roll, 0.42); T.truthy(math.abs(info.chance - 0.7) < 1e-9); T.truthy(math.abs(info.x - 1.7) < 1e-9)
+  local _, whole = R.alphaCountFor(2.0, 1.0, noDraw)
+  T.eq(whole.roll, nil, "a whole number: no roll on the line")
   T.eq(R.growthFactor(false, 80), 1.0, "growth off: x1"); T.eq(R.growthFactor(true, 80), 3.0); T.eq(R.growthFactor(true, nil), 1.0, "no wave read: x1")
 end)
 

@@ -432,20 +432,34 @@ function R.alphaWave(total)
   return total and math.min(total, R.ALPHA_LAST_WAVE) or nil
 end
 
--- Where the `n` alphas of a raid of Pals go (PK, 2026-12-07: "spread your alphas to the number of waves, but always force one at
--- the last wave"): alpha i of n takes wave ceil(i * last / n), so the last one is always in `last` (R.alphaWave) and the others
--- spread evenly before it (2 of 4 waves: waves 2 and 4; 3: waves 2, 3, 4). A wave before `earliest` (already gone when the roll
--- was made) gives its alpha to `earliest`. Returns { [wave] = count } and the first wave that brings one.
-function R.alphaPlan(n, last, earliest)
+-- Where the `n` alphas of a raid of Pals go (PK, 2026-12-13: "spread out on the waves, so not necessarily 2 alphas at the end"):
+-- each alpha draws its own wave, uniform from `earliest` (the first wave not gone yet) to `last` (R.alphaWave), one rng() draw
+-- each and only when there is a choice (earliest < last); several can share a wave, none is forced to the last. Returns
+-- { [wave] = count } and the first wave that brings one.
+function R.alphaPlan(n, last, earliest, rng)
   local plan, first = {}, nil
   earliest = math.min(math.max(1, earliest or 1), last)
-  for i = 1, n do
-    local w = math.ceil(i * last / n)
-    if w < earliest then w = earliest end
+  for _ = 1, n do
+    local w = earliest
+    if last > earliest then w = earliest + R.pickIndex(rng(), last - earliest + 1) - 1 end
     plan[w] = (plan[w] or 0) + 1
     if not first or w < first then first = w end
   end
   return plan, first
+end
+
+-- A wave never takes more alphas than it holds: `room` is the wave's member count. Of the `plan[wave]` alphas planned there, `room`
+-- stay; the extra ones go to the next planned wave after it (which checks its own room when its turn comes), or are dropped when
+-- no later wave is planned. Changes the plan. Returns the number that stay, the number that moved or were dropped (0 when the
+-- wave holds them all) and the wave they moved to (nil: dropped, or none). An unknown room (nil) or a room under 1 changes nothing.
+function R.fitAlphaPlan(plan, wave, room)
+  local per = plan[wave] or 1
+  if type(room) ~= "number" or room < 1 or per <= room then return per, 0, nil end
+  local extra, nextWave = per - room, nil
+  for w, c in pairs(plan) do if c > 0 and w > wave and (not nextWave or w < nextWave) then nextWave = w end end
+  plan[wave] = room
+  if nextWave then plan[nextWave] = plan[nextWave] + extra end
+  return room, extra, nextWave
 end
 
 -- The level of the escort and of the alphas (PK, 2026-12-07: "Escort and alphas = average"): the plain average of the players
@@ -900,13 +914,24 @@ function R.raidTarget(n, m, growthOn, avgLevel)
   return want, factor, capped
 end
 
--- HOW MANY ALPHAS a raid of Pals brings: the raid's size, m x the level factor, rounded to the nearest, at least 1, at most 4.
--- (PK may switch it to rounding down: this is the one place.)
-function R.alphaCountFor(m, growthFactor)
+-- HOW MANY ALPHAS a raid of Pals brings, by chance from its size (PK, 2026-12-13): x = m x the level factor; the whole part is
+-- sure and one more comes with the probability of the rest (x 1.7: one, and a 70% chance of a second), 1 to 4. One rng() draw,
+-- only when there is a rest to play (x 2.0 or x 4.0 draw nothing; neither does x 1 or less). Returns the count and a table
+-- { x, base, chance, roll } (roll nil when nothing was drawn) for the log.
+function R.alphaCountFor(m, growthFactor, rng)
   local x = (type(m) == "number" and m or 1) * (type(growthFactor) == "number" and growthFactor or 1)
-  local n = math.tointeger(math.floor(x + 0.5 + 1e-9)) or 1
-  if n < 1 then n = 1 elseif n > 4 then n = 4 end
-  return n
+  local base = math.tointeger(math.floor(x + 1e-9)) or 1
+  local rest = x - base
+  if rest < 1e-9 then rest = 0 end
+  local info = { x = x, base = base, chance = rest }
+  if x <= 1 + 1e-9 then info.base, info.chance = 1, 0; return 1, info end
+  if base >= 4 then info.base, info.chance = 4, 0; return 4, info end
+  local n = base
+  if rest > 0 then
+    info.roll = rng()
+    if info.roll < rest then n = n + 1 end
+  end
+  return n, info
 end
 
 -- The source slot (1 to n) of the k-th added raider: the game's members in turn, from the first.

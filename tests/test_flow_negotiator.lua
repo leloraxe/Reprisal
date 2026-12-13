@@ -82,7 +82,7 @@ T.test("NP roll: a raid of Pals whose negotiator foresaw a boss brings its alpha
   T.contains(foreseen(h)[1], "no draw, the chance (100%) decides alone; cancel price 5000 -> 15000 (300%)")
   palRaid(h, w, G3)
   T.eq(#chanceLines(h), 1)
-  T.contains(chanceLines(h)[1], "alpha chance: step 0, 100%: the roll made when the negotiator came says boss (alphas: this raid is of Pals), it comes at wave ")
+  T.contains(chanceLines(h)[1], "alpha chance: step 0, 100%: the roll made when the negotiator came says boss (alphas: this raid is of Pals), the alphas' waves are drawn next")
   T.notContains(h.logText(), "the alphas' own, fixed")
   T.eq(#h.linesWith("alphas placed"), 1, "the alpha came")
   T.contains(h.logText(), "the clan's boss chance stays at", "the alphas never reset the clan's chance")
@@ -94,12 +94,13 @@ T.test("NP roll: the foreseen alphas follow the size too: it is rolled first, fr
   local h = aboot(w, "cfg.alphaChance = 0.01\ncfg.raidSizeMax = 300")
   local v = w.newVisitor({ cost = 5000 })
   stand(h, v)
-  local c = M.script({ 0.999, 0.34, 0.0, 0.99, 0.6 })   -- the size (+300%), then the four alphas
+  local c = M.script({ 0.999, 0.34, 0.0, 0.99, 0.6, 0.0, 0.3, 0.6, 0.999 })   -- the size (+300%), then the four alphas, then their waves: 1, 2, 3, 4
   local _, seen = palRaid(h, w, F.G4)
-  T.eq(c.calls, 5, "the size first, then one draw per alpha")
+  T.eq(c.calls, 9, "the size first, then a pick and a wave per alpha")
   T.contains(chanceLines(h)[1], "the roll made when the negotiator came says boss (alphas: this raid is of Pals)")
   T.contains(h.logText(), "enhanced raid: size +300% (up to +300%)")
   T.contains(h.logText(), "alpha count: size x4.00, growth off -> 4 alpha(s)")
+  T.contains(h.logText(), "alpha plan: 4 alpha(s) at waves 1, 2, 3, 4 (of waves 1..4)", "the negotiator's rule A plans its alphas like any raid")
   T.eq(#h.linesWith("boss AFTER write"), 4)
   for i = 1, 4 do T.eq(#seen[i], 4 * (4 + i)) end
 end)

@@ -374,7 +374,11 @@ T.test("R4 the chance: one roll in decide, only for an eligible raid, the counte
   T.falsy(without(b, block(b, "function B.chooseAlpha", "function B.count")):find("X%.rng%("), "boss.lua draws only in chooseAlpha and chooseBoss, and through R.roll")
   T.contains(block(b, "function B.chooseBoss", "function B.count"), "X.rng()")
   T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.pickAlphas(eligible, n, X.rng)")
-  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.alphaCountFor(m, g)")
+  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.alphaCountFor(m, g, X.rng)")
+  T.contains(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R.alphaPlan(n, last, from, X.rng)")
+  T.eq(count(block(b, "function B.chooseAlpha", "function B.chooseBoss"), "R%.alphaCountFor"), 1, "the alphas' count is drawn once, in chooseAlpha")
+  T.eq(count(b, "R%.alphaCountFor"), 1, "and nowhere else in boss.lua")
+  T.eq(count(b, "B%.chooseAlpha%("), 2, "chooseAlpha (its definition and) one caller, B.decide: the wave hook, the queued task and the negotiator's rule A all go through it")
   T.eq(count(h, "X%.rng"), 0, "hooks.lua rolls nothing itself")
   local dec = block(b, "function B.decide", "function B.settle")
   T.contains(dec, "R.roll(chance, X.rng)")
@@ -645,6 +649,23 @@ T.test("RB random boss: the members are rewritten in the wave hook through G.set
   T.contains(g, '"CharactorID_" .. k'); T.contains(g, '"Otomo_" .. k'); T.contains(g, '"Number_" .. k'); T.contains(g, '"LevelMin_" .. k')
   -- the mode is read from the config in the wave hook, in the decision and in the start-up read, and nowhere else
   T.contains(code["Scripts/main.lua"], "cfg.bossChoice")
+end)
+
+T.test("AB the alpha-number lever is gone: no alphaCount or alphaUpTo anywhere but the 'is gone, ignored' notes and the old ini conversion", function()
+  T.falsy(read("README.md"):find("alphaCount%f[%W]") or read("README.md"):find("alphaUpTo%f[%W]"), "the README does not offer them")
+  for line in (read("config.lua") .. "\n"):gmatch("(.-)\n") do
+    if line:find("alphaCount%f[%W]") or line:find("alphaUpTo%f[%W]") then
+      T.contains(line, "are gone", "config.lua names them only as gone: " .. line)
+    end
+  end
+  for _, f in ipairs(FILES) do
+    if f ~= "src/rules.lua" then
+      local raw = read(f)
+      T.falsy(raw:find("alphaCount%f[%W]") or raw:find("alphaUpTo%f[%W]"), f .. " does not mention the old keys")
+    end
+  end
+  T.contains(read("src/rules.lua"), 'for _, old in ipairs({ "alphaCount", "alphaUpTo" })', "the note for an old config.lua stays")
+  T.contains(read("src/rules.lua"), 'k == "alphaCount"', "the old world-settings.ini conversion stays")
 end)
 
 T.finish("test_source")

@@ -153,12 +153,13 @@ return {
   -- bossChoice only concerns human raids (and, with alphasAnyRegion false, lets every region's alphas come). true (default): on.
   -- false: a raid of Pals is only counted, as before.
   alphas = true,
-  -- SEVERAL ALPHAS (PK, 2026-12-07; 2026-12-13: the count follows the raid's size). A raid of Pals that gets alphas is a boss raid,
-  -- so it is always an enhanced raid (see below), and it brings as many alphas as its size says: max(1, min(4, round(m x g))),
-  -- m being the size multiplier it rolled (1.5 to 4) and g the growth with your base (1 unless raidGrowth is on): +50% to +149%
-  -- brings 2 (m 1.5 to 2.49), up to 4. They are spread over the waves, one always in the last alpha wave (wave 4, or the last):
-  -- 2 alphas in 4 waves come at waves 2 and 4. An alpha comes at your level (as the escort), never below its map level. One roll
-  -- per raid; each alpha drops its own loot. The old keys alphaCount and alphaUpTo are gone: one note, ignored.
+  -- SEVERAL ALPHAS (PK, 2026-12-07; 2026-12-13: the count follows the raid's size, by chance). A raid of Pals that gets alphas is a
+  -- boss raid, so it is always an enhanced raid (see below). With m the size multiplier it rolled (1.5 to 4) and g the growth with
+  -- your base (1 unless raidGrowth is on), x = m * g: the whole part of x is sure and one more alpha comes with the chance of the
+  -- rest, 1 to 4 in all. m 1.5 brings 1 alpha and a 50% chance of a 2nd; m 1.7, 1 and a 70% chance; m 2.0 exactly 2; m 4.0, 4.
+  -- Each alpha draws its own wave, anywhere from the first wave to the last alpha wave (wave 4, or the last of a short group):
+  -- two alphas can share a wave and none is forced to the end. An alpha comes at your level (as the escort), never below its map
+  -- level. One roll per raid; each alpha drops its own loot. The old keys alphaCount and alphaUpTo are gone: one note, ignored.
   -- THE ALPHAS' OWN CHANCE (PK, 2026-12-07: "the alpha basically become your fixed chance, per crazy pals raids", "15%"). Each raid of
   -- Pals rolls once at this chance (0 to 1; 0 = no alphas at all), whatever the clan's rising boss chance is; the raid still raises that one, and a
   -- placed alpha does not put it back to chanceStart. The negotiator's early roll is a boss roll: a raid of Pals does not use it.

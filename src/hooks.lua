@@ -277,7 +277,7 @@ return function(X)
     if alphaRaid then
       rec.alphaRaid = true
       rec.alphaRegion = R.monsterRegion(group)
-      -- "3 to 4 waves, not 5": a 5-wave group's last alpha wave is wave 4; the roll spreads the alphas up to it (R.alphaPlan)
+      -- "3 to 4 waves, not 5": a 5-wave group's last alpha wave is wave 4; the roll draws each alpha's wave up to it (R.alphaPlan)
       if rec.alphaLast == nil then rec.alphaLast = R.alphaWave(total) end
       if rec.bossWave == nil then rec.bossWave = rec.alphaLast end
     end
@@ -308,7 +308,7 @@ return function(X)
     end
     if R.takeBossTurn(rec) then
       local ok
-      if alphaRaid then ok = B.place(inc, rec, nil, group, key, B.alphasForWave(rec))
+      if alphaRaid then ok = B.place(inc, rec, nil, group, key, B.alphasForWave(rec, (G.memberCount(inc))))
       else ok = B.place(inc, rec, bossId, group, key) end
       if not ok then X.log("boss raid goes on without its boss") end
     else

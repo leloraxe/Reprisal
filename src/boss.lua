@@ -175,38 +175,59 @@ return function(X)
       guessed and ", the gate being unreadable and config.gateUnreadable \"boss\"" or ""), list
   end
 
-  -- The draw of an alpha raid: how many (R.alphaCountFor: the raid's size, rolled just before in B.decide, times the growth with the
-  -- wave's average level; no wave read yet means growth x1, and the log says so), which (each one uniform by X.rng(), R.pickAlphas) and in which waves (R.alphaPlan, from `earliest`, the first wave not gone yet); kept in the record.
-  -- One alpha draws exactly as it always did.
+  -- The draw of an alpha raid, once per raid, in this order: how many (R.alphaCountFor: x = the raid's size, rolled just before in
+  -- B.decide, times the growth with the wave's average level, no wave read yet meaning growth x1 and the log saying so; the whole
+  -- part is sure, one more comes by chance with the rest), which (each one uniform by X.rng(), R.pickAlphas) and in which waves
+  -- (R.alphaPlan: each alpha draws its own wave from `earliest`, the first wave not gone yet, up to the last alpha wave); kept in
+  -- the record.
   function B.chooseAlpha(rec, eligible, earliest)
     local last = R.lastBossWave(rec) or 1
+    local from = math.min(math.max(1, earliest or rec.wave or 1), last)
     local m = rec.sizeM or 1
     local growth = cfg.raidGrowth == true
     local g = R.growthFactor(growth, rec.waveAvg)
-    local n = R.alphaCountFor(m, g)
-    X.log(string.format("alpha count: size x%.2f, growth %s -> %d alpha(s)", m,
-      growth and (rec.waveAvg and string.format("x%.2f at level %s", g, X.text.fmt(math.floor(rec.waveAvg * 10 + 0.5) / 10)) or "x1.00 (no wave average on the record)") or "off", n))
-    local plan, first = R.alphaPlan(n, last, earliest or rec.wave)
+    local n, c = R.alphaCountFor(m, g, X.rng)
+    local why = growth and (rec.waveAvg and string.format("x%.2f at level %s", g, X.text.fmt(math.floor(rec.waveAvg * 10 + 0.5) / 10)) or "x1.00 (no wave average on the record)") or "off"
+    if c.roll then
+      X.log(string.format("alpha count: size x%.2f, growth %s -> %d + roll %.2f against %s%%: %d alpha(s)", m, why, c.base, c.roll,
+        X.text.fmt(math.floor(c.chance * 1000 + 0.5) / 10), n))
+    else
+      X.log(string.format("alpha count: size x%.2f, growth %s -> %d alpha(s)%s", m, why, n,
+        c.x <= 1 + 1e-9 and " (at least 1)" or (c.base >= 4 and c.x > 4 + 1e-9) and " (at most 4)" or ""))
+    end
     local picks = R.pickAlphas(eligible, n, X.rng)
+    local plan, first = R.alphaPlan(n, last, from, X.rng)
     rec.alphaPicks, rec.alphaPick, rec.alphaNext, rec.alphaPlan = picks, picks[1], 0, plan
     rec.bossWave = first
+    local waves = {}
+    for w = 1, last do if plan[w] then waves[#waves + 1] = plan[w] > 1 and (w .. " (x" .. plan[w] .. ")") or tostring(w) end end
+    X.log(string.format("alpha plan: %d alpha(s) at waves %s (of waves %d..%d)", n, table.concat(waves, ", "), from, last))
     if #picks == 1 then
       local pick = picks[1]
       X.log(string.format("alpha chosen: %s (%s, map level %d, spawner %s) among %d, it comes at wave %s", pick.id, pick.name, pick.level,
         pick.spawner, #eligible, tostring(R.bossWaveOf(rec) or "?")))
     else
-      local names, waves = {}, {}
+      local names = {}
       for i, p in ipairs(picks) do names[i] = p.id .. " (" .. p.name .. ")" end
-      for w = 1, last do if plan[w] then waves[#waves + 1] = plan[w] > 1 and (w .. " (x" .. plan[w] .. ")") or tostring(w) end end
-      X.log(string.format("alphas chosen: %d among %d, at waves %s: %s", #picks, #eligible, table.concat(waves, ", "), table.concat(names, ", ")))
+      X.log(string.format("alphas chosen: %d among %d: %s", #picks, #eligible, table.concat(names, ", ")))
     end
     return picks[1]
   end
 
-  -- The alphas of the wave now taking its turn: as many of the record's next picks as the plan gives this wave.
-  function B.alphasForWave(rec)
+  -- The alphas of the wave now taking its turn: as many of the record's next picks as the plan gives this wave. `room` is the
+  -- wave's member count (after its growth): a wave never takes more alphas than it holds; the extra ones move to the next planned
+  -- wave (which checks its own room when its turn comes) or are dropped, with a log line. nil room (unread): the plan as it is.
+  function B.alphasForWave(rec, room)
     local picks, out = rec.alphaPicks or { rec.alphaPick }, {}
     local per = rec.alphaPlan and rec.alphaPlan[rec.wave] or 1
+    if rec.alphaPlan then
+      local extra, nextWave
+      per, extra, nextWave = R.fitAlphaPlan(rec.alphaPlan, rec.wave, room)
+      if extra > 0 then
+        if nextWave then X.log(string.format("alpha plan: wave %d holds %d member(s), %d alpha(s) move to wave %d", rec.wave, room, extra, nextWave))
+        else X.log(string.format("alpha plan: wave %d holds %d member(s), %d alpha(s) dropped (no later wave in the plan)", rec.wave, room, extra)) end
+      end
+    end
     for i = 1, per do
       local k = (rec.alphaNext or 0) + i
       out[i] = picks[((k - 1) % #picks) + 1]
@@ -333,9 +354,9 @@ return function(X)
     if hit then
       rec.decided = "hit"
       -- B.settle puts the clan back to the first step when the boss is placed
-      X.log(string.format("%s: step %d, %s: %sboss%s, it comes at %s%s", alpha and "alpha chance" or "boss chance", step, pct, says,
+      X.log(string.format("%s: step %d, %s: %sboss%s, %s%s", alpha and "alpha chance" or "boss chance", step, pct, says,
         (alpha and pre) and " (alphas: this raid is of Pals)" or "",
-        alpha and ("wave " .. tostring(R.bossWaveOf(rec) or "?")) or "the last wave", drew))
+        alpha and "the alphas' waves are drawn next" or "it comes at the last wave", drew))
       if alpha then
         -- an alpha raid is a boss raid, so always enhanced: its size is rolled now, before its alphas are drawn (they follow it)
         B.enhance(rec, "boss raid")
