@@ -24,9 +24,9 @@ for _pal in ("ElecPanda", "LilyQueen", "ThunderDragonMan", "Horus", "BlackGriffo
 # The seven trainers for the animated banner (PK, 2026-12-12: the selected boss tile "swap the image to the human trainer"): the
 # game's tower fight intro pictures (trainer and Pal together), each cut to a square around the trainer: (picture, centre x,
 # centre y, side) in the picture's pixels, chosen by eye on each picture.
-TRAINERS = {"Zoe": ("Grass", 575, 150, 276), "Lily": ("Forest", 986, 259, 453), "Axel": ("Volcano", 1451, 1320, 560),
-            "Marcus": ("Desert", 1250, 340, 385), "Victor": ("Snow", 1507, 910, 380), "Saya": ("Sakurajima", 971, 590, 420),
-            "Bjorn": ("Viking", 922, 710, 580)}
+TRAINERS = {"Zoe": ("Grass", 551, 190, 380), "Lily": ("Forest", 1000, 280, 400), "Axel": ("Volcano", 1425, 1355, 480),
+            "Marcus": ("Desert", 1240, 350, 280), "Victor": ("Snow", 1515, 930, 340), "Saya": ("Sakurajima", 985, 605, 380),
+            "Bjorn": ("Viking", 968, 598, 500)}     # head and shoulders whole, the head in the upper part (PK: some were cut badly)
 TRAINER_SIDE = 320
 FOURCC = {"PF_DXT1": (b"DXT1", 0.5), "PF_DXT5": (b"DXT5", 1.0)}
 
