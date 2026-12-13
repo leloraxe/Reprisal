@@ -251,6 +251,23 @@ T.test("EN a raid whose bodies are gone at wave 2 (an empty handle list) is stil
   T.contains(h2.logText(), "wave 3/3")
 end)
 
+T.test("EN a world's own enhanced values reach a plain raid when no boss and no alpha can come (no boss switched on, alphas off)", function()
+  local none = "cfg.bosses = {}\ncfg.alphas = false\n" .. NOGATE
+  local ini = iniOf(WORLD_ID, { "enhancedChancePercent=100", "raidSizeMaxPercent=200", "raidGrowth=0" })
+  local w = withWorld(world(), WORLD_ID)
+  local h = M.boot({ world = w, config = cfgSource(none), prepare = writeIni(ini) })
+  M.script({ 0.999 })
+  local _, seen = lists(h, w, { M.crowd(4), M.crowd(5) })
+  T.eq(#seen[1], 12, "the world's up to +200% at a certain chance, not config.lua's chance 0")
+  T.eq(#seen[2], 15, "kept for the next wave")
+  T.eq(#h.linesWith("world settings: this world has its own"), 1)
+  -- another world takes config.lua's: the game's own count
+  local w2 = withWorld(world(), "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")
+  local h2 = M.boot({ world = w2, config = cfgSource(none), prepare = writeIni(ini) })
+  local _, seen2 = lists(h2, w2, { M.crowd(4) })
+  T.eq(#seen2[1], 4)
+end)
+
 T.test("EN the size is rolled once per raid: +50% at the floor, the maximum honoured, kept for every wave, one line", function()
   local function run(max, draws)
     local w = world()

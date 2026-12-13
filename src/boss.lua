@@ -426,6 +426,12 @@ return function(X)
     end
   end
 
+  -- A raid that no boss and no alpha can take is not prepared (hooks.lua onInit): its world's own values still go into cfg, from a
+  -- queued task like the preparation's (sync asks the game which world runs, never inside a hook frame). Returns nothing.
+  function B.syncWorld()
+    X.world.sync()
+  end
+
   -- Everything about a raid that reads game objects, worked out OUTSIDE any hook frame from a queued task (delay 0), and kept
   -- as plain values in the raid's record: the boss level (rec.pre), the raided clan (rec.clan, a counter key made of numbers,
   -- never logged) and, with the gate on, the gate's answer for each boss id of `ids` (rec.gates). The raid is looked up again by

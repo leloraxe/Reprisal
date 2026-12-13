@@ -153,7 +153,12 @@ return function(X)
     local key = G.incidentKey(inc)
     if not key then once("noaddr-init", "raid announced but it has no address to be tracked by"); return end
     local ids = B.bossIds()
-    if X.prep.bossesChecked and #ids == 0 and not B.alphasOn() then return end   -- no boss is switched on: nothing could ever be eligible
+    if X.prep.bossesChecked and #ids == 0 and not B.alphasOn() then
+      -- no boss is switched on: nothing could ever be eligible. The plain raid still rolls on the world's own enhanced values, and
+      -- only the world's sync puts them into cfg (it asks the game which world runs): queued, outside this frame
+      G.later(B.DEFER_MS, B.syncWorld)
+      return
+    end
     local rec = tracker:early(key, { now = X.now() })
     X.stats.inits = X.stats.inits + 1
     X.log("a raid is announced (OnInitialized): its boss level, clan and gate are prepared now, the faction is not known yet")
