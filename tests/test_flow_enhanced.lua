@@ -199,6 +199,38 @@ T.test("EN an alpha raid is enhanced whatever the chance: its size is rolled bef
   T.eq(h2.arrayGrew(inc2), 0)
 end)
 
+T.test("EN a random-boss raid that is enhanced: the boss clan's kinds spread over the grown wave, the boss in slot 1, the goons raised across it, the loot on its death", function()
+  local w = F.lworld()
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\n" .. F.RANDOM .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 50") })
+  local c = M.script({ 0.0 })   -- the boss: the first eligible one (Victor, the Labman); the size: +50% (m 1.5, the only value up to +50%)
+  local G3 = "Invader_Group_NPC_Grade3_Labman"
+  local inc, seen = F.playAnnounced(h, w, NINJA, { 4, 6, 8 }, "Male_Ninja01", 39)
+  T.eq(c.calls, 2, "the boss draw and the size: a certain chance draws nothing")
+  T.eq(#seen[1], 6); T.eq(#seen[2], 9); T.eq(#seen[3], 12, "the game's 4, 6 and 8 grown by x1.5")
+  T.eq(memberCountOf(inc), 12)
+  local function turnedOver(wave, n, level)   -- the boss clan's kinds laid over the n slots of the grown wave, in turn
+    local flat = {}
+    for _, r in ipairs(M.invaderRows) do
+      if r[2] == G3 and r[3] == wave then for _, k in ipairs(r[4]) do for _ = 1, k[3] do flat[#flat + 1] = k[1] .. "/" .. level .. "/" .. k[2] end end end
+    end
+    local out = {}
+    for i = 1, n do out[i] = flat[(i - 1) % #flat + 1] end
+    return out
+  end
+  T.eq(table.concat(seen[1], " "), table.concat(turnedOver(1, 6, 39), " "), "wave 1: the Labman's kinds over the six slots")
+  T.eq(table.concat(seen[2], " "), table.concat(turnedOver(2, 9, 39), " "), "wave 2: over the nine slots")
+  local last = turnedOver(3, 12, 43)   -- the last wave's goons at the escort level
+  last[1] = "GYM_BlackGriffon/52/no"
+  T.eq(table.concat(seen[3], " "), table.concat(last, " "), "wave 3: the boss in slot 1, Labman goons raised across all twelve slots")
+  T.contains(h.logText(), "goons: 11 of 11 raised to 43")
+  T.eq(#h.linesWith("raid turned to Labman"), 3)
+  T.contains(h.logText(), "raid turned to Labman: wave 3, 12 members from " .. G3 .. " wave 3")
+  T.eq(#h.linesWith("enhanced raid: boss raid"), 1)
+  h.dead(inc, "GYM_BlackGriffon"); M.runOnce()
+  T.eq(#h.linesWith("loot granted"), 1, "the death of the boss still pays its loot, once")
+  T.contains(h.logText(), "loot granted: bracket 50 (boss level 52")
+end)
+
 T.test("EN a negotiator's visit never rolls and never grows", function()
   local w = world()
   local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.enhancedChance = 1.0\ncfg.raidSizeMax = 300") })
