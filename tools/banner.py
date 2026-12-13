@@ -4,6 +4,7 @@
 - reprisal-header (1300 x 372): the Nexus "Header". No text (the page writes its own title over the left and bottom, and a phone
   shows only x 208-1092), so the emblem sits between x 700 and 1090.
 Usage: python3 tools/banner.py [output folder]   (default: assets/showcase/). Needs Fira Sans and rsvg-convert."""
+import math
 import subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -127,8 +128,39 @@ def _tile(k, x, y, sz):
             'preserveAspectRatio="xMidYMid slice"/>' % (k, x + p, y + p, sz - 2 * p, sz - 2 * p, k, x + p, y + p, sz - 2 * p, sz - 2 * p, k))
 
 
-def banner():
-    """The backdrop is banner-backdrop.jpg: the frame at 1:05 of PK's recording of Bjorn's raid (2026-12-06 21:58), cut to
+# The animation's selection (PK, 2026-12-12: "the boss icon should get selected exactly like in GG, with the theme of Reprisal, and it
+# swaps the image to the human trainer and a text appears telling whose boss it is"): Growing Grounds' tools/banner/banner.json
+# selection, one tile after the other; a selected boss tile turns like a card to its trainer (banner-bosses/trainer-*.png, the
+# game's tower fight intro pictures, tools/boss_icons.py) and back; under the row, in the accent, the trainer, then their Pal in white,
+# as the game names the tower fight.
+WHO = [("Zoe", "Grizzbolt"), ("Lily", "Lyleen"), ("Axel", "Orserk"), ("Marcus", "Faleris"), ("Victor", "Shadowbeak"),
+       ("Saya", "Selyne"), ("Bjorn", "Bastigor"), ("Alpha", "Pal raids")]
+SEL = dict(grow=0.16, dim_idle=0.62, glow=0.55, glow_blur=14, outline=(3.0, 4.5), fade=0.18)   # GG's values; outline from this tile's 3
+LINE = dict(size=54, gap=44, weight=700, rise=10)                                              # GG's line
+TURN = ((0.20, 0.36), (0.80, 0.94))     # the tile turns to the trainer, then back, in these parts of its selection
+
+
+def ease(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def _turned(u):
+    """0: the Pal's face, 1: the trainer's; the card turn's progress at u, the part of the tile's selection gone by."""
+    (a, b), (c, d) = TURN
+    return ease((u - a) / (b - a)) if u < c else 1 - ease((u - c) / (d - c))
+
+
+def _trainer(who, x, y, sz):
+    p = 6
+    return ('<clipPath id="ct-%s"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f"/></clipPath>'
+            '<image href="banner-bosses/trainer-%s.png" x="%.1f" y="%.1f" width="%.1f" height="%.1f" clip-path="url(#ct-%s)" '
+            'preserveAspectRatio="xMidYMid slice"/>' % (who, x + p, y + p, sz - 2 * p, sz - 2 * p, who, x + p, y + p, sz - 2 * p, sz - 2 * p, who))
+
+
+def banner(t=None, step=None):
+    """The banner; with t (seconds into the loop) and step (seconds per tile), one frame of the animation: the selection, the
+    turned tile and the line under the row (the group rises to make room for the line). The backdrop is banner-backdrop.jpg: the frame at 1:05 of PK's recording of Bjorn's raid (2026-12-06 21:58), cut to
     1400 x 788 at (280, 190) (inside the HUD's side lists, under the boss bar), scaled to 1920 x 1080, blurred (sigma 5), then
     shaded here in the mod's wine red."""
     W, H, L = 1920, 1080, LAYOUT
@@ -139,7 +171,9 @@ def banner():
     mw = (EMBLEM_BOX[2] - EMBLEM_BOX[0]) * ms
     group = mw + L["mark_gap"] + L["word_w"]
     row = len(TILES) * L["icon"] + (len(TILES) - 1) * L["icon_gap"]
-    top = (H - (mh + L["tag_gap"] + L["tag_size"] + L["icon_gap_above"] + L["icon"])) / 2
+    k, u = (-1, 0.0) if t is None else (int(t // step) % len(TILES), (t % step) / step)
+    extra = 0 if t is None else LINE["gap"] + LINE["size"]
+    top = (H - (mh + L["tag_gap"] + L["tag_size"] + L["icon_gap_above"] + L["icon"] + extra)) / 2
     x0 = (W - group) / 2
     o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">' % (W, H, W, H),
          '<defs><radialGradient id="shade" cx="50%%" cy="47%%" r="72%%"><stop offset="0" stop-color="%s" stop-opacity="0.48"/>'
@@ -149,7 +183,8 @@ def banner():
          '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>',
          '<filter id="soft" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="12"/>'
          '<feOffset dy="10"/><feComponentTransfer><feFuncA type="linear" slope="0.6"/></feComponentTransfer>'
-         '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>',
+         '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>',
+         '<filter id="glow" x="-50%%" y="-50%%" width="200%%" height="200%%"><feGaussianBlur stdDeviation="%s"/></filter></defs>' % SEL["glow_blur"],
          '<image href="banner-backdrop.jpg" x="0" y="0" width="%d" height="%d" preserveAspectRatio="xMidYMid slice"/>' % (W, H),
          '<rect width="%d" height="%d" fill="%s" fill-opacity="0.12"/>' % (W, H, BG_IN),
          '<rect width="%d" height="%d" fill="url(#shade)"/>' % (W, H),
@@ -162,11 +197,35 @@ def banner():
              'filter="url(#soft)" xml:space="preserve">%s</text>' % (W / 2, top + mh + L["tag_gap"] + L["tag_size"] * 0.78, L["tag_size"], spans))
     iy = top + mh + L["tag_gap"] + L["tag_size"] + L["icon_gap_above"]
     sz = L["icon"]
-    for j, k in enumerate(TILES):
+    w = 0.0 if t is None else (ease(u / SEL["fade"]) if u < 0.5 else ease((1 - u) / SEL["fade"]))   # the selected tile's weight
+    for j, name in enumerate(TILES):
         x = (W - row) / 2 + j * (sz + L["icon_gap"])
+        cx, cy = x + sz / 2, iy + sz / 2
+        wj = w if j == k else 0.0
+        op = 1.0 if t is None else SEL["dim_idle"] + (1 - SEL["dim_idle"]) * wj
+        o.append('<g transform="translate(%.1f %.1f) scale(%.4f) translate(%.1f %.1f)" opacity="%.3f">'
+                 % (cx, cy, 1 + SEL["grow"] * wj, -cx, -cy, op))
+        if wj > 0.01:
+            o.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s" opacity="%.3f" filter="url(#glow)"/>'
+                     % (x, iy, sz, sz, BOARD["accent"], SEL["glow"] * wj))
+        face = _tile(name, x, iy, sz)
+        if j == k and name != "alpha":
+            turn = _turned(u)
+            if turn >= 0.5:
+                face = _trainer(WHO[j][0], x, iy, sz)
+            face = ('<g transform="translate(%.1f 0) scale(%.4f 1) translate(%.1f 0)">%s</g>'
+                    % (cx, max(0.001, abs(math.cos(math.pi * turn))), -cx, face))
+        ow = SEL["outline"][0] + (SEL["outline"][1] - SEL["outline"][0]) * wj
         o.append('<g filter="url(#lift)"><rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s" fill-opacity="%s"/>%s'
-                 '<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="none" stroke="%s" stroke-opacity="0.6" stroke-width="3"/></g>'
-                 % (x, iy, sz, sz, TILE, TILE_OP, _tile(k, x, iy, sz), x + 1.5, iy + 1.5, sz - 3, sz - 3, ACCENT_SOFT))
+                 '<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="none" stroke="%s" stroke-opacity="%.3f" stroke-width="%.2f"/></g></g>'
+                 % (x, iy, sz, sz, TILE, TILE_OP, face, x + 1.5, iy + 1.5, sz - 3, sz - 3,
+                    ACCENT_SOFT if wj < 0.01 else BOARD["accent"], 0.6 + 0.4 * wj, ow))
+    if t is not None:
+        ly = iy + sz + LINE["gap"] + LINE["size"] * 0.78 + LINE["rise"] * (1 - w)
+        o.append('<text x="%d" y="%.1f" text-anchor="middle" font-family="Fira Sans" font-size="%d" font-weight="%d" opacity="%.3f" '
+                 'filter="url(#soft)" xml:space="preserve"><tspan fill="%s">%s</tspan><tspan fill="%s">%s</tspan></text>'
+                 % (W / 2, ly, LINE["size"], LINE["weight"], w, BOARD["accent"], WHO[k][0], INK,
+                    (" &amp; " if TILES[k] != "alpha" else " ") + WHO[k][1]))
     o.append(corners(W, H, *card_corner(W, H)))
     o.append('</svg>')
     return "\n".join(o) + "\n"

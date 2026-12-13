@@ -21,6 +21,13 @@ ICONS = {   # the seven tower bosses' Pals (Reprisal's bosses, the order of conf
 }
 for _pal in ("ElecPanda", "LilyQueen", "ThunderDragonMan", "Horus", "BlackGriffon", "MoonQueen", "SnowTigerBeastman"):
     ICONS["pal-" + _pal] = f"Pal/Content/Pal/Texture/PalIcon/Normal/T_{_pal}_icon_normal"
+# The seven trainers for the animated banner (PK, 2026-12-12: the selected boss tile "swap the image to the human trainer"): the
+# game's tower fight intro pictures (trainer and Pal together), each cut to a square around the trainer: (picture, centre x,
+# centre y, side) in the picture's pixels, chosen by eye on each picture.
+TRAINERS = {"Zoe": ("Grass", 575, 150, 276), "Lily": ("Forest", 986, 259, 453), "Axel": ("Volcano", 1451, 1320, 560),
+            "Marcus": ("Desert", 1250, 340, 385), "Victor": ("Snow", 1507, 910, 380), "Saya": ("Sakurajima", 971, 590, 420),
+            "Bjorn": ("Viking", 922, 710, 580)}
+TRAINER_SIDE = 320
 FOURCC = {"PF_DXT1": (b"DXT1", 0.5), "PF_DXT5": (b"DXT5", 1.0)}
 
 
@@ -83,6 +90,18 @@ def main():
             print(f"{name:16s} {fmt:12s} {side}")
         except Exception as e:                    # report and go on: one bad icon must not stop the others
             print(f"{name:16s} FAILED {e}", file=sys.stderr)
+    for who, (pic, cx, cy, side) in TRAINERS.items():
+        full = OUT / f"trainer-{who}-full.png"
+        try:
+            decode(full.stem, f"Pal/Content/Pal/Texture/UI/InGame/T_BossDemo_Image_{pic}")
+            img = Image.open(full)
+            img.crop((cx - side // 2, cy - side // 2, cx + side // 2, cy + side // 2)).resize(
+                (TRAINER_SIDE, TRAINER_SIDE), Image.LANCZOS).save(OUT / f"trainer-{who}.png", optimize=True)
+            print(f"trainer-{who:9s} T_BossDemo_Image_{pic} {img.size[0]}x{img.size[1]}")
+        except Exception as e:
+            print(f"trainer-{who:9s} FAILED {e}", file=sys.stderr)
+        finally:
+            full.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
