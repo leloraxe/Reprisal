@@ -38,13 +38,16 @@ return function(X)
       end
       return
     end
-    local map, why = R.parseWorlds(text)
+    local map, why, converted = R.parseWorlds(text)
     if not map then
       unusable = why
       X.log("world settings: world-settings.ini cannot be used (" .. why .. "): config.lua decides for every world, and the file is left as it is")
       return
     end
     worlds = map
+    for _ = 1, converted or 0 do
+      X.log("world settings: a world had alphas off on the older page (Alphas per raid: Off): its alpha chance is 0% now")
+    end
   end
 
   -- What the page shows for a world, and whether these are the world's own values (false: those of config.lua).

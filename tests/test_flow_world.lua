@@ -27,6 +27,27 @@ end
 
 local function baseCfg() return { chanceStart = 0.05, chanceStep = 0.05, maxLevel = 100, minLevel = 20, requireBeaten = true, announce = false } end
 
+T.test("W2 a world that had alphas off on the older page (alphaCount=0) reads 0% alpha chance, one note for it, never its key; a world with alphaCount=2 keeps its chance", function()
+  local dir = freshDir("w2-oldalpha")
+  local other = "000000000000000000000000000000AA"
+  local f = assert(io.open(dir .. "/world-settings.ini", "wb"))
+  f:write(iniOf(WORLD_ID, { "alphaCount=0", "alphaChancePercent=15", "alphaUpTo=0" }) .. iniOf(other, { "alphaCount=2", "alphaChancePercent=15" }))
+  f:close()
+  local W, logs = loneWorld(dir, baseCfg(), WORLD_ID)
+  local shown, own = W.get(WORLD_ID)
+  T.eq(own, true); T.eq(shown.alphaChancePercent, 0, "alphas stay off")
+  T.eq(W.get(other).alphaChancePercent, 15, "alphaCount=2: the chance is kept")
+  local notes = 0
+  for _, l in ipairs(logs) do
+    if l:find("alphas off on the older page", 1, true) then notes = notes + 1 end
+    T.notContains(l, WORLD_ID)
+  end
+  T.eq(notes, 1, "one note, for the one converted world")
+  local cfg = baseCfg()
+  local W2 = loneWorld(dir, cfg, WORLD_ID)
+  T.eq(W2.sync(), true); T.eq(cfg.alphaChance, 0, "the raid code reads 0")
+end)
+
 T.test("W2 a world with settings of its own: they replace config.lua's six values at the raid's preparation, with one log line", function()
   local ini = iniOf(WORLD_ID, { "chanceStartPercent=100", "chanceStepPercent=0", "maxBossLevel=30", "requireBeaten=0", "announce=0" })
   local w = withWorld(gworld({ { towers = {} } }), WORLD_ID)                -- nobody has beaten Saya: config.lua's gate would say no

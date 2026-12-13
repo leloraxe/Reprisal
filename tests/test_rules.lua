@@ -1677,6 +1677,17 @@ T.test("Z1 the three rows: right after Escort at your level, a chance slider by 
   -- an ini of the older build still carrying alphaCount and alphaUpTo: passed over, never an error
   local withOld = R.parseWorlds("[" .. WID .. "]\nalphaCount=3\nalphaUpTo=0\nraidSizeMaxPercent=90\n")[R.worldKey(WID)]
   T.eq(withOld.alphaCount, nil, "the old key is not kept"); T.eq(R.worldClean(withOld, d).raidSizeMaxPercent, 90)
+  -- alphaCount=0 of the older page ("Alphas per raid: Off") is the new off: an alpha chance of 0%, whatever the chance key says
+  local offW, _, conv = R.parseWorlds("[" .. WID .. "]\nalphaCount=0\nalphaChancePercent=15\nalphaUpTo=0\n")
+  local off = offW[R.worldKey(WID)]
+  T.eq(off.alphaChancePercent, 0, "alphaCount=0 turns the alphas off"); T.eq(R.worldClean(off, d).alphaChancePercent, 0); T.eq(conv, 1)
+  T.eq(off.alphaCount, nil); T.eq(off.alphaUpTo, nil, "the old keys are dropped")
+  local offLate = R.parseWorlds("[" .. WID .. "]\nalphaChancePercent=15\nalphaCount=0\n")[R.worldKey(WID)]
+  T.eq(offLate.alphaChancePercent, 0, "whatever the order of the lines")
+  local on, _, convOn = R.parseWorlds("[" .. WID .. "]\nalphaCount=2\nalphaChancePercent=15\n")
+  T.eq(on[R.worldKey(WID)].alphaChancePercent, 15, "alphaCount=2 keeps the chance"); T.eq(convOn, 0)
+  local none = R.parseWorlds("[" .. WID .. "]\nalphaCount=0\n")[R.worldKey(WID)]
+  T.eq(R.worldClean(none, d).alphaChancePercent, 0, "alphaCount=0 with no chance key: off")
   local old = R.parseWorlds("[" .. WID .. "]\nfightBack=0\n")[R.worldKey(WID)]
   T.eq(old.raidSizeMaxPercent, nil, "an older file has no such key")
   local cd = R.worldDefaults({ enhancedChance = 0.5, raidSizeMax = 150, raidGrowth = true })

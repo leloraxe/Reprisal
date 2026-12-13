@@ -1349,12 +1349,15 @@ end
 
 -- The file's text -> { [world key] = { key = number } } and the number of worlds. A line that is not a world heading or one of
 -- the sixteen keys with a whole number is passed over, and so is everything under a heading that is not a world key. nil and a
--- reason only when the file holds more worlds than the mod will keep.
+-- reason only when the file holds more worlds than the mod will keep. One old key is kept in mind: alphaCount=0 of the older page
+-- ("Alphas per raid: Off") reads as an alpha chance of 0% (the new "off"), whatever alphaChancePercent says; the third result is
+-- the number of worlds converted so (the caller says so once for each, never with the world's key).
 function R.parseWorlds(text)
   if type(text) ~= "string" then return nil, "not a text" end
   local known = {}
   for _, f in ipairs(R.WORLD_FIELDS) do known[f.key] = true end
   local worlds, n, section = {}, 0, nil
+  local oldCount = {}   -- world key -> the alphaCount of the older page
   for raw in (text .. "\n"):gmatch("([^\n]*)\n") do
     local line = raw:gsub("\r$", "")
     local head = line:match("^%[([^%]]*)%]%s*$")
@@ -1367,10 +1370,18 @@ function R.parseWorlds(text)
       end
     elseif section then
       local k, v = line:match("^(%w+)%s*=%s*(%-?%d+)%s*$")
-      if k and known[k] then worlds[section][k] = math.tointeger(tonumber(v)) end
+      if k and known[k] then worlds[section][k] = math.tointeger(tonumber(v))
+      elseif k == "alphaCount" then oldCount[section] = math.tointeger(tonumber(v)) end
     end
   end
-  return worlds, n
+  local converted = 0
+  for key, count in pairs(oldCount) do
+    if count == 0 then
+      worlds[key].alphaChancePercent = 0
+      converted = converted + 1
+    end
+  end
+  return worlds, n, converted
 end
 
 -- { [world key] = the sixteen clean values } -> the file's text: the worlds in key order, the keys in the order of the page.
