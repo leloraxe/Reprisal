@@ -1,4 +1,4 @@
-![Reprisal - Boss Raids: the crown and the name over Bjorn's raid in motion, the promise, and the seven tower bosses' Pals with the alpha skull](https://raw.githubusercontent.com/leloraxe/Reprisal/5d8db40/assets/showcase/reprisal-banner.webp)
+![Reprisal - Boss Raids: the crown and the name over Bjorn's raid in motion, the promise, and the seven tower bosses' Pals, each turning to its trainer, with the alpha skull](https://raw.githubusercontent.com/leloraxe/Reprisal/0a64662/assets/showcase/reprisal-banner.webp)
 
 Your base has been raided a hundred times by the same opponents. Now, one day, their boss comes too. Reprisal lets a raid on your base bring a tower boss with its own clan's men, or an alpha in a raid of Pals, at a level that matches your base, and puts the loot straight into your inventory when it falls.
 
