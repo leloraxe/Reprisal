@@ -667,7 +667,8 @@ end
 
 -- One wave start of one raid. ctx: row (the chosen row name, text), now (seconds), resetAfter (seconds),
 -- total (waves of the group, or nil when unknown), fresh (true when the caller saw this is the FIRST wave of a raid: the
--- incident holds no handle yet; nil/false when unknown or not). The wave is only COUNTED here: whether the raid gets its boss
+-- incident holds no handle yet; nil/false when unknown or not; it restarts a record only when that one has no known group size or has
+-- played its last wave). The wave is only COUNTED here: whether the raid gets its boss
 -- is decided apart (boss.lua decide, then R.takeBossTurn).
 -- Returns the record and a restart reason: nil, or "first wave" / "other row" / "idle" when an older record under the same key
 -- was dropped because this fire starts a new raid. A record made by the OnInitialized hook (wave 0) is adopted, not restarted.
@@ -677,7 +678,9 @@ function Tracker:step(key, ctx)
   if rec then
     if rec.wave == 0 then
       if ctx.now - rec.lastAt > ctx.resetAfter then restart = "idle" end
-    elseif ctx.fresh then restart = "first wave"
+    -- an empty handle list is the first wave of a raid only when the older record is a finished raid: the bodies of the wave before
+    -- are removed after a few seconds and each one takes its handle with it, so the list can be empty at wave 2 of the same raid
+    elseif ctx.fresh and (not rec.total or rec.wave >= rec.total) then restart = "first wave"
     elseif rec.row ~= ctx.row then restart = "other row"
     elseif ctx.now - rec.lastAt > ctx.resetAfter then restart = "idle" end
   end

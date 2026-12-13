@@ -224,6 +224,33 @@ T.test("EN the settings of a world: its chance, size and growth reach the raid (
   T.contains(h2.logText(), "enhancedChance=0 raidSizeMax=0 raidGrowth=false")
 end)
 
+T.test("EN a raid whose bodies are gone at wave 2 (an empty handle list) is still one raid: counted once, one chance roll, the size kept; a boss raid too", function()
+  -- a plain raid (a faction with no boss), the chance in between: the roll says yes once, the size is rolled once
+  local w = world()
+  local h = M.boot({ world = w, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.enhancedChance = 0.5\ncfg.raidSizeMax = 100") })
+  local c = M.script({ 0.2, 0.999, 0.01, 0.01 })   -- the roll, the size (+100%); a second roll would draw again
+  local inc = announced(h, w, rowOf(w, "Invader_Group_NPC_Grade3_Sorajima"), M.crowd(3))
+  h.wave(inc); T.eq(#h.members(inc), 6)
+  M.refill(inc, M.crowd(4), { handles = 0 }); h.wave(inc)
+  T.eq(#h.members(inc), 8, "wave 2 keeps wave 1's size (x2)")
+  M.refill(inc, M.crowd(5), { handles = 0 }); h.wave(inc)
+  T.eq(#h.members(inc), 10)
+  T.eq(c.calls, 2, "one chance roll and one size roll for the raid")
+  T.eq(#h.linesWith("enhanced raid: roll"), 1); T.eq(#h.linesWith("raid counted (no boss for its faction)"), 1, "counted once for its clan")
+  T.eq(#h.linesWith("older record"), 0, "no record was dropped")
+  -- a boss raid: the same, one record, the boss at its last wave
+  local w2 = world()
+  local h2 = M.boot({ world = w2, config = cfgSource(ALL7 .. "\n" .. NOGATE .. "\ncfg.raidSizeMax = 100") })
+  local c2 = M.script({ 0.99 })
+  local inc2 = announced(h2, w2, NINJA, M.crowd(5))
+  h2.wave(inc2)
+  M.refill(inc2, M.crowd(7), { handles = 0 }); h2.wave(inc2)
+  M.refill(inc2, M.crowd(9), { handles = 0 }); h2.wave(inc2)
+  T.eq(#h2.members(inc2), 18); T.eq(h2.members(inc2)[1], "GYM_MoonQueen/52/no")
+  T.eq(#h2.linesWith("older record"), 0); T.eq(c2.calls, 1, "one size roll")
+  T.contains(h2.logText(), "wave 3/3")
+end)
+
 T.test("EN the size is rolled once per raid: +50% at the floor, the maximum honoured, kept for every wave, one line", function()
   local function run(max, draws)
     local w = world()

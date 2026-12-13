@@ -294,7 +294,9 @@ T.test("R1 the first wave of a raid (no handle yet) starts the count again, same
   local h = M.boot({ world = w })
   local inc = raid(w)
   M.refill(inc, M.crowd(5)); h.wave(inc)
-  M.refill(inc, M.crowd(7)); h.wave(inc)                    -- wave 2 of a raid that then stops
+  M.refill(inc, M.crowd(7)); h.wave(inc)
+  M.refill(inc, M.crowd(9)); h.wave(inc)                    -- the last wave of a raid, its boss placed
+  T.contains(h.members(inc)[1], "GYM_MoonQueen")
   M.clock = M.clock + 240
   M.refill(inc, M.crowd(5), { handles = 0 }); h.wave(inc)   -- the same key shows a first wave: a new raid
   T.contains(h.logText(), "an older record under this raid's key was dropped (first wave)")
@@ -302,7 +304,7 @@ T.test("R1 the first wave of a raid (no handle yet) starts the count again, same
   T.notContains(h.members(inc)[1], "GYM_", "wave 2 of 3 of the new raid")
   M.refill(inc, M.crowd(9)); h.wave(inc)
   T.contains(h.members(inc)[1], "GYM_MoonQueen")
-  T.eq(bossWrites(), 1)
+  T.eq(bossWrites(), 2)
 end)
 
 T.test("R1 a handle list that cannot be read changes nothing: the object name still tells raids apart", function()

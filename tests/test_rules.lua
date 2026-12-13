@@ -166,8 +166,10 @@ end)
 
 T.test("R1 a first wave under an existing key is a new raid, whatever the row and the clock say", function()
   local tr = R.newTracker()
-  step(tr, "a"); step(tr, "a")                              -- wave 2 of a raid, then the same key shows a first wave
-  local rec, act, why = step(tr, "a", { fresh = true, now = 1005 })
+  step(tr, "a"); step(tr, "a")                              -- wave 2 of 3: its bodies are gone, the list is empty: still the same raid
+  local mid, _, midWhy = step(tr, "a", { fresh = true, now = 1003 })
+  T.eq(mid.wave, 3, "an empty list at a middle wave is the same raid"); T.eq(midWhy, nil)
+  local rec, act, why = step(tr, "a", { fresh = true, now = 1005 })   -- the raid's last wave is played: now a first wave is a new raid
   T.eq(rec.wave, 1, "same key, same row, 5 s later: still a new raid"); T.eq(why, "first wave"); T.eq(act, "count")
   local r2, a2, w2 = step(tr, "a", { fresh = false, now = 1010 })
   T.eq(r2.wave, 2); T.eq(w2, nil, "a later wave (fresh = false) restarts nothing")
@@ -181,6 +183,9 @@ T.test("R1 a first wave under an existing key is a new raid, whatever the row an
   acts = {}
   for i = 1, 3 do local _, a = step(tr2, "k", { now = 1100 + i, fresh = (i == 1) }); acts[#acts + 1] = a end
   T.eq(table.concat(acts, ","), "count,count,boss", "raid 2 wave 3 of 3 holds its boss")
+  local un = R.newTracker()
+  step(un, "u", { total = false }); local _, _, whyU = step(un, "u", { total = false, fresh = true })
+  T.eq(whyU, "first wave", "a group whose size is unknown: the sign alone decides")
   local _, _, why4 = step(tr2, "z", { fresh = true })
   T.eq(why4, nil, "a first wave with no record before it restarts nothing")
 end)
