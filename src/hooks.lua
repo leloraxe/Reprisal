@@ -325,16 +325,27 @@ return function(X)
     end
   end
 
-  -- Every dead raider's body goes after cfg.bodySeconds (0: the bodies stay), from a queued task: the death frame still reads its damage.
+  -- Every dead raider's body goes after cfg.bodySeconds (0: the bodies stay), from a queued task: the death frame still reads its
+  -- damage. Over its last G.FADE_SECONDS the game's own fade lowers its opacity for every player, and its life span is cut to
+  -- end with the fade; the first life span stays when the fade cannot be sent, so the body still goes at its time. The fade
+  -- task holds the body up to bodySeconds: it acts only on the same object (address and name, as onDead counts a death), never
+  -- on another that took a freed address.
   local function removeBody(actor, key)
     if cfg.bodySeconds <= 0 then return end
     local seconds = cfg.bodySeconds
+    local fade = math.min(G.FADE_SECONDS, seconds)
+    local id = G.incidentKey(actor)
     G.later(B.DEFER_MS, function()
-      if G.removeBodyAfter(actor, seconds) then
-        once("body-" .. key, "raid bodies: each dead raider of this raid goes " .. seconds .. " s after its death")
-      else
+      if not G.removeBodyAfter(actor, seconds) then
         once("nobody-" .. key, "raid bodies: a body could not be given its life span, it stays")
+        return
       end
+      once("body-" .. key, "raid bodies: each dead raider of this raid goes " .. seconds .. " s after its death, fading out over its last " .. fade .. " s")
+      G.later((seconds - fade) * 1000, function()
+        if not G.valid(actor) or G.incidentKey(actor) ~= id then return end
+        if G.fadeOut(actor) and G.removeBodyAfter(actor, fade) then return end
+        once("nofade-" .. key, "raid bodies: a body could not fade out, it goes at its time without the fade")
+      end)
     end)
   end
 

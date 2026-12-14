@@ -225,7 +225,8 @@ return {
   -- RAID BODIES (PK, 2026-12-05: "in raids, their dead body should fade out and unload on death"). Seconds a dead raider's
   -- body stays before the game removes it, for every raid of human factions and of Pals, boss included: 0 to 600; 0 = the
   -- game's own behaviour (bodies stay). The drop on the ground is a separate object and stays. The removal is the engine's
-  -- (the actor's life span), sent to every player; the game has no fade of its own for it.
+  -- (the actor's life span), sent to every player. Over its last second the body fades out with the game's own fade
+  -- (FadeOut, the one the game plays on a character), sent to every player too (PK, 2026-12-13: "Oui il fade out!").
   bodySeconds = 5,
 
   -- THE LOOT BONUS (PK, 2026-12-07). Every amount of the loot Reprisal gives at a boss's or an alpha's death grows by this percent,

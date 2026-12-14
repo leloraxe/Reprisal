@@ -231,7 +231,7 @@ end
 
 function M.newWorld(opts)
   opts = opts or {}
-  local w = { byClass = {}, paths = {}, hooks = {}, functions = {}, incidents = {}, bases = {}, players = {}, managerCalls = {}, grants = {}, cards = {}, lifespans = {} }
+  local w = { byClass = {}, paths = {}, hooks = {}, functions = {}, incidents = {}, bases = {}, players = {}, managerCalls = {}, grants = {}, cards = {}, lifespans = {}, fades = {} }
 
   function w.add(classes, obj)
     if type(classes) == "string" then classes = { classes } end
@@ -613,8 +613,15 @@ function M.newWorld(opts)
     local sp = { CharacterID = fname(id) }
     local ip = newObject("PalIndividualCharacterParameter", { SaveParameter = sp })
     local comp = newObject("PalCharacterParameterComponent", { IndividualParameter = ip })
+    -- the game's visual effects of a character (AddVisualEffect: the effect id, then its parameter struct); w.noFade leaves none
+    local vfx = not w.noFade and newObject("PalVisualEffectComponent", {
+      AddVisualEffect = function(self, effect, params)
+        if math.type(effect) ~= "integer" then error("AddVisualEffect needs an integer effect id") end
+        if type(params) ~= "table" then error("AddVisualEffect needs its parameter struct") end
+        w.fades[#w.fades + 1] = { id = id, effect = effect, inFrame = M.inFrame == true, after = #w.lifespans }
+      end }) or nil
     local actor
-    actor = newObject("BP_Character", { CharacterParameterComponent = comp,
+    actor = newObject("BP_Character", { CharacterParameterComponent = comp, VisualEffectComponent = vfx,
       SetLifeSpan = function(self, seconds)
         if math.type(seconds) ~= "float" then error("SetLifeSpan needs a float") end
         w.lifespans[#w.lifespans + 1] = { id = id, seconds = seconds, inFrame = M.inFrame == true }

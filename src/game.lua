@@ -965,6 +965,18 @@ return function(X)
     return ok
   end
 
+  -- The game's own fade of a character: EPalVisualEffectID FadeOut (4), whose BP_VisualEffect_Fadeout lowers its opacity over
+  -- G.FADE_SECONDS (its Time, 1 s by default). The component sends it to the server, then to every player (AddVisualEffect_ToALL).
+  -- Seen on a dead raider on the server, 2026-12-13 (PK: "Oui il fade out!"). Called from a queued task. True when the call went
+  -- through; on a dedicated server it returns nothing, as the game's own call does.
+  G.FADE_SECONDS, G.FADE_OUT = 1, 4
+  function G.fadeOut(actor)
+    local comp = G.readObj(actor, "VisualEffectComponent")
+    if not comp then return false end
+    local ok = pcall(function() comp:AddVisualEffect(G.FADE_OUT, {}) end)
+    return ok
+  end
+
   function G.characterId(actor)
     local comp = G.readObj(actor, "CharacterParameterComponent")
     if not comp then return nil end
