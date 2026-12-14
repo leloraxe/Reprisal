@@ -1,0 +1,25 @@
+Reprisal - Boss Raids 0.4.0-beta — bigger raids, alphas spread over the waves, bodies that fade
+
+New
+- Enhanced raids: half the raids (50% by default) bring more of the game's own raiders in every wave, by a size rolled once per raid from +50% up to +100% by default (up to +300% if you like; at most 40 raiders in a wave). A boss raid, with a tower boss or alphas, is always enhanced. The tower boss stays one of a kind: only its men, the alphas and the raiding Pals grow.
+- Four new World Settings rows, seventeen in all: "Enhanced raid chance" (0% to 100%), "Enhanced raid size, up to" (+50% to +300%), "Enhanced raid grows with your base" (Off by default; On, the waves also grow with the raid's level) and "Enhanced boss raids" (On by default; Off, a boss raid rolls the enhanced chance like any raid).
+- Dead raiders' bodies now fade out over their last second with the game's own fade, for every player, instead of popping away.
+
+Changed
+- How many alphas a raid of Pals brings follows its size, by chance: a raid grown by +70% brings one alpha and a 70% chance of a second, one grown by +100% brings two, up to four. The rows "Alphas per raid" and "Up to that many alphas" are gone; a hosted world that had alphas Off keeps them off. On a dedicated server, alphaCount and alphaUpTo in config.lua are now ignored: to keep alphas off, set alphas = false or alphaChance = 0.
+- Each alpha draws its own wave, from the first wave up to wave 4, so two can share a wave and none is forced to the end.
+- The alphas' chance per raid of Pals is 20% by default (was 15%).
+
+Fixed
+- A raid whose first wave was all killed, with the bodies gone before the next wave, could be counted again as a new raid: its waves were then counted one behind, and its tower boss or alphas could be missed. It now stays one raid.
+
+Installing
+Install on the dedicated server, or in the game of the player who hosts the world, with a compatible Palworld UE4SS loader (tested with the Palworld UE4SS build 2281fa31). Players who join need nothing. Copy the Reprisal folder into the loader's Mods folder and restart. When updating, keep world-settings.ini and reprisal-state.txt, and copy your own edits into the new config.lua. Made for Palworld 1.0.5.
+
+Validation
+Seen on a dedicated server with one player, through Wine, on 13 December 2026, with every raid enhanced at +100%: a raid of Pals and two Ninja raids with their waves doubled (9 to 18, 6 to 12, 10 to 20), the extra raiders spawning, marching, fighting back and ending their waves; a Ninja raid led by Saya at level 75, the one boss among the 20 raiders of its last wave, killed, her loot counted into the inventory; dead raiders fading out. Automated checks: 471 tests under two Lua versions, and 701 deliberate breaks of the code, each caught by its test. Not yet seen in game: the four new World Settings rows in a hosted world, Enhanced boss raids set to Off, alphas in an enhanced raid, the enhanced raid with its release values (50%, +50% to +100%), Lily as a raider, a world with several players.
+
+We'd love your comments, raid stories and bug reports so we can look into them and improve Reprisal:
+https://www.nexusmods.com/palworld/mods/6183?tab=posts
+https://www.curseforge.com/palworld/lua-code-mods/reprisal-boss-raids
+https://github.com/leloraxe/Reprisal/issues

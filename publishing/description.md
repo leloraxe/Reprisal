@@ -7,11 +7,12 @@
 - **Tower bosses raid your base:** Zoe, Lily, Axel, Marcus, Victor, Saya and Bjorn, each with their own clan.
 - **No spoilers:** a boss comes only once your guild has beaten its tower.
 - **Alphas in raids of Pals:** alphas from the map, and their drop twice.
+- **Bigger raids:** half the raids bring more raiders in every wave, every boss raid too.
 - **Scaled to your base:** the boss's level follows your players, your Pals and your base.
 - **Rare, then it comes:** every raid raises the boss chance.
 - **Loot into your inventory:** gold, manuals, spheres, souls and rarer finds.
 - **Raiders fight back:** shoot them on their way in and they turn on you.
-- **Fifteen settings:** in the game's World Settings, or config.lua on a server.
+- **Seventeen settings:** in the game's World Settings, or config.lua on a server.
 
 ## Tower bosses come with their clan
 
@@ -19,7 +20,11 @@ Zoe, Lily, Axel, Marcus, Victor, Saya and Bjorn can each lead a raid of their ow
 
 ## Raids of Pals bring alphas
 
-Alphas found on the map join a raid of Pals in wave 4: one by default, up to four if you like, at their own 15% chance per raid. Each drops what it drops on the map, and Reprisal gives that drop a second time.
+Alphas found on the map join a raid of Pals at their own 20% chance per raid. The bigger the raid, the more alphas: one or two at the default sizes, up to four in the biggest raids. Each draws its own wave, so two can share one and they do not all wait for the end. Each drops what it drops on the map, and Reprisal gives that drop a second time.
+
+## Raids come bigger
+
+Half the raids are enhanced: every wave brings more of the game's own raiders, +50% to +100% by default, up to +300% if you want a siege. A boss raid is always enhanced. The tower boss stays one of a kind: only its men, the alphas and the raiding Pals grow.
 
 ## The boss is scaled to you
 
@@ -29,7 +34,7 @@ Its level follows the players in the base, the strongest third of their Pals and
 
 ## Rare at first, then it comes
 
-Every raid on your guild's bases raises the boss chance by 10%, and a boss brings it back to 0%. The chance is kept across restarts.
+Every raid on your guild's bases raises the boss chance by 10%, and a tower boss brings it back to 0%; alphas leave it as it is. The chance is kept across restarts.
 
 ## Loot straight into your inventory
 
@@ -40,14 +45,14 @@ For your guild's members in the base or near the boss: gold, Dog Coins, Training
 Each one optional:
 
 - Raiders you shoot on their way in stop and fight back, then march on once nobody is near them.
-- Dead raiders' bodies fade after a few seconds; loot bags stay.
-- The negotiator asks three times as much to call off a boss raid, and when he does, a boss is coming.
+- Dead raiders' bodies fade out after a few seconds, with the game's own fade, so a big raid leaves no pile behind; loot bags stay.
+- The negotiator asks three times as much to call off a raid that rolled a boss: a high price is your warning.
 
-## Fifteen settings
+## Seventeen settings
 
-In a world a player hosts, fifteen rows named **Reprisal: ...** sit under **Enable Raid Events** in the game's World Settings: the boss chance and its gain per raid, the highest boss level and a level bonus, only bosses already beaten, the boss raid message, the negotiator's price, Random boss, the alphas' chance, how many come and from where, the escort's level, raiders fighting back, and a loot bonus. A dedicated server reads `config.lua`.
+In a world a player hosts, seventeen rows named **Reprisal: ...** sit under **Enable Raid Events** in the game's World Settings: the boss chance and its gain per raid, the highest boss level and a level bonus, only bosses already beaten, the boss raid message, the negotiator's price, Random boss, the alphas' chance and their region, the escort's level, the enhanced raid (its chance, its size, whether it grows with your base, and whether boss raids are always enhanced), raiders fighting back, and a loot bonus. A dedicated server reads `config.lua`.
 
-![The first eight World Settings rows with their defaults: boss chance after a boss raid 0%, chance gained per raid 10%, highest boss level 100, boss level bonus +0%, only bosses you have beaten On, boss raid message On, boss raid cancel price 300%, random boss Off.](https://raw.githubusercontent.com/leloraxe/Reprisal/aae5982/assets/showcase/reprisal-settings.png)
+![The game's World Settings list with Reprisal's rows over a blurred raid: boss chance after a boss raid 0%, chance gained per raid 10%, highest boss level 100, boss level bonus +0%, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Reprisal/3455c48/assets/showcase/reprisal-settings-list.png)
 
 ## Install in 3 steps
 
@@ -65,10 +70,10 @@ Works in single player, in co-op and on a dedicated server. Made for Palworld 1.
 
 ## Inspired by
 
-[Tower Boss Base Raid](https://www.nexusmods.com/palworld/mods/3176) by tedious26 first brought the tower bosses into base raids. Reprisal takes the idea its own way: a Lua mod that runs where the world runs with no PalSchema and no data table written, a boss only once your guild has beaten its tower, a level read from your base and your Pals, the boss leading its own clan in the raid's last wave, loot into your inventory, and alphas for raids of Pals. Go give the original some love too.
+[Tower Boss Base Raid](https://www.nexusmods.com/palworld/mods/3176) by tedious26 first brought the tower bosses into base raids. Reprisal takes the idea its own way: a Lua mod that runs where the world runs with no PalSchema and no data table written, a boss only once your guild has beaten its tower, a level read from your base and your Pals, the boss leading its own clan in the raid's last wave, loot into your inventory, alphas for raids of Pals, and bigger raids. Go give the original some love too.
 
 ## Share your experience
 
-Tell us about your raids! Which boss came, how the fight went, what you got: leave a comment, share a clip, or report a bug on the Bugs tab or on [GitHub](https://github.com/leloraxe/Reprisal/issues), with your reprisal.log if something went wrong, so we can look into it and patch it.
+Tell us about your raids! Which boss came, how the fight went, what you got: leave a comment, share a clip, or report a bug here or on [GitHub](https://github.com/leloraxe/Reprisal/issues), with your reprisal.log if something went wrong, so we can look into it and patch it.
 
 *Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published modifications and reuse require permission.*

@@ -1,6 +1,6 @@
 # Reprisal - Boss Raids
 
-**Beta, 0.3.0-beta.** A Palworld mod (UE4SS Lua) for single player, co-op and dedicated servers. It
+**Beta, 0.4.0-beta.** A Palworld mod (UE4SS Lua) for single player, co-op and dedicated servers. It
 runs where the world runs: your own game in single player or in a world you host, or the dedicated server. Players who
 join need nothing. It needs no PalSchema and writes
 no data table. Tested with Palworld 1.0.5 and the Palworld UE4SS build 2281fa31.
@@ -13,7 +13,12 @@ Raids on your bases can now bring a boss:
   item), and Reprisal gives the same drop again. How many alphas a raid brings follows its size, by chance: a raid
   grown by +70% brings 1 alpha and a 70% chance of a 2nd, one grown by +100% brings exactly 2, up to 4. Each alpha comes in a wave of its own
   draw (from the first wave to the last alpha wave), so two can share a wave and none is forced to the end. A raid of Pals rolls once at the alphas' own fixed chance
-  (`alphaChance`, 15% by default), not the rising boss chance, and each alpha drops its own loot.
+  (`alphaChance`, 20% by default), not the rising boss chance, and each alpha drops its own loot.
+- **Enhanced raids bring more raiders.** Half the raids (`enhancedChance`, 50% by default) are enhanced: every wave
+  brings more of the game's own raiders, by a size rolled once per raid between +50% and `raidSizeMax` (+100% by default,
+  up to +300%; at most 40 raiders in a wave). A boss raid is always enhanced (`enhancedBoss`). `raidGrowth` (off by
+  default) also grows the waves with the raid's level. The tower boss is never multiplied: only its men, the alphas and
+  the raiding Pals.
 - **The boss is scaled to you.** Its level follows the players in the base, the strongest third of their Pals and the
   base level, plus the boss level bonus (`levelBonus`, +0% to +100%, +0% by default), kept between `minLevel` (20) and
   `maxLevel` (100 by default, above the game's own cap of 80). The other
@@ -30,7 +35,7 @@ Raids on your bases can now bring a boss:
 ## How a boss comes
 
 - A raid needs a player in the base: the game sends none to an empty base.
-- Every raid on a guild's bases raises that guild's boss chance by 10% (`chanceStep`). The first raid after a boss is at
+- Every raid on a guild's bases raises that guild's boss chance by 10% (`chanceStep`). The first raid after a tower boss is at
   0% (`chanceStart`). The chance is kept across restarts.
 - **Regional** by default (`bossChoice = "faction"`): the game picks the raiders from your base's region, and they bring
   that region's boss. **Random** (`bossChoice = "random"`): any boss your guild has beaten can come, anywhere, and the
@@ -51,15 +56,14 @@ Raids on your bases can now bring a boss:
   sends him before his raid, so the boss roll of that raid is made when he stands: a hit raises his price, and the raid
   then uses that roll. A human raid brings its tower boss; a raid of Pals brings its alphas, whatever their own chance. A
   raised price does not promise a boss: the raid must still have an eligible one. Still being tested.
-- **Enhanced raids**: a raid can bring more raiders in every wave, rolled once per raid (`enhancedChance`, 50% by default; `raidSizeMax`, up to +100%
-  by default). A boss raid, a tower boss or alphas, is always enhanced; `enhancedBoss = false` (the row "Reprisal: Enhanced boss raids") makes it roll
-  the same chance as any raid, and a raid of Pals that is not enhanced brings 1 alpha.
+- `enhancedBoss = false` (the row "Reprisal: Enhanced boss raids") makes a boss raid roll the enhanced chance like any
+  raid; a raid of Pals that is not enhanced brings 1 alpha.
 - A negotiator option (`negotiator`: `"on"` by default, or `"off"` to send him away as soon as he stands). The old
   `"pals off"` is read as `"on"`. Still being tested.
 - In a world a player hosts, seventeen values can be set per world in the game's World Settings screen, as rows named
   "Reprisal: ..." under "Enable Raid Events": the boss chance and its gain per raid, the highest boss level, a boss level
   bonus, beaten bosses only, the boss raid message, the cancel price, random boss, the alphas' own chance, alphas from any region, whether the escort is raised to your level (`raiseGoons`), the enhanced raid (its chance, its size and whether it grows with your base, and `enhancedBoss`: whether a boss raid is always enhanced), raiders fight
-  back, and a loot bonus (`lootBonus`, +0% to +200% on every amount). The last one, "Reprisal: Random boss", chooses between Regional (Off, the
+  back, and a loot bonus (`lootBonus`, +0% to +200% on every amount). The row "Reprisal: Random boss" chooses between Regional (Off, the
   default of `config.lua`'s `bossChoice`) and Random (On) for that world. A dedicated server reads `config.lua` (or its own section of
   `world-settings.ini`, if one was copied there).
 
@@ -75,7 +79,8 @@ Raids on your bases can now bring a boss:
 4. Restart. Settings are in `config.lua`; the log is `reprisal.log` in the mod folder.
 
 When updating, keep `world-settings.ini` and `reprisal-state.txt` (the guilds' boss chances), and copy your own edits
-into the new `config.lua`.
+into the new `config.lua`. Since 0.4.0, the old keys for the number of alphas are gone and ignored: to keep alphas off on a
+server, set `alphas = false` or `alphaChance = 0`.
 
 ## Known limits
 

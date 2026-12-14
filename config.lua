@@ -162,7 +162,8 @@ return {
   -- level. One roll per raid; each alpha drops its own loot. The old keys alphaCount and alphaUpTo are gone: one note, ignored.
   -- THE ALPHAS' OWN CHANCE (PK, 2026-12-07: "the alpha basically become your fixed chance, per crazy pals raids", "15%"). Each raid of
   -- Pals rolls once at this chance (0 to 1; 0 = no alphas at all), whatever the clan's rising boss chance is; the raid still raises that one, and a
-  -- placed alpha does not put it back to chanceStart. The negotiator's early roll is a boss roll: a raid of Pals does not use it.
+  -- placed alpha does not put it back to chanceStart. A raid of Pals uses the negotiator's early roll only when it said boss: its
+  -- alphas then come whatever this chance says; a miss leaves the raid its own alpha roll.
   alphaChance = 0.20,
   -- ALPHAS OF ANY REGION (PK, 2026-12-07: "id like if its random region. It can be the two same boss, if the odds bring it to be").
   -- true (the default): a raid of Pals can bring any alpha of the map the guild has beaten, each alpha drawn on its own (the same
