@@ -62,7 +62,7 @@ BOARD3 = dict(BOARD, file="reprisal-settings-enhanced", title="Your raids. Bigge
 # Drawn in a 30 x 30 box as an outline in the mod's accent colour; {c} is that colour, for the few filled dots.
 ICONS = {
     "shuffle": '<path d="M4 9 H9 C16 9 14 21 21 21 H26"/><polyline points="22.5,17.5 26,21 22.5,24.5"/><path d="M4 21 H9 C16 21 14 9 21 9 H26"/><polyline points="22.5,5.5 26,9 22.5,12.5"/>',
-    "dice": '<rect x="3" y="3" width="24" height="24" rx="6"/><circle cx="10" cy="10" r="1.6" fill="{c}"/><circle cx="15" cy="15" r="1.6" fill="{c}"/><circle cx="20" cy="20" r="1.6" fill="{c}"/>',
+    "dice": '<rect x="3" y="3" width="24" height="24" rx="6"/><circle cx="9.5" cy="8.5" r="1.7" fill="{c}"/><circle cx="9.5" cy="15" r="1.7" fill="{c}"/><circle cx="9.5" cy="21.5" r="1.7" fill="{c}"/><circle cx="20.5" cy="8.5" r="1.7" fill="{c}"/><circle cx="20.5" cy="15" r="1.7" fill="{c}"/><circle cx="20.5" cy="21.5" r="1.7" fill="{c}"/>',   # the six (PK, 2026-12-13: "use a 6")
     "trend": '<polyline points="3,22 11,14 16,19 26,8"/><polyline points="19,8 26,8 26,15"/>',
     "crown": '<path d="M5 21 L4 9 L10.5 15 L15 6 L19.5 15 L26 9 L25 21 Z"/><line x1="6" y1="26" x2="24" y2="26"/>',
     "trophy": '<path d="M9 4.5 H21 V12 a6 6 0 0 1 -12 0 Z"/><path d="M9 7 H5 V8.5 a4 4 0 0 0 4 4"/><path d="M21 7 H25 V8.5 a4 4 0 0 1 -4 4"/><line x1="15" y1="18" x2="15" y2="25"/><line x1="10" y1="26" x2="20" y2="26"/>',
