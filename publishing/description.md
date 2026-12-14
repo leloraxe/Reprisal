@@ -52,7 +52,7 @@ Each one optional:
 
 In a world a player hosts, seventeen rows named **Reprisal: ...** sit under **Enable Raid Events** in the game's World Settings: the boss chance and its gain per raid, the highest boss level and a level bonus, only bosses already beaten, the boss raid message, the negotiator's price, Random boss, the alphas' chance and their region, the escort's level, the enhanced raid (its chance, its size, whether it grows with your base, and whether boss raids are always enhanced), raiders fighting back, and a loot bonus. A dedicated server reads `config.lua`.
 
-![The game's World Settings list with Reprisal's rows over a blurred raid: boss chance after a boss raid 0%, chance gained per raid 10%, highest boss level 100, boss level bonus +0%, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Reprisal/3455c48/assets/showcase/reprisal-settings-list.png)
+![The game's World Settings list with Reprisal's rows over a blurred raid: boss chance after a boss raid 0%, chance gained per raid 10%, highest boss level 100, boss level bonus +0%, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Reprisal/65e69ee/assets/showcase/reprisal-settings-list.png)
 
 ## Install in 3 steps
 
