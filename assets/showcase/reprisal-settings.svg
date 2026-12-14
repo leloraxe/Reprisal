@@ -4,7 +4,7 @@
 <image href="board-corners.svg" x="0" y="0" width="1280" height="720"/>
 <image href="board-emblem.svg" x="74" y="94" width="104" height="104"/>
 <text x="198" y="150" font-family="Fira Sans" font-size="58" font-weight="700" font-style="italic" text-anchor="start" fill="#ffffff">Your raids. Your odds.</text>
-<text x="198" y="196" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="start" fill="#ffb9b0">Fifteen controls in World Settings. First, the boss.</text>
+<text x="198" y="196" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="start" fill="#ffb9b0">Seventeen controls in World Settings. First, the boss.</text>
 <text x="1206" y="168" font-family="Fira Sans" font-size="21" font-weight="400" font-style="italic" text-anchor="end" fill="#d8aab8">World Settings for local worlds</text>
 <text x="1206" y="196" font-family="Fira Sans" font-size="21" font-weight="400" font-style="italic" text-anchor="end" fill="#d8aab8">config.lua for dedicated servers</text>
 <rect x="56" y="250" width="568" height="94" fill="#13040b" fill-opacity="0.5"/>

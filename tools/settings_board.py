@@ -20,15 +20,15 @@ W, H = 1280, 720
 INK, MUTED, REST, BAND = "#ffffff", "#d8aab8", "#a8808e", "#13040b"
 BG_IN, BG_MID, BG_OUT = "#571a35", "#341021", "#190611"   # dark wine red (PK, 2026-12-06: dark red, "a bit more blueish, but not blue"), was dark blue
 
-# The fifteen World Settings rows of 0.3.0 (PK, 2026-12-07) do not fit one board (eight cells at most): the boss rows on the
-# first board, the alphas, the raiders and the loot on the second. Names and defaults as the game's page shows them (src/menu.lua).
+# The seventeen World Settings rows of 0.4.0 do not fit one board (eight cells at most): the boss rows on the first board,
+# the alphas, the raiders and the loot on the second, the enhanced raid on the third. Names and defaults as the game's page shows them (src/menu.lua).
 BOARD = {
     "file": "reprisal-settings",
     "corners": "board-corners.svg",   # the shared corner frame, beside the board; never redrawn
     "emblem": "board-emblem.svg",     # the mod's emblem (its logo without the ground), beside the board; never redrawn
     "accent": "#ff6b5e", "accent_soft": "#ffb9b0",
     "title": "Your raids. Your odds.",
-    "subtitle": "Fifteen controls in World Settings. First, the boss.",
+    "subtitle": "Seventeen controls in World Settings. First, the boss.",
     "note": ["World Settings for local worlds", "config.lua for dedicated servers"],
     "rows": [
         {"icon": "dice", "name": "Boss chance after a boss raid", "value": "0%", "at": 0, "low": 0, "high": 100, "ends": ("0%", "100%")},
@@ -44,13 +44,19 @@ BOARD = {
 
 BOARD2 = dict(BOARD, file="reprisal-settings-raids", title="Your alphas. Your loot.",
               subtitle="Then the alphas, the raiders and the loot.", rows=[
-    {"icon": "star", "name": "Alpha chance per raid of Pals", "value": "15%", "at": 15, "low": 0, "high": 100, "ends": ("0%", "100%")},
-    {"icon": "grid", "name": "Alphas per raid", "value": "1", "at": 1, "low": 0, "high": 4, "ends": ("Off", "4")},
-    {"icon": "range", "name": "Up to that many alphas", "value": "On", "switch": True, "ends": ("Off", "On")},
+    {"icon": "star", "name": "Alpha chance per raid of Pals", "value": "20%", "at": 20, "low": 0, "high": 100, "ends": ("0%", "100%")},
     {"icon": "radius", "name": "Alphas from any region", "value": "On", "switch": True, "ends": ("Off", "On")},
     {"icon": "shield", "name": "Escort at your level", "value": "On", "switch": True, "ends": ("Off", "On")},
     {"icon": "swords", "name": "Raiders fight back", "value": "On", "switch": True, "ends": ("Off", "On")},
     {"icon": "chest", "name": "Loot bonus", "value": "+0%", "at": 0, "low": 0, "high": 200, "ends": ("+0%", "+200%")},
+])
+
+BOARD3 = dict(BOARD, file="reprisal-settings-enhanced", title="Your raids. Bigger.",
+              subtitle="And the enhanced raid: more raiders in every wave.", rows=[
+    {"icon": "dice", "name": "Enhanced raid chance", "value": "50%", "at": 50, "low": 0, "high": 100, "ends": ("0%", "100%")},
+    {"icon": "grid", "name": "Enhanced raid size, up to", "value": "+100%", "at": 100, "low": 50, "high": 300, "ends": ("+50%", "+300%")},
+    {"icon": "trend", "name": "Enhanced raid grows with your base", "value": "Off", "switch": True, "ends": ("Off", "On")},
+    {"icon": "crown", "name": "Enhanced boss raids", "value": "On", "switch": True, "ends": ("Off", "On")},
 ])
 
 # Drawn in a 30 x 30 box as an outline in the mod's accent colour; {c} is that colour, for the few filled dots.
@@ -220,5 +226,5 @@ def draw(b, out):
 
 
 if __name__ == "__main__":
-    for b in (BOARD, BOARD2):
+    for b in (BOARD, BOARD2, BOARD3):
         print(draw(b, Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "assets" / "showcase"))
