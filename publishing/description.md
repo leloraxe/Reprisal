@@ -72,6 +72,12 @@ Works in single player, in co-op and on a dedicated server. Made for Palworld 1.
 
 [Tower Boss Base Raid](https://www.nexusmods.com/palworld/mods/3176) by tedious26 first brought the tower bosses into base raids. Reprisal takes the idea its own way: a Lua mod that runs where the world runs with no PalSchema and no data table written, a boss only once your guild has beaten its tower, a level read from your base and your Pals, the boss leading its own clan in the raid's last wave, loot into your inventory, alphas for raids of Pals, and bigger raids. Go give the original some love too.
 
+## More from LeLorax
+
+- [Growing Grounds · Bigger Bases with Every Upgrade](https://www.curseforge.com/palworld/lua-code-mods/growing-grounds): your base grows with every upgrade.
+- [Palished · QoL Fixes (Missed Spheres Return and Ammo Slot)](https://www.curseforge.com/palworld/lua-code-mods/palished): small fixes Palworld should have shipped with.
+- [Beryl · LOD Optimization for Performance](https://www.curseforge.com/palworld/lua-code-mods/beryl-lod-optimisation): lighter trees, cliffs and mountains in the distance.
+
 ## Share your experience
 
 Tell us about your raids! Which boss came, how the fight went, what you got: leave a comment, share a clip, or report a bug here or on [GitHub](https://github.com/leloraxe/Reprisal/issues), with your reprisal.log if something went wrong, so we can look into it and patch it.
