@@ -56,7 +56,7 @@ In a world a player hosts, seventeen rows named **Reprisal: ...** sit under **En
 
 ## Install in 3 steps
 
-You need a compatible [UE4SS loader for Palworld](https://www.nexusmods.com/palworld/mods/2237). Install Reprisal where the world runs: your own game for single player or a world you host, or the dedicated server. Players who join need nothing.
+You need a compatible [UE4SS loader for Palworld](https://www.nexusmods.com/palworld/mods/2237) (tested: UE4SS Palworld 4.0.0). Use only one loader: the Steam Workshop UE4SS and a manual UE4SS install running together crash the game. Install Reprisal where the world runs: your own game for single player or a world you host, or the dedicated server. Players who join need nothing.
 
 1. Close Palworld, or stop the server.
 2. Copy the **Reprisal** folder into the loader's **Mods** folder.
@@ -64,7 +64,7 @@ You need a compatible [UE4SS loader for Palworld](https://www.nexusmods.com/palw
 
 **Updating?** Keep `world-settings.ini` and `reprisal-state.txt`.
 
-Works in single player, in co-op and on a dedicated server. Made for Palworld 1.0.5, tested with the Palworld UE4SS build 2281fa31.
+Works in single player, in co-op and on a dedicated server. Tested on Palworld 1.1 (server v1.1.0.106683) with UE4SS Palworld 4.0.0.
 
 [Installation and settings](https://github.com/leloraxe/Reprisal#install) · [Known limits](https://github.com/leloraxe/Reprisal#known-limits)
 

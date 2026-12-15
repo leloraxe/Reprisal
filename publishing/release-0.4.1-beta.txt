@@ -1,0 +1,15 @@
+Reprisal - Boss Raids 0.4.1-beta — ready for Palworld 1.1
+
+Changed
+- Checked on Palworld 1.1 (server v1.1.0.106683) with UE4SS Palworld 4.0.0. Nothing in Reprisal's raids, bosses, alphas, loot or settings needed a change: this version is 0.4.0-beta with its texts and version updated.
+
+Installing
+Install on the dedicated server, or in the game of the player who hosts the world, with UE4SS Palworld 4.0.0 or a later compatible Palworld UE4SS loader. Use only one loader: the Steam Workshop UE4SS and a manual UE4SS install running together crash the game. Players who join need nothing. Copy the Reprisal folder into the loader's Mods folder and restart. When updating, keep world-settings.ini and reprisal-state.txt, and copy your own edits into the new config.lua. Made for Palworld 1.1.
+
+Validation
+Seen on a dedicated server on Palworld 1.1 (v1.1.0.106683) with UE4SS Palworld 4.0.0, through Wine, on 15 December 2026: Reprisal starts with no error, its four hooks register, and it reads the game's raid, boss, alpha and loot tables in full. A natural Ninja raid with one player in the base ran through Reprisal's code on 1.1: the negotiator's early roll, the boss level read from the player and their Pals, the tower checks, the enhanced raid roll and the raiders fighting back. Every game name Reprisal uses (its hooked raid functions, the functions it calls, the tables and the World Settings screen) was compared between the Palworld 1.0.5 and 1.1 game files: none is missing in 1.1. Automated checks: 471 tests under two Lua versions. Not yet seen on 1.1: a tower boss or an alpha placed in a raid, the extra raiders of an enhanced raid, the loot, and the World Settings rows in a hosted world.
+
+We'd love your comments, raid stories and bug reports so we can look into them and improve Reprisal:
+https://www.nexusmods.com/palworld/mods/6183?tab=posts
+https://www.curseforge.com/palworld/lua-code-mods/reprisal-boss-raids
+https://github.com/leloraxe/Reprisal/issues
