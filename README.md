@@ -1,9 +1,10 @@
 # Reprisal - Boss Raids
 
-**Beta, 0.4.0-beta.** A Palworld mod (UE4SS Lua) for single player, co-op and dedicated servers. It
+**Beta, 0.4.1-beta.** A Palworld mod (UE4SS Lua) for single player, co-op and dedicated servers. It
 runs where the world runs: your own game in single player or in a world you host, or the dedicated server. Players who
 join need nothing. It needs no PalSchema and writes
-no data table. Tested with Palworld 1.0.5 and the Palworld UE4SS build 2281fa31.
+no data table. Tested with Palworld 1.1 (server v1.1.0.106683) and UE4SS Palworld 4.0.0 (Okaetsu/RE-UE4SS); before
+it with Palworld 1.0.5 and the Palworld UE4SS build 2281fa31.
 
 Raids on your bases can now bring a boss:
 
@@ -70,8 +71,9 @@ Raids on your bases can now bring a boss:
 ## Install
 
 1. Save and close the game or server, and back up your world.
-2. Install a compatible Palworld UE4SS loader once, on the dedicated server or in the host's game. A Linux dedicated
-   server runs the Windows server under Wine or Proton for UE4SS.
+2. Install a compatible Palworld UE4SS loader once, on the dedicated server or in the host's game (tested: UE4SS
+   Palworld 4.0.0). Only one loader: the Steam Workshop UE4SS and a manual UE4SS install running together crash the
+   game. A Linux dedicated server runs the Windows server under Wine or Proton for UE4SS.
 3. Copy the `Reprisal` folder into the loader's `Mods` folder, as `Mods/Reprisal/` (for a manual install,
    `Pal/Binaries/Win64/ue4ss/Mods/Reprisal`; use your existing loader's location, never a second loader). The mod needs
    `enabled.txt`, `config.lua`, `loot.lua`, `alphas.lua`, `Scripts/` and `src/`; `assets/reprisal-mark.png` is the
