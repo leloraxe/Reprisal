@@ -81,18 +81,20 @@ def background(w, h):
 
 
 # The banner is the Nexus card, so its corners are its own, not board-corners.svg (PK, 2026-12-11: "when hovered, the do touch the
-# 4 corners"). On hover Nexus zooms the card's picture 1.046 about its centre and crops it to the card's 235 x 131 frame (object-fit
-# cover), measured on PK's profile page; the stroke's outer edge sits on that cut: 42.2 px left and right, 28.4 px top and bottom.
-# Same shape and tint as the boards' corners (PUBLICATION.md "Coins en L"), which stay at 51 px. Recipe shared with Palished:
-# Palished/.local/card-corners-20261211/build.py.
-CARD_W, CARD_H, CARD_HOVER = 235, 131, 1.046
+# 4 corners"). Read from the page's own CSS on PK's profile page (13 Dec. 2026): the card's frame is 16:9; the picture is Nexus's
+# 385 x 216 thumbnail of the upload, stretched, shown at the frame's width (0.26 % shorter than the frame) and scaled 1.05 about its
+# centre on hover. The stroke's outer edge sits on that cut: 45.7 px left and right, 24.4 px top and bottom of 1920 x 1080 (the guess
+# of 11 Dec., 1.046 and a 235 x 131 cover frame, left the corners 0.5 px outside at the sides). Same shape and tint as the boards'
+# corners (PUBLICATION.md "Coins en L"), which stay at 51 px. Recipe shared with Growing Grounds (tools/showcase_refresh.py),
+# Palished (.local/card-corners-20261213/build.py) and Beryl.
+CARD_THUMB_W, CARD_THUMB_H, CARD_HOVER = 385, 216, 1.05
 ARM, STROKE, BOARD_CORNER = 45, 4.5, 51
 
 
 def card_corner(w, h):
     """The corner point (the stroke's middle) from the left/right and top/bottom edges of a w x h card picture."""
-    shown = max(CARD_W / w, CARD_H / h) * CARD_HOVER
-    return (w - CARD_W / shown) / 2 + STROKE / 2, (h - CARD_H / shown) / 2 + STROKE / 2
+    tall = (9 / 16) / (CARD_THUMB_H / CARD_THUMB_W)   # the frame's height over the picture's
+    return w * (1 - 1 / CARD_HOVER) / 2 + STROKE / 2, h * (1 - tall / CARD_HOVER) / 2 + STROKE / 2
 
 
 def corners(w, h, cx, cy):
