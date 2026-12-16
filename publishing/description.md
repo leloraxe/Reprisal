@@ -2,6 +2,32 @@
 
 <p align="center"><big>Your base has been raided a hundred times by the same opponents. One day, their boss comes too.</big></p>
 
+## How to install
+
+![How to install Reprisal: five steps on the left, and on the right the Palworld folder down to Pal, Binaries, Win64, ue4ss, Mods, with the Reprisal folder dropped in](https://raw.githubusercontent.com/leloraxe/Reprisal/de6f727/assets/showcase/install-reprisal.png)
+
+You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4.0.0**. It is not in this download.
+
+1. **Close Palworld.**
+2. **Open your Palworld folder.** In Steam, right-click Palworld, then **Manage**, then **Browse local files**.
+3. **Get UE4SS, once for all your mods.** Mods already work in your game? Skip this step. If not, download **UE4SS-Palworld.zip** from [UE4SS for Palworld 4.0.0](https://github.com/Okaetsu/RE-UE4SS/releases/tag/palworld-4.0.0), open `Pal` › `Binaries` › `Win64`, and unzip it there. You now see `dwmapi.dll` and a `ue4ss` folder.
+4. **Drop the `Reprisal` folder into `Pal` › `Binaries` › `Win64` › `ue4ss` › `Mods`.**
+5. **Start Palworld.** World Settings shows the Reprisal rows: it works!
+
+**Only ONE UE4SS.** Using the Steam Workshop UE4SS? Skip step 3, and put the mod in `Mods` › `NativeMods` › `UE4SS` › `Mods` instead. Two loaders crash the game.
+
+**Server or friends?** Install it where the world lives: your game if you host, or the server. Friends who join need nothing.
+
+**Updating?** Keep `world-settings.ini` and `reprisal-state.txt`.
+
+**To remove it:** close Palworld and delete the `Reprisal` folder.
+
+**Stuck?** Tell us on Nexus, CurseForge or GitHub: every report helps.
+
+Works in single player, in co-op and on a dedicated server. Tested on Palworld 1.1 (server v1.1.0.106683) with UE4SS Palworld 4.0.0.
+
+[Install details and settings](https://github.com/leloraxe/Reprisal#install-details) · [Known limits](https://github.com/leloraxe/Reprisal#known-limits)
+
 ## At a glance
 
 - **Tower bosses raid your base:** Zoe, Lily, Axel, Marcus, Victor, Saya and Bjorn, each with their own clan.
@@ -53,20 +79,6 @@ Each one optional:
 In a world a player hosts, seventeen rows named **Reprisal: ...** sit under **Enable Raid Events** in the game's World Settings: the boss chance and its gain per raid, the highest boss level and a level bonus, only bosses already beaten, the boss raid message, the negotiator's price, Random boss, the alphas' chance and their region, the escort's level, the enhanced raid (its chance, its size, whether it grows with your base, and whether boss raids are always enhanced), raiders fighting back, and a loot bonus. A dedicated server reads `config.lua`.
 
 ![The game's World Settings list with Reprisal's rows over a blurred raid: boss chance after a boss raid 0%, chance gained per raid 10%, highest boss level 100, boss level bonus +0%, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Reprisal/ca1dc37/assets/showcase/reprisal-settings-list.png)
-
-## Install in 3 steps
-
-You need a compatible [UE4SS loader for Palworld](https://www.nexusmods.com/palworld/mods/2237) (tested: UE4SS Palworld 4.0.0). Use only one loader: the Steam Workshop UE4SS and a manual UE4SS install running together crash the game. Install Reprisal where the world runs: your own game for single player or a world you host, or the dedicated server. Players who join need nothing.
-
-1. Close Palworld, or stop the server.
-2. Copy the **Reprisal** folder into the loader's **Mods** folder.
-3. Start it again.
-
-**Updating?** Keep `world-settings.ini` and `reprisal-state.txt`.
-
-Works in single player, in co-op and on a dedicated server. Tested on Palworld 1.1 (server v1.1.0.106683) with UE4SS Palworld 4.0.0.
-
-[Installation and settings](https://github.com/leloraxe/Reprisal#install) · [Known limits](https://github.com/leloraxe/Reprisal#known-limits)
 
 ## Inspired by
 

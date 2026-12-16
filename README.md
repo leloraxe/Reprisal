@@ -6,6 +6,28 @@ join need nothing. It needs no PalSchema and writes
 no data table. Tested with Palworld 1.1 (server v1.1.0.106683) and UE4SS Palworld 4.0.0 (Okaetsu/RE-UE4SS); before
 it with Palworld 1.0.5 and the Palworld UE4SS build 2281fa31.
 
+## How to install
+
+![How to install Reprisal: five steps on the left, and on the right the Palworld folder down to Pal, Binaries, Win64, ue4ss, Mods, with the Reprisal folder dropped in](assets/showcase/install-reprisal.png)
+
+You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4.0.0**. It is not in this download.
+
+1. **Close Palworld.**
+2. **Open your Palworld folder.** In Steam, right-click Palworld, then **Manage**, then **Browse local files**.
+3. **Get UE4SS, once for all your mods.** Mods already work in your game? Skip this step. If not, download **UE4SS-Palworld.zip** from [UE4SS for Palworld 4.0.0](https://github.com/Okaetsu/RE-UE4SS/releases/tag/palworld-4.0.0), open `Pal` › `Binaries` › `Win64`, and unzip it there. You now see `dwmapi.dll` and a `ue4ss` folder.
+4. **Drop the `Reprisal` folder into `Pal` › `Binaries` › `Win64` › `ue4ss` › `Mods`.**
+5. **Start Palworld.** World Settings shows the Reprisal rows: it works!
+
+**Only ONE UE4SS.** Using the Steam Workshop UE4SS? Skip step 3, and put the mod in `Mods` › `NativeMods` › `UE4SS` › `Mods` instead. Two loaders crash the game.
+
+**Server or friends?** Install it where the world lives: your game if you host, or the server. Friends who join need nothing.
+
+**To remove it:** close Palworld and delete the `Reprisal` folder.
+
+**Stuck?** Tell us on Nexus, CurseForge or GitHub ([Feedback](#feedback)): every report helps.
+
+A dedicated server, updating, and the files the mod needs: [Install details](#install-details).
+
 Raids on your bases can now bring a boss:
 
 - **Human raids bring a tower boss**: Zoe, Lily, Axel, Marcus, Victor, Saya or Bjorn, with their own clan's men.
@@ -68,7 +90,7 @@ Raids on your bases can now bring a boss:
   default of `config.lua`'s `bossChoice`) and Random (On) for that world. A dedicated server reads `config.lua` (or its own section of
   `world-settings.ini`, if one was copied there).
 
-## Install
+## Install details
 
 1. Save and close the game or server, and back up your world.
 2. Install a compatible Palworld UE4SS loader once, on the dedicated server or in the host's game (tested: UE4SS
